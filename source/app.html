@@ -4830,6 +4830,11 @@ function cupMatch0(a, b, rnd, neutral) { const d = clubStr(a) - clubStr(b), adv 
    星煌联赛、列国联赛：单循环 + 前 8 名季后赛；其余双循环。赛果跟威超同一周揭晓（季后赛在第 35、36、38 周）。
    上季的最终排名决定下季世联赛、全联冠、全联杯、全协联的名额 */
 const EXT_PO = { 星煌联赛: 1, 列国联赛: 1 };
+/* 星煌联赛（10 队）新赛制（2026-11-29，新进度从 S01、旧进度从下一个没开踢的赛季起）：双循环 18 轮后分组，前 6 名争冠组、后 4 名保级组各再打双循环（争冠组 10 轮、保级组 6 轮），积分带过去；争冠组第 1 名是冠军，分组后排名不会跨组 */
+const EXT_SPLIT = { 星煌联赛: 6 };
+const extSplitOn = (L, s) => !!EXT_SPLIT[L.name] && s >= xfFrom();
+const extPoOn = (L, s) => !!EXT_PO[L.name] && !extSplitOn(L, s);
+function splitTbl(o, tb, md) { if (!o || !o.split || !(md > o.split.at)) return tb; const top = new Set(o.split.top); return tb.filter(r => top.has(r[0])).concat(tb.filter(r => !top.has(r[0]))); }
 let EXT_SQ_C = null, EXT_SEA_C = new Map();
 /* 已经卖到威伊士球队的外赛区球员：从加盟那季起不再算进原外赛区球队（以前会两边都在踢，例如亚玛尔 S29 加盟狂蜂，犀甲射手榜还把他算在巴瑟雷纳） */
 function tdJoined(uid, s) { const pid = UIDPID[uid]; if (pid == null) return null; let last = null; (TR_BY_PID[pid] || []).forEach(x => { if (x.s <= s && (!last || x.s >= last.s)) last = x; }); return last && TD[last.to] ? last.to : null; }
@@ -4894,7 +4899,7 @@ function extDed(o, down) { if (!o || !down || o.dedDone) return o; o.dedDone = 1
   T.forEach(r => { if (down.has(r[0]) && r[1] >= floor) { const d = r[1] - floor + 1 + Math.floor(ghash('xded|' + r[0] + '|' + o.s) * 3); r[1] -= d; r[7] = (r[7] || 0) + d; } });
   T.sort((p, q) => q[1] - p[1] || (q[5] - q[6]) - (p[5] - p[6]) || q[5] - p[5] || (p[0] < q[0] ? -1 : 1)); if (!o.po) o.order = T.map(r => r[0]); return o; }
 function extSeason0(L, s, sd) { const key = L.name + '|' + s + '|' + saltOf(s) + '|' + (S && S.reset || '') + (sd ? '|r' + sd : ''); if (EXT_SEA_C.has(key)) return EXT_SEA_C.get(key); if (EXT_SEA_C.size > 40) EXT_SEA_C.clear();
-  let rnd = seeded('xs|' + key); const SQ = extSquadsAt(s), T = clubsAt(L, s), po = EXT_PO[L.name], str = {}; T.forEach(c => str[c] = clubStrAt(c, s));
+  let rnd = seeded('xs|' + key); const SQ = extSquadsAt(s), T = clubsAt(L, s), po = extPoOn(L, s), spl = extSplitOn(L, s) ? EXT_SPLIT[L.name] : 0, str = {}; T.forEach(c => str[c] = clubStrAt(c, s));
   if (s >= xfFrom()) { /* 2026-11-28 起的赛季：每队每季有状态起伏（±1.75），联赛头号球队领先第二名超过 2 分的部分只算四成，不再年年包揽（只影响比赛模拟，显示的实力不变；之前已踢完的赛季照旧） */
     T.forEach(c => str[c] += (ghash('xf|' + c + '|' + s + '|' + (S && S.reset || '')) - 0.5) * 3.5);
     const o2 = T.slice().sort((a, b) => str[b] - str[a]); if (o2.length > 2) { const g = str[o2[0]] - str[o2[1]]; if (g > 2) str[o2[0]] = str[o2[1]] + 2 + (g - 2) * 0.4; } }
@@ -4907,7 +4912,11 @@ function extSeason0(L, s, sd) { const key = L.name + '|' + s + '|' + saltOf(s) +
     const all = lh.map(q => [q, 0]).concat(la.map(q => [q, 1])), mr = ([q, sd]) => 6.3 + (q.r - 80) * 0.05 + gl.filter(g => g[1] === q.uid).length * 0.7 + gl.filter(g => g[2] === q.uid).length * 0.4 + ((sd ? y - x : x - y) > 0 ? 0.2 : (sd ? y - x : x - y) < 0 ? -0.2 : 0) + (ghash('xr|' + q.uid + '|' + s + '|' + h + a) - 0.5) * 0.6;
     let best = null, bv = -9; all.forEach(e => { const v = mr(e); if (v > bv) { bv = v; best = e[0]; } }); return { h, a, x, y, lh: lh.map(q => q.uid), la: la.map(q => q.uid), gl, motm: best && best.uid }; };
   let FX = ENGINE.fixtures(T.slice().sort(() => rnd() - 0.5)); if (po) FX = FX.slice(0, T.length - 1);
-  const days = FX.map(R => R.map(({ h, a }) => play(h, a))), table = pyrTable(T, days.map(D => D.map(m => [m.h, m.a, m.x, m.y]))), o = { L, s, days, table, po: null };
+  const days = FX.map(R => R.map(({ h, a }) => play(h, a))); let table = pyrTable(T, days.map(D => D.map(m => [m.h, m.a, m.x, m.y]))), split = null;
+  if (spl && T.length > spl + 1) { const at = days.length, top = table.slice(0, spl).map(r => r[0]), bot = table.slice(spl).map(r => r[0]), FT = ENGINE.fixtures(top.slice().sort(() => rnd() - 0.5)), FB = ENGINE.fixtures(bot.slice().sort(() => rnd() - 0.5));
+    for (let i = 0; i < Math.max(FT.length, FB.length); i++) days.push((FT[i] || []).concat(FB[i] || []).map(({ h, a }) => play(h, a)));
+    split = { at, top, bot }; table = splitTbl({ split }, pyrTable(T, days.map(D => D.map(m => [m.h, m.a, m.x, m.y]))), days.length); }
+  const o = { L, s, days, table, po: null, split };
   if (po) { const s8 = table.slice(0, 8).map(r => r[0]), sd = t => s8.indexOf(t), ko = (h, a) => { const m = play(h, a, false); let w = m.x > m.y ? h : m.y > m.x ? a : null, pen = null; if (!w) { const hp = 3 + Math.floor(rnd() * 3), ap = hp + (rnd() < 0.5 ? 1 : -1); pen = [hp, ap]; w = hp > ap ? h : a; } return [h, a, m.x, m.y, w, pen, m]; };
     const qf = [[0, 7], [3, 4], [1, 6], [2, 5]].map(([i, j]) => ko(s8[i], s8[j])), pr = (m1, m2) => sd(m1[4]) < sd(m2[4]) ? ko(m1[4], m2[4]) : ko(m2[4], m1[4]), sf = [pr(qf[0], qf[1]), pr(qf[2], qf[3])], f = sd(sf[0][4]) < sd(sf[1][4]) ? ko(sf[0][4], sf[1][4]) : ko(sf[1][4], sf[0][4]); o.po = { qf, sf, f }; }
   o.champ = o.po ? o.po.f[4] : table[0][0];
@@ -6225,18 +6234,18 @@ let EXT_TAB = '星煌联赛';
 const extNm = (t, n = 16) => `<button class="lnk tname" data-ext="${esc(t)}">${ecrest(t, n)}<span>${esc(t)}</span></button>`;
 function extAwardLine(aw, champ, lab) { if (!aw && !champ) return ''; const f = (q, k, u) => q ? `${esc(q.name)}<span class="dim">（${esc(q.team)}${k ? ' · ' + q[k] + u : ''}）</span>` : '–';
   return `<div class="rk" style="grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:start"><span class="eyebrow">${lab}</span><span style="font-size:13px">冠军 <b>${champ ? esc(champ) : '–'}</b> · 金靴 ${f(aw && aw.boot, 'g', ' 球')} · 助攻王 ${f(aw && aw.assist, 'a', ' 助')} · MVP ${f(aw && aw.mvp)}</span></div>`; }
-function extLeagueHTML(L) { const o = extSeason(L, SEASON), p = cupP(), md = extMd(o, p), poOn = [p >= PYR_PO_WK.qf ? 'qf' : '', p >= PYR_PO_WK.sf ? 'sf' : '', p >= PYR_PO_WK.f ? 'f' : ''].join(','), R = extRows(o, md, o.po ? poOn : ''), po = EXT_PO[L.name];
+function extLeagueHTML(L) { const o = extSeason(L, SEASON), p = cupP(), md = extMd(o, p), poOn = [p >= PYR_PO_WK.qf ? 'qf' : '', p >= PYR_PO_WK.sf ? 'sf' : '', p >= PYR_PO_WK.f ? 'f' : ''].join(','), R = extRows(o, md, o.po ? poOn : ''), po = !!o.po;
   const T = clubsAt(L, SEASON), F = EXT_FAM[L.name], kRel = F ? F.k : 0;
-  const tb = md ? pyrTable(T, o.days.slice(0, md).map(D => D.map(m => [m.h, m.a, m.x, m.y]))) : T.map(c => [c, 0, 0, 0, 0, 0, 0]).sort((x, y) => clubStrAt(y[0], SEASON) - clubStrAt(x[0], SEASON));
+  const tb = splitTbl(o, md ? pyrTable(T, o.days.slice(0, md).map(D => D.map(m => [m.h, m.a, m.x, m.y]))) : T.map(c => [c, 0, 0, 0, 0, 0, 0]).sort((x, y) => clubStrAt(y[0], SEASON) - clubStrAt(x[0], SEASON)), md);
   const nSeats = {}; CUPS.filter(c => c.seats).forEach(c => nSeats[c.k] = c.seats[L.short] || 0); const zA = nSeats['世联赛'] || 0;
-  const rows = tb.map((r, i) => `<tr class="${po ? (i < 8 ? 'z2' : '') : kRel && i >= tb.length - kRel ? 'zr' : extZone(L.short, i)}"><td class="pos">${i + 1}</td><td class="l">${extNm(r[0])}</td><td>${r[2] + r[3] + r[4]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td class="mono">${r[5]}</td><td class="mono">${r[6]}</td><td class="pts">${r[1]}</td></tr>`).join('');
+  const rows = tb.map((r, i) => `<tr class="${po ? (i < 8 ? 'z2' : '') : kRel && i >= tb.length - kRel ? 'zr' : extZone(L.short, i)}"><td class="pos">${i + 1}</td><td class="l">${extNm(r[0])}</td><td>${r[2] + r[3] + r[4]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td class="mono">${r[5]}</td><td class="mono">${r[6]}</td><td class="pts">${r[1]}</td></tr>${o.split && i === o.split.top.length - 1 ? `<tr><td colspan="9" class="dim" style="font-size:11px;text-align:left;padding:4px 8px;border-top:2px solid var(--line-2)">${md > o.split.at ? '↑ 争冠组　↓ 保级组' : `第 ${o.split.at} 轮后分组：前 ${o.split.top.length} 名进争冠组`}</td></tr>` : ''}`).join('');
   const P = Object.values(R).filter(q => o.byUid[q.uid]), board = (k, unit) => { const L2 = P.filter(q => q[k] > 0).sort((x, y) => y[k] - x[k] || x.apps - y.apps).slice(0, 10); return L2.length ? `<div class="tw"><table><thead><tr><th>#</th><th class="l">球员</th><th class="l">球队</th><th>出场</th><th>${unit}</th></tr></thead><tbody>${L2.map((q, i) => `<tr><td class="pos">${i + 1}</td><td class="l"><button class="lnk" data-player="${esc(q.team)}|${esc(o.byUid[q.uid].name)}">${esc(o.byUid[q.uid].name)}</button> <span class="dim mono" style="font-size:11px">${esc(o.byUid[q.uid].pos)}</span></td><td class="l">${extNm(q.team, 14)}</td><td>${q.apps}</td><td class="pts">${q[k]}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted" style="margin:0">还没开踢</p>'; };
   const prev = SEASON > 1 ? (() => { const A = (S.archive || []).find(x => x.s === SEASON - 1), e = A && A.extl && A.extl[L.short]; if (e) return extAwardLine(e.aw, e.champ, SN(SEASON - 1)); try { const F = extFinal(L, SEASON - 1); return extAwardLine(F.aw, F.o.champ, SN(SEASON - 1)); } catch (x) { return ''; } })() : '';
   const now = md >= o.days.length && (!po || p >= 38) ? extAwardLine(extAwards(o, R), o.champ, SN(SEASON) + ' · 本季') : '';
   const bk = po && md ? (() => { const s8 = tb.slice(0, 8).map(r => r[0]), X = { qf: p >= PYR_PO_WK.qf ? o.po.qf : null, sf: p >= PYR_PO_WK.sf ? o.po.sf : null, f: p >= PYR_PO_WK.f ? o.po.f : null }; const qf = X.qf ? X.qf.map(m => m.slice(0, 6)) : [[0, 7], [3, 4], [1, 6], [2, 5]].map(([i, j]) => ({ a: s8[i], b: s8[j] }));
     return `<div style="margin-top:12px"><div class="eyebrow" style="margin-bottom:4px">季后赛 · ${X.qf ? '常规赛前 8 名' : '按目前排名预计'}</div>${bracketHTML({ qf, sf: X.sf && X.sf.map(m => m.slice(0, 6)), f: X.f && X.f.slice(0, 6), champ: X.f && X.f[4], seed: t => s8.indexOf(t) + 1, nm: t => extNm(t, 14), title: `${SN(SEASON)} ${L.short}冠军` })}</div>`; })() : '';
   const seatTxt = Object.entries(nSeats).filter(([, n]) => n).map(([k, n]) => `${k} ${n}`).join(' · ');
-  return `<div class="panel"><div class="ph"><div><div class="eyebrow">${SN(SEASON)} · 第 ${md} / ${o.days.length} 轮</div><h2>${esc(L.name)}</h2></div><span class="note">${T.length} 队 · ${po ? '单循环 + 前 8 名季后赛' : '双循环'}${seatTxt ? ' · 下季名额：' + seatTxt : ''}</span></div>
+  return `<div class="panel"><div class="ph"><div><div class="eyebrow">${SN(SEASON)} · 第 ${md} / ${o.days.length} 轮</div><h2>${esc(L.name)}</h2></div><span class="note">${T.length} 队 · ${po ? '单循环 + 前 8 名季后赛' : o.split ? `双循环 ${o.split.at} 轮 + 分组（前 ${o.split.top.length} 名争冠、后 ${o.split.bot.length} 名保级，各再打双循环）` : '双循环'}${seatTxt ? ' · 下季名额：' + seatTxt : ''}</span></div>
     ${now}${prev}
     <div style="margin-top:10px">${homeExtFx(L, true)}</div>
     <div class="grid g-main" style="margin-top:10px;align-items:start"><div><div class="eyebrow" style="margin-bottom:6px">积分榜</div><div class="tw" style="max-height:${T.length > 20 ? 520 : 9999}px;overflow:auto"><table><thead><tr><th>#</th><th class="l">球队</th><th>赛</th><th>胜</th><th>平</th><th>负</th><th>进</th><th>失</th><th>积分</th></tr></thead><tbody>${rows}</tbody></table></div><p class="note" style="margin:6px 0 0">${po ? '蓝色：季后赛区' : `绿色：下季世联赛名额（${zA} 个）`}${kRel ? `；红色：降级区（最后 ${kRel} 名降到${esc(F.lo.name)}）` : ''}；按最终排名依次分配世联赛、全联冠、全联杯、全协联名额。</p>${bk}</div>
@@ -7570,7 +7579,7 @@ function homeExtFx(L, full) { try { const { o, md, nx } = extNow(L), nr = nextRo
 const SEAT_KS = [['世联赛', '世'], ['全联冠', '冠'], ['全联杯', '杯'], ['全协联', '协']];
 const seatN = (sh, k) => ((CUPS.find(c => c.k === k) || {}).seats || {})[sh] || 0;
 const seatTxt = sh => SEAT_KS.map(([k, t]) => seatN(sh, k) ? t + seatN(sh, k) : '').filter(Boolean).join(' · ');
-function extTbl(L) { const { o, md } = extNow(L), T = clubsAt(L, SEASON); return md ? pyrTable(T, o.days.slice(0, md).map(D => D.map(m => [m.h, m.a, m.x, m.y]))) : T.map(c => [c, 0, 0, 0, 0, 0, 0]).sort((x, y) => clubStrAt(y[0], SEASON) - clubStrAt(x[0], SEASON)); }
+function extTbl(L) { const { o, md } = extNow(L), T = clubsAt(L, SEASON); return md ? splitTbl(o, pyrTable(T, o.days.slice(0, md).map(D => D.map(m => [m.h, m.a, m.x, m.y]))), md) : T.map(c => [c, 0, 0, 0, 0, 0, 0]).sort((x, y) => clubStrAt(y[0], SEASON) - clubStrAt(x[0], SEASON)); }
 function homeLgTable() { const T = table(), n = T.length, w = seatN('威超', '世联赛');
   const tr = (r, i) => `<tr class="${zone(i, n)}${i === w - 1 ? ' eline' : ''}${i === n - 3 ? ' rline' : ''}"><td class="pos">${i + 1}</td><td class="l">${tlink(r.team, 16)}</td><td>${r.p}</td><td>${r.gf - r.ga > 0 ? '+' : ''}${r.gf - r.ga}</td><td class="pts">${r.pts}</td></tr>`;
   const top = T.slice(0, 6).map(tr).join(''), bot = T.slice(n - 3).map((r, j) => tr(r, n - 3 + j)).join('');
@@ -7586,7 +7595,7 @@ function homeWatch() { try { const T = table(), n = T.length; if (!T.length) ret
 let HOME_MX = null;
 function homeOther() { const shorts = EXT_LEAGUES.filter(L => L.short !== '列国').map(L => L.short), mx = shorts.includes(HOME_MX) ? HOME_MX : shorts[0], L = EXT_LEAGUES.find(x => x.short === mx);
   const seg = `<div class="seg hseg" role="group" style="overflow-x:auto;flex-wrap:nowrap;max-width:100%">${shorts.map(v => `<button data-act="homeTab" data-k="mx" data-v="${esc(v)}" aria-pressed="${v === mx}" style="flex:none">${esc(v)}</button>`).join('')}</div>`;
-  let tb = '', po = !!EXT_PO[L.name]; try { const w = seatN(L.short, '世联赛'); tb = extTbl(L).slice(0, 5).map((r, i) => `<tr class="${extZone(L.short, i)}${!po && i === w - 1 ? ' eline' : ''}"><td class="pos">${i + 1}</td><td class="l">${extNm(r[0], 14)}</td><td>${r[2] + r[3] + r[4]}</td><td class="pts">${r[1]}</td></tr>`).join(''); } catch (e) { console.error(e); }
+  let tb = '', po = extPoOn(L, SEASON); try { const w = seatN(L.short, '世联赛'); tb = extTbl(L).slice(0, 5).map((r, i) => `<tr class="${extZone(L.short, i)}${!po && i === w - 1 ? ' eline' : ''}"><td class="pos">${i + 1}</td><td class="l">${extNm(r[0], 14)}</td><td>${r[2] + r[3] + r[4]}</td><td class="pts">${r[1]}</td></tr>`).join(''); } catch (e) { console.error(e); }
   const fx = homeExtFx(L).replace(/^<div class="panel"[^>]*>/, '').replace(/<\/div>$/, '');
   return `<div class="panel"><div class="ph"><div><div class="eyebrow">Other leagues</div><h2>其他联赛</h2></div><button class="btn ghost" data-act="extTab" data-v="${esc(L.name)}" data-goext="1" style="padding:4px 10px;font-size:12px">${esc(L.short)}详情 →</button></div>${seg}<div class="grid g-2 hother" style="gap:18px;margin-top:12px;align-items:start"><div>${fx}</div><div><div class="eyebrow" style="margin-bottom:6px">积分榜前 5 · ${po ? '季后赛决定' : seatTxt(L.short)}</div><div class="tw"><table style="font-size:12.5px"><thead><tr><th>#</th><th class="l">球队</th><th>赛</th><th>分</th></tr></thead><tbody>${tb}</tbody></table></div></div></div></div>`; }
 /* 上赛季荣誉：团队（各联赛、各杯赛冠军）+ 个人奖项 */
@@ -11137,7 +11146,7 @@ setTimeout(() => { try { if (S && S.autoTo && S.autoTo > SEASON && !AUTO && !(ty
 async function doResetAll() {
   const I = (S && S.init) || (S ? initSnap() : null); /* 套回初始设定（球员资料、阵型、首发、职务、球衣、非卖品、转会设置） */
   const LIVE = S ? { edits: S.edits, tedit: S.tedit, oedit: S.oedit } : {}, FIX0 = S && S.fix ? JSON.parse(JSON.stringify(S.fix)) : null; /* 球员资料和球队信息是你手动改的，一律保留最新版本 */
-  S = newSeason(); if (I) { INIT_KEYS.forEach(k => { const v = LIVE[k] != null ? LIVE[k] : I[k]; if (v != null) S[k] = JSON.parse(JSON.stringify(v)); }); S.init = I; } if (S.oedit) Object.values(S.oedit).forEach(E => Object.values(E.own || {}).forEach(e => { e.from = 1; })); /* 重来后老板设定从 S01 起生效 */
+  S = newSeason(); S.xfill = 1; S.xfv = 1; /* 重来后：外赛区名单从 S01 起补满 26 人、霸主压制从 S01 起生效 */ if (I) { INIT_KEYS.forEach(k => { const v = LIVE[k] != null ? LIVE[k] : I[k]; if (v != null) S[k] = JSON.parse(JSON.stringify(v)); }); S.init = I; } if (S.oedit) Object.values(S.oedit).forEach(E => Object.values(E.own || {}).forEach(e => { e.from = 1; })); /* 重来后老板设定从 S01 起生效 */
   if (S.acadDec) { Object.keys(S.acadDec).forEach(id => { S.acadDec[id] = S.acadDec[id].filter(e => e.s <= 1); if (!S.acadDec[id].length) delete S.acadDec[id]; }); } /* 青训只保留 S01 开季前的提拔 */ S.updated = Date.now(); S.reset = S.updated; if (FIX0) S.fix = FIX0; /* 内定结果是你的推演计划，重来也保留 */
   localSave();
   for (let i = 0; i < 38; i++) DIRTY.add(i);
