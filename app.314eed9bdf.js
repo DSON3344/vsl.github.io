@@ -16,6 +16,7 @@ var WL_W0 = {"129":50,"174":50,"736":46,"737":39,"738":42,"742":37,"743":38,"744
 /* 球队气质（参考原型，不代表实力）：财力、青训、主场、打法倾向、引援偏好、性格 */
 /* 历史模式（逐季的阵容由上一季延续 + 青训 + 转会）不再在 S18 结束：S18 起不切换回旧的球队资料，直接接着 S17 的模拟结果往下走 */
 var HIST_END = 1e9, HSQ_MAX = 17;
+const XU_FIRST = 69; /* 梯队球员练到这个能力就已经在一线队踢球（跟威超一样，升上一线队的不算 U21 梯队） */
 /* 历史资料（S01–S17）里每名球员最后出现的赛季；开机时 HIST.squads 还是原始资料，之后会被延续推算的名单取代，所以先记下来 */
 const WL_LAST = (() => { const m = {}; try { Object.entries(HIST.squads || {}).forEach(([s, T]) => { if (+s > 17) return; Object.values(T).forEach(L => L.forEach(x => { if (!m[x[0]] || m[x[0]] < +s) m[x[0]] = +s; })); }); } catch (e) { } return m; })();
 var TEAM_ID = {
@@ -233,7 +234,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '2b2cff7c00';
+const VES_BUILD = '921812767f';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -875,7 +876,7 @@ function kidInterest(k, s) {
 }
 // 青训球员变成一线队球员（历史时期每季现做一个；S18 起用 promoteKid 进入成长推算）
 function kidPlayer(k, t, s, st) {
-  let a = kAge(k, s), sc = k.rs && s <= SCR_END && k.rs[s - 1] > 0, r = sc ? k.rs[s - 1] : Math.max(40, Math.min(RMAX, kidRating(k, s) + (st.lb || 0) - (a > 30 ? Math.round((a - 30) * 1.3) : 0))); if (k.scr) { const cp = scrCapOf({ uid: 'K|' + k.id }); if (cp && r > cp) r = cp; } /* 剧本球员：能力照剧本 */
+  let a = kAge(k, s), sc = k.rs && s <= SCR_END && k.rs[s - 1] > 0, r = sc ? k.rs[s - 1] : Math.max(40, Math.min(RMAX, kidRating(k, s) + (st.lb || 0) - (a > 30 ? Math.round((a - 30) * 1.3) : 0) + (k.rs && s > SCR_END && k.rs[SCR_END - 1] > 0 && kAge(k, SCR_END) > 30 ? Math.round((kAge(k, SCR_END) - 30) * 1.3) : 0))); /* 剧本球员：剧本最后一季的能力已经包含当时的年龄，之后只扣剧本结束后多出来的年龄（以前 S18 会一口气把 30 岁以后的年龄全扣，老将一下掉 5–11 分） */ if (k.scr) { const cp = scrCapOf({ uid: 'K|' + k.id }); if (cp && r > cp) r = cp; } /* 剧本球员：能力照剧本 */
   const used = new Set((PDB[t] || []).map(q => q.no)); let no = 30; if (k.scr) { const want = scrNo(k.name), pool = { GK: [1, 12, 13, 22, 25, 31], DF: [2, 3, 4, 5, 6, 15, 23, 24, 26, 32], MF: [8, 10, 14, 16, 18, 20, 21, 27, 28], FW: [7, 9, 11, 17, 19, 29, 30] }[ENGINE.LINE(k.pos)] || []; no = want && !used.has(want) ? want : pool.find(x => !used.has(x)) || 33; } while (used.has(no)) no++;
   return { no, team: t, pos: k.pc ? ((k.pc.filter(x => x[0] <= s).pop() || [0, k.pos])[1]) : k.pos, nat: k.nat, name: k.name, rating: r, height: k.height, weight: k.weight, age: a, cGP: 0, cG: 0, cA: 0, tGP: 0, tG: 0, tA: 0, value: 'ⰵ' + valueM(r, a) + 'M', attributes: kidAttrs(k, s), youth: k.scr ? k.yth || 0 : 1, acad: k.id, uid: 'K|' + k.id, potS: k.lock ? Math.max(r, Math.round(kidPot0(k, s))) : null, loanFrom: st.at === 'loan' ? st.parent : null, loanUntil: st.at === 'loan' ? st.until : null };
 }
@@ -1076,7 +1077,7 @@ function acadKid0(t, born, k, gold) {
   return { id, gold: isGold ? 1 : 0, team: t, name, nat, pos, line, born, pot, bt, ba, loss, bg, bga, prof, height: line === 'GK' ? 183 + Math.floor(rnd() * 12) : 168 + Math.floor(rnd() * 22), weight: 60 + Math.floor(rnd() * 20), status: 'academy' };
 }
 const kidPot = (k, s) => k.scr ? kidPotR(k, s) : Math.round(RZ(kidPotR(k, s))); /* 对外显示 / 比较用压缩后的潜力 */
-const kidPotR = (k, s) => k.lock ? kidPot0(k, s) : kidPot0(k, s) + Math.max(0, Math.min(6, Math.round(kpfOf(k.id, s) * 0.35))); /* U21 表现好的，潜力也会往上调一点 */
+const kidPotR = (k, s) => { const v = k.lock ? kidPot0(k, s) : kidPot0(k, s) + Math.max(0, Math.min(6, Math.round(kpfOf(k.id, s) * 0.35))); if (!k.rs) return v; let m = 0; for (let i = 0; i < Math.min(s, SCR_END); i++) if (k.rs[i] > m) m = k.rs[i]; return Math.max(v, m); }; /* 剧本球员的潜力至少是剧本里他达到过的能力（不然剧本结束后能力会被拉回比较低的潜力） */ /* U21 表现好的，潜力也会往上调一点 */
 const kidPot0 = (k, s) => { const a = kAge(k, s); if (k.bg && a >= k.bga) return k.pot + k.bg * Math.min(1, (a - k.bga + 1) / 3); return !k.bt || a < k.ba ? k.pot : k.pot - (k.bt === 1 ? k.loss : k.loss * Math.min(1, (a - k.ba + 1) / 3)); };
 /* 剧本结束后接着剧本的最后一季走：以 S17 的剧本能力为起点，只加上成长曲线从 S17 到这季的变化。
    之前 S18 起直接改用成长模型重算，模型对 17–21 岁的估值比剧本低很多，年轻剧本球员一进 S18 就无故掉 5–9 分 */
@@ -2325,7 +2326,7 @@ function pfSeason(s) {
     const resY = res + Math.max(0, imp) * 0.3, enough = share >= 0.55 || r.min >= 900;
     let cap = 7; if (i.age <= 21 && enough && resY > 0.15 && i.rating < 90) { d += (resY - 0.15) * 18 * (i.age <= 19 ? 1.3 : 1) + Math.min(1, r.min / 2400) * 2; const pp = BY_TN[r.team + '|' + r.name]; let pot = i.rating + 10; try { if (pp) pot = potentialOf(pp); } catch (e) { } cap = Math.max(10, Math.min(i.age <= 19 ? 15 : 12, pot + 8 - i.rating)); if (d >= 8) why = '天赋爆发'; } /* 爆发也不会冲过潜力太多 */
     /* 年轻球员（23 岁以下）：按具体数据加分——评分高出同水平球员多少、每 90 分钟进球助攻、出场比例、全场最佳次数 */
-    if (i.age <= 23 && share >= 0.25) { const st = Math.max(0, res) * 4 + Math.max(0, imp) * 2.5 + Math.max(0, share - 0.4) * 2 + Math.min(2, (r.motm || 0) * 0.4); d += st * (i.age <= 20 ? 1.2 : 1); if (st >= 1.5) why = `数据亮眼（评分 ${r.avg.toFixed(2)}${r.g || r.a ? ` · ${r.g} 球 ${r.a} 助` : ''}）`; }
+    if (i.age <= 23 && share >= 0.25) { const st = Math.max(0, res) * 4 + Math.max(0, imp) * 2.5 + Math.max(0, share - 0.4) * 2 + Math.min(2, (r.motm || 0) * 0.4); d += st * (i.age <= 20 ? 1.2 : 1); if (st >= 1.5) { /* 2026-11-29：按真正加分最多的那一项写（以前一律写「数据亮眼」，场均只有 6.50 也这样写） */ const ea = (r.avg - exp(x)).toFixed(2), P = [[Math.max(0, res) * 4, `评分高于同能力预期（${r.avg.toFixed(2)}，预期 ${ea}）`], [Math.max(0, imp) * 2.5, `进攻产出高（${r.g} 球 ${r.a} 助，${r.min ? ((r.g + r.a) / Math.max(1, r.min / 90)).toFixed(2) : 0} 次 / 90 分钟）`], [Math.max(0, share - 0.4) * 2, `年轻球员拿到大量出场（先发 ${r.starts ?? r.apps} 场）`], [Math.min(2, (r.motm || 0) * 0.4), `${r.motm || 0} 次全场最佳`]].sort((a2, b2) => b2[0] - a2[0]); why = P[0][1]; } }
     /* 老将：表现再好也很难再涨（下滑照算） */
     if (d > 0) d *= i.age >= 33 ? 0.1 : i.age >= 31 ? 0.2 : i.age >= 29 ? 0.45 : i.age >= 26 ? 0.8 : 1;
     if (d > 0 && i.rating >= 85) d *= i.rating >= 90 ? 0.6 : i.rating >= 88 ? 0.75 : 0.85; /* 越接近顶端越难涨（89→90 的门槛和 90 以上的难度在 capGain 里） */
@@ -2512,7 +2513,7 @@ function xuIntake(c, y) { const X = EXT_CLUB[c]; if (!X) return []; const rnd = 
     return { id: 'XU|' + c + '|' + y + '|' + i, name: u21Name(nat, rnd), nat, pos, line: ln, y, pot: (X.str || 75) - 17 + rnd() * 13 }; }); }
 /* 梯队能力对齐威超青训：豪门的梯队不会因为一线队强就整批碾压（威超 U21 主力平均约 48–60），所以球队实力超过 78 的部分打五折 */
 function xuRating(k, s) { const c = k.id.split('|')[1], str = (EXT_CLUB[c] && EXT_CLUB[c].str) || 75; return Math.round(Math.max(35, k.pot - Math.max(0, str - 78) * 0.5 - (23 - (16 + s - k.y)) * 4.5)); }
-const XU_FIRST = 69; /* 梯队球员练到这个能力就已经在一线队踢球（跟威超一样，升上一线队的不算 U21 梯队） */
+/* XU_FIRST 移到档案开头定义（开机时就会用到，原本在这里定义会报「初始化前使用」） */ void 0; /* 梯队球员练到这个能力就已经在一线队踢球（跟威超一样，升上一线队的不算 U21 梯队） */
 function extU21Kids(c, s) { if (XU_SCANN !== EXTP.length) { XU_SCANN = EXTP.length; EXTP.forEach(p => { if (p.u21 && !XU_PROMO.has(p.u21)) { XU_PROMO.set(p.u21, p.s0); XU_C.clear(); } }); } /* 从快照还原时 XU_PROMO 是空的：从一线队名单补回谁已经升上去 */ const key = c + '|' + s; if (XU_C.has(key)) return XU_C.get(key); if (XU_C.size > 3000) XU_C.clear(); const out = [];
   for (let y = s - 5; y <= s; y++) xuIntake(c, y).forEach(k => { const pr = XU_PROMO.get(k.id); if (pr != null && pr <= s) return; const r = xuRating(k, s); out.push({ ...k, age: 16 + s - y, r, up: r >= XU_FIRST }); });
   XU_C.set(key, out); return out; }
