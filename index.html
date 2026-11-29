@@ -418,6 +418,8 @@ dialog{border:1px solid var(--line-2);background:var(--bg-2);color:var(--fg);bor
 dialog::backdrop{background:rgba(2,4,8,.7);backdrop-filter:blur(3px)}
 .dlg{padding:22px;display:grid;gap:18px;grid-template-columns:minmax(0,1fr);box-sizing:border-box;width:calc(100vw - 26px);max-width:560px}.dlg>*{min-width:0}
 @media (max-width:460px){.dlg{padding:18px 16px}}
+.dlg.pdlg{max-width:min(1040px,calc(100vw - 26px))} /* 球员资料：加宽到大约 1000px，赛季数据表不用左右滑 */
+.pdlg .tw table{font-size:12.5px}.pdlg .tw th,.pdlg .tw td{padding-left:6px;padding-right:6px}
 /* 手机弹窗里的表格：有输入框/下拉选单的才拆成卡片（好操作）；纯数据表保持紧凑表格，可横向滑动、第一栏固定，不再一行一张卡片拉得很长 */
 @media (max-width:600px){dialog .tw:has(select,input,textarea){margin-inline:0;overflow:visible}dialog .tw:has(select,input,textarea) table,dialog .tw:has(select,input,textarea) tbody{display:block;width:100%}dialog .tw:has(select,input,textarea) thead{display:none}
 dialog .tw:has(select,input,textarea) tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 12px;padding:10px 0;border-bottom:1px solid var(--line)}
@@ -613,7 +615,7 @@ body.busy-sim .ovhero .btns .btn{pointer-events:none;opacity:.5}
 </style>
 <link rel="preload" as="script" href="lib.169e36a4ec.js">
 <link rel="preload" as="script" href="lib.d245e943fc.js">
-<link rel="preload" as="script" href="app.5620c95cfe.js">
+<link rel="preload" as="script" href="app.7d298fd335.js">
 </head>
 <body>
 
@@ -653,7 +655,7 @@ body.busy-sim .ovhero .btns .btn{pointer-events:none;opacity:.5}
 
 <script src="lib.169e36a4ec.js" defer></script>
 <script src="lib.d245e943fc.js" defer></script>
-<script id="vesMain" type="text/ves" data-src="app.5620c95cfe.js"></script>
+<script id="vesMain" type="text/ves" data-src="app.7d298fd335.js"></script>
 <script>
 /* 先读 IndexedDB 里的往季存档，再执行主程序（主程序开场就要同步读存档） */
 (function () { let done = false, early = false;

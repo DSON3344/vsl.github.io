@@ -407,6 +407,8 @@ dialog{border:1px solid var(--line-2);background:var(--bg-2);color:var(--fg);bor
 dialog::backdrop{background:rgba(2,4,8,.7);backdrop-filter:blur(3px)}
 .dlg{padding:22px;display:grid;gap:18px;grid-template-columns:minmax(0,1fr);box-sizing:border-box;width:calc(100vw - 26px);max-width:560px}.dlg>*{min-width:0}
 @media (max-width:460px){.dlg{padding:18px 16px}}
+.dlg.pdlg{max-width:min(1040px,calc(100vw - 26px))} /* 球员资料：加宽到大约 1000px，赛季数据表不用左右滑 */
+.pdlg .tw table{font-size:12.5px}.pdlg .tw th,.pdlg .tw td{padding-left:6px;padding-right:6px}
 /* 手机弹窗里的表格：有输入框/下拉选单的才拆成卡片（好操作）；纯数据表保持紧凑表格，可横向滑动、第一栏固定，不再一行一张卡片拉得很长 */
 @media (max-width:600px){dialog .tw:has(select,input,textarea){margin-inline:0;overflow:visible}dialog .tw:has(select,input,textarea) table,dialog .tw:has(select,input,textarea) tbody{display:block;width:100%}dialog .tw:has(select,input,textarea) thead{display:none}
 dialog .tw:has(select,input,textarea) tr{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 12px;padding:10px 0;border-bottom:1px solid var(--line)}
@@ -2117,7 +2119,7 @@ const clubAt = (p, s) => { let c = null; (p.stints || []).forEach(([cl, from]) =
 // 外赛区球员在某季的联赛数据（按能力和球队实力估算，每次都一样）
 /* 外赛区某季的联赛数据：顶级联赛（逐场模拟）用实际比赛结果，下级联赛没有逐场数据才用估算 */
 function extRealRow(p, s) { const club = clubAt(p, s); if (!club || TD[club] || !EXT_CLUB[club]) return null; let r = null; try { r = extLeagueRow(club, p.uid, s); } catch (e) { }
-  if (r && r.apps) return { team: club, apps: r.apps, g: r.g, a: r.a, avg: r.rs / r.apps, est: 1, sim: 1, lg: extTag(club) };
+  if (r && r.apps) return { team: club, apps: r.apps, g: r.g, a: r.a, avg: r.rs / r.apps, est: 1, sim: 1, lg: extTag(club), motm: r.motm || 0, y: r.y || 0, red: r.rd || 0, ps: r.ps || 0, pc: r.pc || 0, pacc: r.ps ? r.pc / r.ps * 100 : 0 };
   let g = null; try { g = extLgAtM(club, s); } catch (e) { } if (g && g.tier === 1 && EXT_LEAGUES.some(L => L.name === g.name)) return null; /* 顶级联赛有逐场数据：没出场（或已退役）就是没有，不再估算 */
   if (p.kid && kidRetired(p.kid, s)) return null; if (p.vesOut && !p.kid) { const a = pAge(p, s); let rr = p.rating; try { rr = growthOf(p).at(a); } catch (e) { } if (retiresAt(p, a, rr)) return null; }
   const x = extRow(p, s); if (!x || !x.apps) return null; const row = { team: x.team, apps: x.apps, g: x.g, a: x.a, avg: x.avg, est: 1, lg: extTag(x.team) }; if (s === SEASON) { const f = Math.min(1, playedRounds() / 38); if (f < 1) ['apps', 'g', 'a'].forEach(k => row[k] = Math.round(row[k] * f)); } return row; }
@@ -3319,7 +3321,9 @@ function seasonEndDialog(A) {
     <div class="btns" style="justify-content:flex-end"><button class="btn primary" data-act="close">开始 ${SN(A.s + 1)}</button></div></div>`;
   if (!d.open) d.showModal();
 }
-function peakRating(pid) { // 至今为止的最高能力（还没发生的不算）
+/* 2026-11-29：巅峰也看存档名单和外赛区那几季（以前只看成长曲线资料 / 最佳阵容，在外赛区达到巅峰、或剧本球员资料里的数字偏低的，退役后显示的不是巅峰） */
+function peakRating(pid) { const a = peakRating0(pid) || 0; let b = 0; try { const v = sPeaks()['p' + pid]; b = v ? v.r : 0; } catch (e) { } return Math.max(a, b) || null; }
+function peakRating0(pid) { // 至今为止的最高能力（还没发生的不算）
   if (rrOf(pid)) { const a = curveAge(pid, SEASON) ?? ageAtSeason(pid, SEASON); if (a != null) { let m = 0; for (let x = 15; x <= Math.min(40, a); x++) m = Math.max(m, rateAtR(pid, x) || 0); if (m) return m; } }
   if (PL[pid] && PL[pid][7]) return PL[pid][7]; let m = 0; SEASONS.forEach(s => Object.values(HS[s].xi).forEach(x => x.forEach(([id, , r]) => { if (id === pid && r > m) m = r; }))); return m || null; }
 // 球员在当前赛季处于哪个阶段：未出道 / 在役 / 暂别 / 已退役（按 S01–S18 的阵容资料）
@@ -3354,7 +3358,7 @@ function zone(i, n = 20) { return i < 4 ? 'z1' : i < 6 ? 'z2' : i < 7 ? 'z3' : i
 const ZONE_LEGEND = `<div class="legend"><span style="--c:var(--z1)">全联冠</span><span style="--c:var(--z2)">全联杯</span><span style="--c:var(--z3)">全协联</span><span style="--c:var(--zr)">降级</span></div>`;
 
 /* ---------- Router ---------- */
-const VIEWS = ['overview', 'league', 'table', 'stats', 'match', 'teams', 'players', 'transfers', 'cups', 'awards', 'ext', 'u21', 'xi', 'history', 'wl', 'pyr', 'intl', 'xclub', 'rank', 'cmp', 'review'];
+const VIEWS = ['overview', 'league', 'table', 'stats', 'match', 'teams', 'players', 'transfers', 'cups', 'awards', 'ext', 'u21', 'xi', 'history', 'wl', 'pyr', 'intl', 'nat', 'xclub', 'rank', 'cmp', 'review'];
 let view = 'overview', viewArg = null;
 const navState = () => ({ v: view, a: viewArg ?? null, ts: view === 'teams' ? (teamSel || null) : null });
 function go(v, arg = null, push = true) {
@@ -3380,7 +3384,7 @@ function render() {
   const app = $('#app');
   const nr = nextRound();
   $('#roundChip').innerHTML = nr < 0 ? `S${SEASON} · <b>已完赛</b>` : `S${SEASON} · 第 <b>${String(nr + 1).padStart(2, '0')}</b> / 38 轮`;
-  app.innerHTML = ({ overview: vHome, league: vOverview, table: vTable, stats: vStats, match: vMatch, teams: vTeams, players: vPlayers, transfers: vTransfers, cups: vCups, awards: vAwards, ext: vExt, xclub: vXClub, rank: vRank, cmp: vCmp, review: vReview, xi: vXI, history: vHistory, wl: vWL, u21: vU21, pyr: vPyr, intl: vIntl })[view]();
+  app.innerHTML = ({ overview: vHome, league: vOverview, table: vTable, stats: vStats, match: vMatch, teams: vTeams, players: vPlayers, transfers: vTransfers, cups: vCups, awards: vAwards, ext: vExt, xclub: vXClub, nat: vNat, rank: vRank, cmp: vCmp, review: vReview, xi: vXI, history: vHistory, wl: vWL, u21: vU21, pyr: vPyr, intl: vIntl })[view]();
   after[view] && after[view]();
   lazyFlush();
   try { msSchedule(); } catch (e) { }
@@ -4845,7 +4849,8 @@ function vesAbroad() { const M = (S && S.market) || {}, key = Object.keys(M).len
      照事件逐季排出他在哪支球队；能力照剧本 / 青训成长曲线（kidRating），退役照 kidRetired */
   try { const seen = new Set(L.map(p => p.uid)), KL = [];
     kidIdsAll().forEach(id => { const k = ACAD_ID[id]; if (!k) return; const ev = kidEvents(id); let ab = null; if (!ev.some(e => (e.act === 'sell' || e.act === 'loan') && e.to && EXT_CLUB[e.to] && !TD[e.to])) { try { ab = kidAbroadOf(k, SEASON); } catch (e) { } if (!ab) return; } /* 被放走、按能力安排到外赛区的（kidAbroadOf）也一样排进去 */
-      const st = []; let last, s1 = null; for (let q = 1; q <= SEASON; q++) { const w = kidWhere(k, q); const c = ab && q >= ab.g ? ab.club : w && w.team && (w.at === 'gone' || w.at === 'loan') && EXT_CLUB[w.team] && !TD[w.team] ? w.team : w && (w.at === 'first' || w.at === 'loan') && TD[w.team] ? w.team : '—'; if (c !== last) { st.push([c, q]); last = c; } if (s1 == null && EXT_CLUB[c]) s1 = q; } if (s1 == null) return;
+      const mm = []; Object.entries(M).forEach(([kk, MK]) => { const w2 = kk[0] === 'w', s2 = +(w2 ? kk.slice(1) : kk), eff = w2 ? s2 : s2 + 1; ((MK.offers || []).filter(o => o.st === 'a' && !o.loan).concat(MK.free || [])).forEach(o => { if (o.uid === 'K|' + id && o.to && EXT_CLUB[o.to] && !TD[o.to]) mm.push([eff, o.to]); }); }); mm.sort((x, y) => x[0] - y[0]); /* 转会窗里谈成、去了外赛区的（青训事件记成「离队」没写去向）：照成交记录 */
+      const st = []; let last, s1 = null; for (let q = 1; q <= SEASON; q++) { const w = kidWhere(k, q); const mv = mm.filter(x => x[0] <= q).pop(); const c = w && w.at === 'gone' && !w.team && mv ? mv[1] : ab && q >= ab.g ? ab.club : w && w.team && (w.at === 'gone' || w.at === 'loan') && EXT_CLUB[w.team] && !TD[w.team] ? w.team : w && (w.at === 'first' || w.at === 'loan') && TD[w.team] ? w.team : '—'; if (c !== last) { st.push([c, q]); last = c; } if (s1 == null && EXT_CLUB[c]) s1 = q; } if (s1 == null) return;
       const uid = 'K|' + k.id, r1 = (() => { try { return kidRating(k, s1); } catch (e) { return 75; } })(), pid = k.pid != null ? k.pid : UIDPID[uid] ?? null;
       const o = { uid, pid, name: k.name, pos: k.pos, nat: k.nat, age0: kAge(k, s1), s0: s1, rating0: r1, rating: r1, potFix: r1, stints: st, team: st[st.length - 1][0], vesOut: 1, kid: k };
       if (seen.has(uid)) { const i = L.findIndex(p => p.uid === uid); if (i >= 0) L.splice(i, 1); } KL.push(o); });
@@ -4854,15 +4859,40 @@ function vesAbroad() { const M = (S && S.market) || {}, key = Object.keys(M).len
 function extSquadsAt(s) { const key = s + '|' + saltOf(s) + '|' + (S && S.reset || '') + '|' + TRANSFERS.length + '|' + (S.archive || []).length; if (EXT_SQ_C && EXT_SQ_C.key === key) return EXT_SQ_C.M; const M = {}, TDU = tdUidsAt(s);
   let VA = []; try { VA = vesAbroad(); } catch (e) { console.error(e); }
   EXTP.concat(synthExt(), synthActive(s), VA).forEach(p => { if (typeof p.age0 !== 'number' && p.sa == null) return; if (TDU.has(p.uid) || (!p.synth && tdJoined(p.uid, s))) return; /* 历史外援被威超球队买走的那季，不再同时出现在外赛区名单 */ const c = p.synth ? (p.stints && p.stints[0] ? (p.stints[0][1] <= s ? p.stints[0][0] : null) : p.team) : clubAt(p, s); if (!c || TD[c] || !EXT_CLUB[c]) return; if (RET_S[p.uid] != null && s > RET_S[p.uid]) return; const a = pAge(p, s); if (a < 17 || (p.synth && a > 34)) return;
-    let r; if (p.kid) { if (kidRetired(p.kid, s)) return; try { r = kidRating(p.kid, s); } catch (e) { r = p.rating; } } else { try { r = s >= p.s0 ? growthOf(p).at(a) : growthOf(p).past(a); } catch (e) { r = p.rating; } if (p.vesOut && retiresAt(p, a, r)) return; } (M[c] = M[c] || []).push({ uid: p.uid, name: p.name, pos: p.pos, line: ENGINE.LINE(p.pos), r, p }); });
+    let r; if (p.kid) { if (kidRetired(p.kid, s)) return; try { r = kidRating(p.kid, s); } catch (e) { r = p.rating; } } else { try { r = s >= p.s0 ? growthOf(p).at(a) : growthOf(p).past(a); } catch (e) { r = p.rating; } if (p.vesOut && s > ((p.stints[1] || [])[1] || 0) && retiresAt(p, a, r)) return; } /* 刚转去的那季至少踢一季再退役 */ (M[c] = M[c] || []).push({ uid: p.uid, name: p.name, pos: p.pos, line: ENGINE.LINE(p.pos), r, p }); });
+  try { extFill(M, s); } catch (e) { console.error(e); }
   EXT_SQ_C = { key, M }; return M; }
+/* 外赛区顶级联赛球队名单补到 26 人（2026-11-29）：门将 3、后卫 8、中场 9、前锋 6，哪一线不够就用梯队球员补上。
+   每个补位的人是固定的一个人（固定编号），18 岁进一线队、踢 14 季到 31 岁，之后由下一个梯队球员接替；能力按球队实力和年龄走 */
+const XF_NEED = { GK: 3, DF: 8, MF: 9, FW: 6 }, XF_POS = { GK: ['GK'], DF: ['CB', 'CB', 'LB', 'RB', 'CB', 'RB', 'LB', 'CB'], MF: ['CM', 'CDM', 'CAM', 'CM', 'LM', 'RM', 'CDM', 'CM', 'CAM'], FW: ['ST', 'LW', 'RW', 'ST', 'CF', 'LW'] }, XF_P = new Map();
+function extFill(M, s) { if (!S) return; if (S.xfill == null) S.xfill = SEASON <= 1 && !(S.archive || []).length ? 1 : SEASON; if (s < S.xfill) return; /* 旧进度从现在这季开始补，已经踢完的赛季名单照旧（不然旧赛季的比赛结果会整个变掉） */ const top = new Set(); EXT_LEAGUES.forEach(L => { try { clubsAt(L, s).forEach(c => top.add(c)); } catch (e) { } });
+  top.forEach(c => { const X = EXT_CLUB[c]; if (!X || TD[c]) return; const L0 = M[c] = M[c] || [], cnt = { GK: 0, DF: 0, MF: 0, FW: 0 }; L0.forEach(q => cnt[q.line] = (cnt[q.line] || 0) + 1);
+    let base = X.str || 72; try { base += extShift(c); } catch (e) { }
+    Object.entries(XF_NEED).forEach(([ln, need]) => { for (let k = 0; cnt[ln] < need; k++) { const off = Math.floor(ghash('xfo|' + c + '|' + ln + '|' + k) * 14), cyc = s - 1 + off, g = Math.floor(cyc / 14), age = 18 + (cyc % 14), s0 = s - (cyc % 14);
+        const uid = 'X|' + c + '|F' + ln + k + 'g' + g + '|z'; let p = XF_P.get(uid);
+        if (!p) { const rnd = seeded('xfp|' + uid), L = LEAGUE_OF[c] || EXT_LEAGUES[0], nats = STYLE_NATS[X.style || L.style] || STYLE_NATS.nord, nat = rnd() < 0.75 ? nats[Math.floor(rnd() * nats.length)] : YP.NATS[Math.floor(rnd() * YP.NATS.length)];
+          const one = a => a[Math.floor(rnd() * a.length)], nm0 = () => nat === '韩国' ? one(YP.KR[0]) + one(YP.KR[1]) + one(YP.KR[2]) : nat === '日本' ? one(YP.JP[0]) + one(YP.JP[1]) : nat === '中国' ? one(YP.CN[0]) + one(YP.CN[1]) : (() => { const gr = YP.NG[YP.NAT_GROUP[nat] || 'en']; return one(gr[0]) + one(gr[1]); })(); let nm = nm0(); for (let t = 0; t < 8 && (L0.some(x => x.name === ddName(nm)) || (FDB[c] || []).some(x => x.name === ddName(nm))); t++) nm = nm0();
+          const pos = XF_POS[ln][k % XF_POS[ln].length], q = Math.round(base - 11 + rnd() * 5); /* 替补水准：比球队实力低 6–11 分 */
+          p = extPlayer(c, ddName(nm), pos, nat, 18, q, rnd); p.uid = uid; p.synth = 1; p.fill = 1; p.age0 = 18; p.s0 = s0; p.stints = [[c, s0]]; p.q = q; p.cGP = p.cG = p.cA = 0; XF_P.set(uid, p); }
+        const a = pAge(p, s), r = Math.max(45, Math.round(p.q - Math.max(0, 25 - a) * 1.6 - Math.max(0, a - 29) * 1.5)); p.rating = r; p.age = a;
+        L0.push({ uid, name: p.name, pos: p.pos, line: ln, r, p }); cnt[ln]++; } }); }); }
 /* 外赛区「状态起伏 + 压低霸主」从哪一季开始：新进度从 S01，旧进度从还没开踢的下一季（已踢的赛季结果不变） */
 function xfFrom() { if (!S) return 1e9; if (S.xfv == null) { let pr = 0; try { pr = playedRounds(); } catch (e) { } S.xfv = SEASON <= 1 && !pr && !(S.archive || []).length ? 1 : SEASON + (pr ? 1 : 0); } return S.xfv; }
 /* 已存档的赛季：重算出来的冠军要跟档案一致（程序改版后名单变了，重算可能换了冠军，球队页、球员数据就会跟档案对不上）。
    对不上就换一条随机数重踢，找到冠军相同的那条记进档案（e.sd），以后直接用；最多试 16 次 */
 function extSeason(L, s) { const A = (S && S.archive || []).find(x => x.s === s), e = A && A.extl ? extlOf(A, L.short) : null;
-  if (!e || !e.champ) return extSeason0(L, s, 0); if (e.sd > 0) return extSeason0(L, s, e.sd); let o = extSeason0(L, s, 0); if (e.sd != null || o.champ === e.champ) return o;
-  for (let k = 1; k <= 16; k++) { const o2 = extSeason0(L, s, k); if (o2.champ === e.champ) { e.sd = k; return o2; } } e.sd = -1; return o; }
+  if (!e || !e.champ) return extSeason0(L, s, 0);
+  /* 2026-11-29：除了冠军，也要对上当年真的降级的球队（下季名单已经照当年结果定了）。否则会出现「排第 7 却降级」 */
+  const nx = EXT_FAM[L.name] && S.extM && S.extM[s + 1] && S.extM[s + 1][L.name], down = nx && nx.down && nx.down.length ? new Set(nx.down) : null;
+  if (e.sv === 2) return extDed(extSeason0(L, s, e.sd > 0 ? e.sd : 0), down);
+  const score = o => (o.champ === e.champ ? 100 : 0) + (down ? o.table.slice(-down.size).filter(r => down.has(r[0])).length : 0), full = 100 + (down ? down.size : 0);
+  let best = 0, bv = -1, bo = null; const ks = [e.sd > 0 ? e.sd : 0].concat([0, 1, 2, 3, 4, 5].filter(k => k !== e.sd)); for (const k of ks) { const o2 = extSeason0(L, s, k), v = score(o2); if (v > bv) { bv = v; best = k; bo = o2; } if (v >= full) break; } /* 最多试 6 条（以前的冠军种子先试），太多会让第一次打开很慢；对不上的用扣分补齐 */
+  e.sd = best; e.sv = 2; return extDed(bo, down); }
+/* 试过几条随机数还是对不上当年的降级名单：差的那几队记成「赛季中被扣分」，排名落到降级区，跟当年的结果一致（积分榜上会标出扣了几分） */
+function extDed(o, down) { if (!o || !down || o.dedDone) return o; o.dedDone = 1; const T = o.table, k = down.size, bad = [...down].filter(t => !T.slice(-k).some(r => r[0] === t)); if (!bad.length) return o;
+  const safe = T.filter(r => !down.has(r[0])), floor = Math.min(...safe.map(r => r[1]));
+  T.forEach(r => { if (down.has(r[0]) && r[1] >= floor) { const d = r[1] - floor + 1 + Math.floor(ghash('xded|' + r[0] + '|' + o.s) * 3); r[1] -= d; r[7] = (r[7] || 0) + d; } });
+  T.sort((p, q) => q[1] - p[1] || (q[5] - q[6]) - (p[5] - p[6]) || q[5] - p[5] || (p[0] < q[0] ? -1 : 1)); if (!o.po) o.order = T.map(r => r[0]); return o; }
 function extSeason0(L, s, sd) { const key = L.name + '|' + s + '|' + saltOf(s) + '|' + (S && S.reset || '') + (sd ? '|r' + sd : ''); if (EXT_SEA_C.has(key)) return EXT_SEA_C.get(key); if (EXT_SEA_C.size > 40) EXT_SEA_C.clear();
   let rnd = seeded('xs|' + key); const SQ = extSquadsAt(s), T = clubsAt(L, s), po = EXT_PO[L.name], str = {}; T.forEach(c => str[c] = clubStrAt(c, s));
   if (s >= xfFrom()) { /* 2026-11-28 起的赛季：每队每季有状态起伏（±1.75），联赛头号球队领先第二名超过 2 分的部分只算四成，不再年年包揽（只影响比赛模拟，显示的实力不变；之前已踢完的赛季照旧） */
@@ -4912,8 +4942,9 @@ function extDcAll(L, s) { const D = EXT_DC[L.short]; if (!D) return {}; const o 
 function extDcPlayer(club, uid, s) { if (s > SEASON) return null; const g = extLgAtM(club, s); if (!g || g.tier !== 1) return null; const L = EXT_LEAGUES.find(x => x.name === g.name); if (!L || !EXT_DC[L.short]) return null;
   try { const o = extSeason(L, s), live = s === SEASON && !isPending(s), p = live ? cupP() : 99, ck = 'DCR|' + (live ? p : 'all'); if (!o[ck]) { const M = {}; Object.entries(extDcAll(L, s)).forEach(([k, c]) => { const R = {}; c.rounds.forEach(r => { if (r.wk <= p) r.ms.forEach(m => extEat(o, R, m[6])); }); M[k] = R; }); o[ck] = M; }
     const out = {}; Object.entries(o[ck]).forEach(([k, R]) => { if (R[uid]) out[k] = R[uid]; }); return out; } catch (e) { return null; } }
-function extEat(o, R, m) { const add = (uid, team) => R[uid] = R[uid] || { uid, team, apps: 0, g: 0, a: 0, motm: 0, rs: 0 };
-  [[m.lh, m.h, 0], [m.la, m.a, 1]].forEach(([L2, t, sd]) => L2.forEach(u => { const q = add(u, t); q.apps++; const g = m.gl.filter(x => x[1] === u).length, a = m.gl.filter(x => x[2] === u).length, d = sd ? m.y - m.x : m.x - m.y, b = o.byUid[u]; q.g += g; q.a += a; q.rs += 6.3 + ((b ? b.r : 75) - 80) * 0.05 + g * 0.7 + a * 0.4 + (d > 0 ? 0.2 : d < 0 ? -0.2 : 0) + (ghash('xr|' + u + '|' + o.s + '|' + m.h + m.a) - 0.5) * 0.6; })); if (m.motm && R[m.motm]) R[m.motm].motm++; }
+function extEat(o, R, m) { const add = (uid, team) => R[uid] = R[uid] || { uid, team, apps: 0, g: 0, a: 0, motm: 0, rs: 0, y: 0, rd: 0, ps: 0, pc: 0 };
+  [[m.lh, m.h, 0], [m.la, m.a, 1]].forEach(([L2, t, sd]) => L2.forEach(u => { const q = add(u, t); q.apps++; const g = m.gl.filter(x => x[1] === u).length, a = m.gl.filter(x => x[2] === u).length, d = sd ? m.y - m.x : m.x - m.y, b = o.byUid[u]; q.g += g; q.a += a; { /* 2026-11-29：外赛区每场也记黄红牌和传球（用固定种子逐场产生，不动比赛结果的随机数） */ const ln = b ? b.line : 'MF', rr = b ? b.r : 75, k = '|' + u + '|' + o.s + '|' + m.h + m.a; if (ghash('xyc' + k) < ({ DF: 0.16, MF: 0.13, FW: 0.08, GK: 0.03 }[ln] || 0.1)) q.y++; if (ghash('xrd' + k) < 0.005) q.rd++; const ps = Math.round(({ GK: 28, DF: 52, MF: 58, FW: 26 }[ln] || 45) * (0.75 + ghash('xps' + k) * 0.5)); q.ps += ps; q.pc += Math.round(ps * Math.max(0.55, Math.min(0.95, 0.66 + (rr - 70) * 0.009 + ({ DF: 0.04, MF: 0.03, FW: -0.06, GK: -0.1 }[ln] || 0) + (ghash('xpc' + k) - 0.5) * 0.06))); }
+    q.rs += 6.3 + ((b ? b.r : 75) - 80) * 0.05 + g * 0.7 + a * 0.4 + (d > 0 ? 0.2 : d < 0 ? -0.2 : 0) + (ghash('xr|' + u + '|' + o.s + '|' + m.h + m.a) - 0.5) * 0.6; })); if (m.motm && R[m.motm]) R[m.motm].motm++; }
 /* 揭晓进度（跟金字塔一样） */
 /* 各联赛自己的赛历（不再跟威超一轮对一轮）：[开季周, 最后一轮那周, 休赛周（冬歇 / 亚洲杯等）, 一周踢两轮的周（节礼日、圣诞赛程）]。
    每周踢几轮按「可比赛的周」平均分配，所以有的周会休息、有的周踢两轮；季后赛联赛（星煌、列国）常规赛在第 34 周前踢完 */
@@ -5083,14 +5114,17 @@ function statsForComps(se) {
 // 职业生涯合计（全部赛事、含威联赛时代）：team 有值时只算在该队的部分
 function careerAllRow(pid, team) {
   const parts = [];
-  personSeasons(pid).forEach(([s, r]) => { if (team && r.team !== team) return; parts.push(r); if (cupsOf(s)) Object.values(allComps(s, r).cups).forEach(c => parts.push(c)); });
+  const PS = personSeasons(pid); PS.forEach(([s, r]) => { if (team && r.team !== team) return; parts.push(r); if (cupsOf(s)) Object.values(allComps(s, r).cups).forEach(c => parts.push(c)); });
+  /* 2026-11-29：外赛区 / 次级联赛的赛季（联赛 + 杯赛）和国家队也算进职业生涯；本队生涯只算在那支球队的 */
+  let xN = 0; try { const nm = PL[pid] && PL[pid][0], uid = PID_UID[pid]; otherSeasons(pid, new Set(PS.map(x => x[0]))).forEach(([s, r]) => { if (!r || (team && r.team !== team)) return; xN++; parts.push({ apps: r.apps, starts: r.starts ?? r.apps, min: r.min ?? r.apps * 84, g: r.g, a: r.a, motm: r.motm || 0, rs: (r.avg || 0) * r.apps, y: r.y || 0, r: r.red || 0, ps: r.ps || 0, pc: r.pc || 0 }); try { const c = cupSeasonOf(s, r.team, nm, uid); if (c && c.apps) parts.push({ apps: c.apps, starts: c.apps, min: c.apps * 84, g: c.g, a: c.a }); } catch (e) { } });
+    if (!team) Object.values(intlBySeason(pid, uid)).forEach(q => { if (q && q.apps) parts.push({ apps: q.apps, starts: q.apps, min: q.apps * 84, g: q.g || 0, a: q.a || 0 }); }); } catch (e) { console.error(e); }
   let wlN = 0, wlS = null;
   const id = WL && pid != null ? WL.byPid[pid] : null;
   if (id != null) wlCareer(id).L.forEach(([w, r]) => { if (team && r.team !== team) return; if (r.apps + r.capps) { wlN++; wlS = wlS || [w, w]; wlS[0] = Math.min(wlS[0], w); wlS[1] = Math.max(wlS[1], w); }
     parts.push({ apps: r.apps, starts: r.apps, min: r.apps * 88, g: r.g, a: r.a, motm: r.motm, cs: r.cs, rs: r.avg * r.apps }); parts.push({ apps: r.capps, starts: r.capps, min: r.capps * 88, g: r.cg, a: r.ca, rs: r.cavg * r.capps }); });
   return { row: sumRows(parts), wlN, wlS };
 }
-const careerNote = (C, base) => C.wlN ? `${base}，含威联赛 ${WN(C.wlS[0])}–${WN(C.wlS[1])}（${C.wlN} 季）与全部杯赛 / 洲际赛。射门、传球、过人、抢断等细项只统计威超时期` : `${base}，含全部杯赛 / 洲际赛`;
+const careerNote = (C, base) => C.wlN ? `${base}，含威联赛 ${WN(C.wlS[0])}–${WN(C.wlS[1])}（${C.wlN} 季）、外赛区、全部杯赛 / 洲际赛和国家队。射门、传球、过人、抢断等细项只统计威超时期` : `${base}，含外赛区、全部杯赛 / 洲际赛和国家队（本队生涯不含国家队）。射门、传球等细项只统计威超时期`;
 function careerTotalHTML(pid) {
   if (pid == null) return '';
   const Z = () => ({ apps: 0, g: 0, a: 0, motm: 0, cs: 0, rs: 0, ra: 0, s0: null, s1: null });
@@ -5336,7 +5370,7 @@ function xcFxTab(club) { const L = xcLg(club, SEASON); if (!L) return ''; const 
       ${o.po ? `<p class="note" style="margin:8px 0 0">${po.length ? '季后赛：' + po.map(m => `${m[0]} ${m[1] ? '' : '@ '}${esc(m[2])} ${m[3]}–${m[4]}${m[5] ? `（点球 ${m[5][0]}–${m[5][1]}）` : ''}${m[6] ? ' 胜' : ' 负'}`).join(' · ') : '常规赛前 8 名进季后赛（八强、半决赛、决赛）决定冠军。'}</p>` : ''}</div>
     <div style="display:grid;gap:16px">
       <div class="panel"><div class="ph"><div><div class="eyebrow">Table</div><h2>积分榜</h2></div>${me >= 0 ? `<span class="note">第 ${me + 1} 名 · ${T[me][1]} 分</span>` : ''}</div>
-        <div class="tw"><table><thead><tr><th>#</th><th class="l">球队</th><th>赛</th><th>胜</th><th>平</th><th>负</th><th>净</th><th>分</th></tr></thead><tbody>${T.map((r, i) => `<tr${r[0] === club ? ' style="background:rgba(var(--tint),.09);font-weight:700"' : ''}><td class="pos">${i + 1}</td><td class="l">${extNm(r[0], 16)}</td><td>${r[2] + r[3] + r[4]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td>${r[5] - r[6] > 0 ? '+' : ''}${r[5] - r[6]}</td><td class="pts">${r[1]}</td></tr>`).join('')}</tbody></table></div></div>
+        <div class="tw"><table><thead><tr><th>#</th><th class="l">球队</th><th>赛</th><th>胜</th><th>平</th><th>负</th><th>净</th><th>分</th></tr></thead><tbody>${T.map((r, i) => `<tr${r[0] === club ? ' style="background:rgba(var(--tint),.09);font-weight:700"' : ''}><td class="pos">${i + 1}</td><td class="l">${extNm(r[0], 16)}</td><td>${r[2] + r[3] + r[4]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td>${r[5] - r[6] > 0 ? '+' : ''}${r[5] - r[6]}</td><td class="pts">${r[1]}${r[7] ? `<span class="dim" style="font-size:10px" title="赛季中被扣 ${r[7]} 分"> −${r[7]}</span>` : ''}</td></tr>`).join('')}</tbody></table></div></div>
       ${dc.length ? `<div class="panel"><div class="ph"><div><div class="eyebrow">Domestic cups</div><h2>${SN(SEASON)} 国内杯赛</h2></div></div><div class="rank-list">${dc.join('')}</div></div>` : ''}
     </div></div>
   ${teamCupPanel(club)}`; }
@@ -7409,7 +7443,10 @@ function intlCareer(pid, uid) { const o = { apps: 0, g: 0, a: 0, nat: null, hon:
 /* 历代实力排名：按当前首发均分，加上近 8 季的大赛成绩 */
 function natRanking() { const pool = natPool(SEASON, false), out = []; Object.keys(NAT_INFO).forEach(n => { const sq = natSquad(n, SEASON, pool, false), st = natStr(sq); let pts = 0, tit = 0; Object.entries(S ? intlAll() : {}).forEach(([s, E]) => Object.values(E).forEach(T => { if (T.k === 'u21' || T.qual || !T.teams.includes(n)) return; const w = Math.max(0.3, 1 - (SEASON - s) * 0.08), big = T.k === 'wc' ? 1.5 : T.k === 'nl' ? 0.6 : T.k === 'conf' ? 0.8 : 1; pts += w * big * (T.champ === n ? 12 : T.runner === n ? 8 : 0); T.ko.forEach((rd, i) => rd.m.forEach(m => { if (m[0] === n || m[1] === n) pts += w * big * (i + 1); })); if (T.champ === n) tit++; }));
   const real = (pool[n] || []).length, star = (pool[n] || []).slice().sort((a, b) => b.r - a.r)[0]; out.push({ n, cf: NAT_INFO[n].cf, st, sc: st * 10 + pts, real, star, tit, sq }); }); return out.sort((a, b) => b.sc - a.sc); }
-const natBadge = (n, sz = 18) => `<span aria-hidden="true" style="width:${sz}px;height:${sz}px;flex:none;display:inline-grid;place-items:center;border-radius:4px;background:hsl(${Math.floor(ghash('nb|' + n) * 360)} 50% 38%);color:#fff;font-size:${Math.round(sz * .55)}px;font-weight:800;line-height:1">${esc(n[0])}</span>`;
+/* 国旗（2026-11-29）：用 flagcdn 的国旗图；载入失败或没有对应国家时退回原本的色块字 */
+const NAT_ISO = {"法国": "fr", "英格兰": "gb-eng", "西班牙": "es", "德国": "de", "葡萄牙": "pt", "意大利": "it", "荷兰": "nl", "比利时": "be", "克罗地亚": "hr", "丹麦": "dk", "瑞士": "ch", "塞尔维亚": "rs", "奥地利": "at", "波兰": "pl", "挪威": "no", "土耳其": "tr", "瑞典": "se", "乌克兰": "ua", "捷克": "cz", "苏格兰": "gb-sct", "匈牙利": "hu", "威尔士": "gb-wls", "希腊": "gr", "爱尔兰": "ie", "罗马尼亚": "ro", "斯洛伐克": "sk", "斯洛文尼亚": "si", "以色列": "il", "日本": "jp", "韩国": "kr", "伊朗": "ir", "澳大利亚": "au", "沙特阿拉伯": "sa", "卡塔尔": "qa", "乌兹别克斯坦": "uz", "伊拉克": "iq", "阿联酋": "ae", "中国": "cn", "约旦": "jo", "阿曼": "om", "泰国": "th", "越南": "vn", "印度尼西亚": "id", "马来西亚": "my", "朝鲜": "kp", "巴林": "bh", "摩洛哥": "ma", "塞内加尔": "sn", "埃及": "eg", "阿尔及利亚": "dz", "尼日利亚": "ng", "科特迪瓦": "ci", "喀麦隆": "cm", "加纳": "gh", "马里": "ml", "突尼斯": "tn", "南非": "za", "布基纳法索": "bf", "刚果（金）": "cd", "几内亚": "gn", "佛得角": "cv", "赞比亚": "zm", "安哥拉": "ao", "加蓬": "ga", "巴西": "br", "阿根廷": "ar", "乌拉圭": "uy", "哥伦比亚": "co", "美国": "us", "墨西哥": "mx", "厄瓜多尔": "ec", "加拿大": "ca", "智利": "cl", "秘鲁": "pe", "巴拉圭": "py", "委内瑞拉": "ve", "哥斯达黎加": "cr", "巴拿马": "pa", "玻利维亚": "bo", "牙买加": "jm", "北爱尔兰": "gb-nir", "冰岛": "is", "芬兰": "fi", "保加利亚": "bg", "俄罗斯": "ru", "格鲁吉亚": "ge", "阿尔巴尼亚": "al", "波黑": "ba", "黑山": "me", "北马其顿": "mk", "新西兰": "nz", "印度": "in", "新加坡": "sg", "菲律宾": "ph", "卢森堡": "lu", "苏里南": "sr", "海地": "ht", "洪都拉斯": "hn", "萨尔瓦多": "sv", "危地马拉": "gt", "库拉索": "cw", "冈比亚": "gm", "贝宁": "bj", "多哥": "tg", "肯尼亚": "ke", "乌干达": "ug", "坦桑尼亚": "tz", "津巴布韦": "zw", "莫桑比克": "mz", "利比亚": "ly", "苏丹": "sd", "叙利亚": "sy", "黎巴嫩": "lb", "科威特": "kw", "巴勒斯坦": "ps", "亚美尼亚": "am", "阿塞拜疆": "az", "哈萨克斯坦": "kz", "白俄罗斯": "by", "立陶宛": "lt", "拉脱维亚": "lv", "爱沙尼亚": "ee", "塞浦路斯": "cy", "马耳他": "mt", "安道尔": "ad", "科索沃": "xk", "摩尔多瓦": "md", "刚果（布）": "cg", "几内亚比绍": "gw", "赤道几内亚": "gq", "毛里塔尼亚": "mr", "埃塞俄比亚": "et", "中国香港": "hk", "中国台北": "tw", "乌兹别克": "uz"};
+const natBadge0 = (n, sz = 18) => `<span aria-hidden="true" style="width:${sz}px;height:${sz}px;flex:none;display:inline-grid;place-items:center;border-radius:4px;background:hsl(${Math.floor(ghash('nb|' + n) * 360)} 50% 38%);color:#fff;font-size:${Math.round(sz * .55)}px;font-weight:800;line-height:1">${esc(n[0])}</span>`;
+const natBadge = (n, sz = 18) => { const c = NAT_ISO[n]; if (!c) return natBadge0(n, sz); const w = Math.round(sz * 1.4); return `<span aria-hidden="true" style="width:${w}px;height:${sz}px;flex:none;display:inline-grid;place-items:center;border-radius:3px;overflow:hidden;background:var(--bg-3);box-shadow:0 0 0 1px var(--line)"><img src="https://flagcdn.com/w80/${c}.png" alt="" loading="lazy" style="width:100%;height:100%;object-fit:cover;display:block" onerror="this.parentNode.outerHTML=${esc(JSON.stringify(natBadge0(n, sz)))}"></span>`; };
 const natLink = n => `<button class="lnk" data-nat="${esc(n)}" style="display:inline-flex;gap:6px;align-items:center">${natBadge(n, 16)}<span>${esc(n)}</span></button>`;
 function ipLink(p) { /* p: [uid, pid, name, club, ...] 或 {uid, pid, name} */ const uid = Array.isArray(p) ? p[0] : p.uid, pid = Array.isArray(p) ? p[1] : p.pid, name = Array.isArray(p) ? p[2] : p.name; if (pid != null) return `<button class="lnk" data-pid="${pid}">${esc(name)}</button>`; const t = TEAM_OF_UID[uid]; return t && BY_TN[t + '|' + name] ? `<button class="lnk" data-player="${esc(t)}|${esc(name)}">${esc(name)}</button>` : esc(name); }
 let INTL_V = { s: null, k: null, tab: 'cups' };
@@ -7452,7 +7489,51 @@ function vIntl() {
   else { const rows = []; intlSeasons().forEach(s => Object.values(intlAll()[s]).forEach(T => { if (T.champ) rows.push(T); })); body = `<div class="panel"><div class="ph"><div><div class="eyebrow">Roll of honour</div><h2>历届冠军</h2></div></div>${rows.length ? `<div class="tw"><table><thead><tr><th class="l">届次</th><th class="l">赛事</th><th class="l">冠军</th><th class="l">亚军</th><th class="l">最佳球员</th><th class="l">金靴</th></tr></thead><tbody>${rows.map(T => `<tr><td class="l mono">${SN(T.s)} 季后</td><td class="l">${esc(T.lab)}</td><td class="l">${natLink(T.champ)}</td><td class="l">${natLink(T.runner)}</td><td class="l">${T.mvp ? ipLink(T.mvp) : '—'}</td><td class="l">${T.boot ? `${ipLink(T.boot)} <span class="dim">${T.boot.g} 球</span>` : '—'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="note" style="margin:0">还没有。</p>'}</div>`; }
   return `<section class="view"><div><div class="eyebrow">National teams</div><h1>国家队</h1><p class="muted" style="margin:6px 0 0;font-size:13px">各国从所有联赛里按国籍选人，人不够的用国内联赛球员补齐。</p>${nxt}</div>${tabs}${body}</section>`;
 }
-function openNation(n) { const d = $('#dlg'), I = NAT_INFO[n]; if (!I) return; const pool = natPool(SEASON, false), sq = natSquad(n, SEASON, pool, false), st = natStr(sq), xi = new Set(natXI(sq).map(p => p.uid));
+function openNation(n) { if (!NAT_INFO[n]) return; const d = $('#dlg'); if (d && d.open) d.close(); if (view === 'nat' && viewArg === n) return render(); go('nat', n); }
+/* 国家队整页（2026-11-29）：像球队资料页一样，国旗当队徽；阵容 / 大赛战绩两个分页 */
+let NTAB = 'squad';
+function natHist(n) { const hist = []; intlSeasons().forEach(s => Object.values(intlAll()[s]).forEach(T => { if (!T.teams.includes(n)) return; if (T.qual) { hist.push([s, T.lab, [].concat(...Object.values(T.q)).includes(n) ? '晋级' : '未晋级', T]); return; } if (T.k === 'nl') { const d = ['A', 'B', 'C'].find(x => (T.div[x] || []).includes(n)) || 'C'; hist.push([s, T.lab, T.champ === n ? '冠军' : T.runner === n ? '亚军' : (T.up.A || []).concat(T.up.B || []).includes(n) ? `${d} 级 · 升级` : (T.dn.B || []).concat(T.dn.C || []).includes(n) ? `${d} 级 · 降级` : `${d} 级`, T]); return; } let res = '小组赛出局'; T.ko.forEach(rd => rd.m.forEach(m => { if (m[0] === n || m[1] === n) res = rd.rd; })); if (T.champ === n) res = '冠军'; else if (T.runner === n) res = '亚军'; hist.push([s, T.lab, res, T]); })); return hist; }
+function vNat() { const n = viewArg, I = NAT_INFO[n]; if (!I) return vIntl();
+  const pool = natPool(SEASON, false), sq0 = natSquad(n, SEASON, pool, false), st = natStr(sq0), xiS = new Set(natXI(sq0).map(p => p.uid)), hist = natHist(n);
+  const NOP = { GK: [1, 12, 23], DF: [2, 3, 4, 5, 6, 13, 15, 16], MF: [8, 10, 14, 18, 20, 17, 21, 22], FW: [9, 7, 11, 19, 26, 24, 25] }, used = new Set();
+  const sq = sq0.slice().sort((a, b) => (xiS.has(b.uid) - xiS.has(a.uid)) || b.r - a.r).map(p => { const ln = ENGINE.LINE(p.pos); let no = (NOP[ln] || []).find(x => !used.has(x)); if (!no) { no = 27; while (used.has(no)) no++; } used.add(no); return { ...p, ln, no }; });
+  let rk = null; try { const R = natRanking(); const i = R.findIndex(x => (x.n || x.nat || x[0]) === n); if (i >= 0) rk = i + 1; } catch (e) { }
+  const titles = {}; hist.forEach(([s, l, r]) => { if (r === '冠军') (titles[l] = titles[l] || []).push(s); });
+  const ageAvg = sq.length ? sq.reduce((a, p) => a + (+p.age || 0), 0) / sq.length : 0, xi = sq.filter(p => xiS.has(p.uid)), xiAvg = xi.length ? xi.reduce((a, p) => a + p.r, 0) / xi.length : 0;
+  const clubs = {}; sq.forEach(p => { if (p.club) clubs[p.club] = (clubs[p.club] || 0) + 1; }); const CL = Object.entries(clubs).sort((a, b) => b[1] - a[1]);
+  const LN = [['FW', '前锋'], ['MF', '中场'], ['DF', '后卫'], ['GK', '门将']], T = [['squad', '阵容'], ['record', `大赛战绩 · ${hist.length}`]];
+  const club = c => !c ? '<span class="dim">–</span>' : TD[c] ? tlink(c, 16) : EXT_CLUB[c] ? extNm(c, 16) : esc(c);
+  return `<section class="view">
+  <div><button class="btn ghost" data-go="intl">← 国家队</button></div>
+  <div class="panel thero">
+    <div class="glow">${natBadge(n, 120)}</div>
+    <div style="min-width:0"><div class="eyebrow">${esc(I.cf)} · 国家队</div><h1>${esc(n)}</h1>
+      <div class="btns" style="margin-top:10px"><span class="chip">${esc(I.cf)}</span>${rk ? `<span class="chip">实力排名 第 ${rk}</span>` : ''}${Object.entries(titles).map(([l, v]) => `<span class="chip gold" title="${v.map(SN).join('、')}">${esc(l)} ×${v.length}</span>`).join('')}</div>
+      <dl class="facts">
+        <div><dt>主教练</dt><dd>${esc(natCoach(n, SEASON))}</dd></div>
+        <div><dt>最强首发均分</dt><dd class="mono">${st.toFixed(1)}</dd></div>
+        <div><dt>首发均分</dt><dd class="mono">${xiAvg ? xiAvg.toFixed(2) : '—'}</dd></div>
+        <div><dt>大名单</dt><dd class="mono">${sq.length} 人 · 平均 ${ageAvg ? ageAvg.toFixed(1) : '—'} 岁</dd></div>
+        <div><dt>在各联赛效力的球员</dt><dd class="mono">${(pool[n] || []).length} 人</dd></div>
+        <div><dt>参加过的大赛</dt><dd class="mono">${hist.filter(h => !/预选/.test(h[1])).length} 届</dd></div>
+      </dl></div>
+  </div>
+  <div class="seg" role="tablist" aria-label="国家队资料" style="flex-wrap:wrap;position:sticky;top:0;z-index:5">${T.map(([k, l]) => `<button data-act="nTab" data-tab="${k}" aria-pressed="${NTAB === k}">${l}</button>`).join('')}</div>
+  ${NTAB !== 'record' ? `<div class="panel"><div class="ph"><div><div class="eyebrow">Squad</div><h2>${SN(SEASON)} 大名单 · ${sq.length} 人</h2></div><span class="note">按国籍从所有联赛选人；人不够时用国内联赛球员补齐</span></div>
+    <div class="tw"><table><thead><tr><th>号</th><th class="l">球员</th><th class="l">位置</th><th class="l">效力球队</th><th>年龄</th><th>能力</th></tr></thead><tbody>
+    ${sq.map((p, i) => `<tr${i === xi.length - 1 ? ' style="border-bottom:2px solid var(--line-2)"' : ''}><td class="dim">${p.no}</td><td class="l">${p.syn ? esc(p.name) : ipLink(p)}${xiS.has(p.uid) ? ' <span class="dim" style="font-size:11px">首发</span>' : ''}</td><td class="l mono" style="font-size:12px">${esc(p.pos)}</td><td class="l">${club(p.club)}</td><td>${p.age}</td><td><span class="rt-pill" style="background:${rtColor(p.r)}">${p.r}</span></td></tr>`).join('')}
+    </tbody></table></div></div>
+    <div class="grid g-2" style="align-items:start">
+      <div class="panel"><div class="ph"><div><div class="eyebrow">Starting XI</div><h2>首发阵容</h2></div><span class="note">按各位置能力最高的球员</span></div>
+        ${LN.map(([k, l]) => `<div style="margin:0 0 10px"><div class="eyebrow" style="margin-bottom:4px">${l}</div><div style="display:flex;flex-wrap:wrap;gap:6px;justify-content:center">${xi.filter(p => p.ln === k).map(p => `<span class="chip" style="gap:6px"><span class="rt-pill" style="background:${rtColor(p.r)}">${p.r}</span>${p.syn ? esc(p.name) : ipLink(p)}<span class="dim mono" style="font-size:11px">${esc(p.pos)}</span></span>`).join('')}</div></div>`).join('')}</div>
+      <div class="panel"><div class="ph"><div><div class="eyebrow">Squad report</div><h2>阵容概况</h2></div></div>
+        <dl class="facts">${LN.slice().reverse().map(([k, l]) => { const A = sq.filter(p => p.ln === k); return `<div><dt>${l} · ${A.length} 人</dt><dd class="mono">均分 ${A.length ? (A.reduce((t, p) => t + p.r, 0) / A.length).toFixed(1) : '–'}</dd></div>`; }).join('')}
+          <div><dt>能力最高</dt><dd>${sq.length ? (() => { const b = sq.slice().sort((a, b2) => b2.r - a.r)[0]; return (b.syn ? esc(b.name) : ipLink(b)) + ` <span class="mono">${b.r}</span>`; })() : '–'}</dd></div>
+          <div style="grid-column:1/-1"><dt>效力球队 · ${CL.length} 支</dt><dd style="font-size:12.5px">${CL.slice(0, 10).map(([c, k]) => `${esc(c)} <span class="mono dim">${k}</span>`).join(' · ')}</dd></div></dl></div></div>` : ''}
+  ${NTAB === 'record' ? `<div class="panel"><div class="ph"><div><div class="eyebrow">Tournaments</div><h2>大赛战绩</h2></div><span class="note">金字为冠军</span></div>
+    ${hist.length ? `<div class="tw"><table><thead><tr><th class="l">届次</th><th class="l">赛事</th><th class="l">成绩</th></tr></thead><tbody>${hist.map(([s, l, r]) => `<tr><td class="l mono">${SN(s)} 季后</td><td class="l">${esc(l)}</td><td class="l" style="${r === '冠军' ? 'color:var(--gold);font-weight:800' : ''}">${esc(r)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="note">还没参加过大赛。</p>'}</div>` : ''}
+  </section>`; }
+function openNation0(n) { const d = $('#dlg'), I = NAT_INFO[n]; if (!I) return; const pool = natPool(SEASON, false), sq = natSquad(n, SEASON, pool, false), st = natStr(sq), xi = new Set(natXI(sq).map(p => p.uid));
   const hist = []; intlSeasons().forEach(s => Object.values(intlAll()[s]).forEach(T => { if (!T.teams.includes(n)) return; if (T.qual) { hist.push([s, T.lab, [].concat(...Object.values(T.q)).includes(n) ? '晋级' : '未晋级']); return; } if (T.k === 'nl') { const d = ['A', 'B', 'C'].find(x => (T.div[x] || []).includes(n)) || 'C'; hist.push([s, T.lab, T.champ === n ? '冠军' : T.runner === n ? '亚军' : (T.up.A || []).concat(T.up.B || []).includes(n) ? `${d} 级 · 升级` : (T.dn.B || []).concat(T.dn.C || []).includes(n) ? `${d} 级 · 降级` : `${d} 级`]); return; } let res = '小组赛出局'; T.ko.forEach(rd => rd.m.forEach(m => { if (m[0] === n || m[1] === n) res = rd.rd; })); if (T.champ === n) res = '冠军'; else if (T.runner === n) res = '亚军'; hist.push([s, T.lab, res]); }));
   d.innerHTML = `<div class="dlg" style="position:relative;max-width:760px"><button class="btn ghost dlg-x" data-act="close" aria-label="关闭">✕</button><div style="display:flex;gap:10px;align-items:center">${natBadge(n, 34)}<div><div class="eyebrow">${esc(I.cf)} · 国家队</div><h2 style="font-size:22px;font-weight:900;margin:0">${esc(n)}</h2></div></div>
     <p class="muted" style="margin:8px 0 12px;font-size:13px">主教练 ${esc(natCoach(n, SEASON))} · 目前最强首发均分 ${st.toFixed(1)} · 在各联赛效力的球员 ${(pool[n] || []).length} 人</p>
@@ -8017,6 +8098,7 @@ function sPeaks() { const k = (S.archive || []).length + '|' + SEASON + '|' + MO
   const put = (pid, name, r) => { if (!r) return; const kk = pid != null ? 'p' + pid : 'n' + name; if (!v[kk] || r > v[kk].r) v[kk] = { r }; };
   (S.archive || []).forEach(A => Object.entries(A.sq || {}).forEach(([t, L]) => L.forEach(([uid, name, , , , rating]) => { const pid = uid && UIDPID[uid] != null ? UIDPID[uid] : (String(uid || '').startsWith('H|') ? +String(uid).slice(2) : pidOf(t, name)); put(pid, name, rating); })));
   Object.entries(PDB).forEach(([t, L]) => L.forEach(p => { const pid = p.uid && UIDPID[p.uid] != null ? UIDPID[p.uid] : (String(p.uid || '').startsWith('H|') ? +String(p.uid).slice(2) : pidOf(t, p.name)); put(pid, p.name, p.rating); }));
+  try { vesAbroad().forEach(q => { const pid = q.pid != null ? q.pid : UIDPID[q.uid]; if (pid == null) return; for (let x = 1; x < SEASON; x++) { const c = clubAt(q, x); if (!c || !EXT_CLUB[c] || TD[c]) continue; let r; try { r = q.kid ? (kidRetired(q.kid, x) ? 0 : kidRating(q.kid, x)) : (x >= q.s0 ? growthOf(q).at(pAge(q, x)) : 0); } catch (e) { r = 0; } if (r) put(pid, q.name, Math.round(r)); } }); } catch (e) { } /* 外赛区那几季 */
   SPK = { k, v }; return v; }
 function wlFit() { if (WLFIT) return WLFIT; const acc = {}; WL.S.forEach(S2 => S2.rows.forEach(r => { if (r.apps < 20 || !r.avg) return; const l = (wlP(r.id) || {}).line || 'MF', A = acc[l] = acc[l] || { n: 0, x: 0, y: 0, xx: 0, xy: 0 }; A.n++; A.x += r.rt; A.y += r.avg; A.xx += r.rt * r.rt; A.xy += r.rt * r.avg; }));
   WLFIT = {}; Object.entries(acc).forEach(([l, A]) => { const mx = A.x / A.n, my = A.y / A.n, b = Math.max(0.01, Math.min(0.12, (A.xy / A.n - mx * my) / Math.max(1, A.xx / A.n - mx * mx))); WLFIT[l] = [my - b * mx, b]; });
@@ -8522,8 +8604,15 @@ function bindScopes(root) {
 // 能力成长曲线：过去各季的首发评分 + 本季 + 往后的预测
 function seasonRatings(pid) { const m = {}; SEASONS.forEach(s => Object.values(HS[s].xi).forEach(x => x.forEach(([id, , r]) => { if (id === pid) m[s] = r; }))); return m; }
 /* 威联赛时代（W01–W50）也画进去：横轴 W50 之后接 S01，W 赛季记成 w − 50（≤ 0） */
+/* 某名球员在第 s 季的能力（跟名单 / 生涯走向用的同一个数）：威超存档名单 → 外赛区档案 → null */
+function abilityAt(pid, uid, s) { const us = new Set([uid].concat(pid != null ? Object.entries(UIDPID).filter(([, q]) => q === pid).map(([u]) => u).concat(PID_UID[pid] || [], 'H|' + pid) : []).filter(Boolean));
+  const A = (S.archive || []).find(x => x.s === s); if (A && A.sq) for (const L of Object.values(A.sq)) { const x = L.find(r => us.has(r[0])); if (x && Number.isFinite(x[5])) return x[5]; }
+  try { const v = vesAbroad().find(q => us.has(q.uid) || (pid != null && q.pid === pid)); if (v) { const c = clubAt(v, s); if (c && EXT_CLUB[c] && !TD[c]) { if (v.kid) return Math.round(kidRating(v.kid, s)); const a = pAge(v, s); return Math.round(s >= v.s0 ? growthOf(v).at(a) : growthOf(v).past(a)); } } } catch (e) { }
+  return null; }
 function growthHTML(pid, p, wid) {
   const past = pid != null ? seasonRatings(pid) : {};
+  /* 2026-11-29：每季的点改用当季真正的能力（名单上的能力、外赛区那几季也算），以前用的是「最佳阵容里的评分」，只有威超、而且跟生涯走向的数字对不上 */
+  if (pid != null || (p && p.uid)) for (let s = 1; s < SEASON; s++) { const r = abilityAt(pid, p && p.uid, s); if (r != null) past[s] = r; }
   if (wid == null && pid != null && typeof WL !== 'undefined' && WL && WL.byPid) wid = WL.byPid[pid];
   if (wid != null && typeof WL !== 'undefined' && WL && WL.car && WL.car[wid]) WL.car[wid].forEach(([w, o]) => { if (o.rt > 0 && (o.apps || o.capps)) { const k = w - 50; past[k] = Math.max(past[k] || 0, o.rt); } });
   if (p && p.stints) for (let s = 1; s < SEASON; s++) { if (past[s] != null) continue; const r = extRow(p, s); if (r) past[s] = r.rating; }
@@ -8564,7 +8653,7 @@ function growthHTML(pid, p, wid) {
   return `<div><div class="eyebrow" style="margin-bottom:8px">能力成长曲线</div>
     <div class="btns" style="gap:6px;margin-bottom:8px">${chips.map((c, i) => `<span class="chip ${i === 1 && p ? 'gold' : ''}">${c}</span>`).join('')}</div>
     <div class="chart" style="position:relative"><svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="能力成长曲线">${g}</svg><div class="gc-tip" hidden></div></div>
-    <p class="note" style="margin:6px 0 0">${hasWL ? '金色线是威联赛时代（W01–W50）每季的评分，' : ''}实线是威超各赛季的首发评分，${p && typeof p.age0 === 'number' ? '虚线是按年龄推算的走势：25 岁前朝潜力成长，26–30 岁是巅峰，31 岁起逐年下滑。每进入新赛季，评分会按这条曲线更新。' : '只记录首发的赛季。'}</p></div>`;
+    <p class="note" style="margin:6px 0 0">${hasWL ? '金色线是威联赛时代（W01–W50）每季的评分，' : ''}实线是每季的能力（含外赛区的赛季），${p && typeof p.age0 === 'number' ? '虚线是按年龄推算的走势：25 岁前朝潜力成长，26–30 岁是巅峰，31 岁起逐年下滑。每进入新赛季，评分会按这条曲线更新。' : '只记录首发的赛季。'}</p></div>`;
 }
 /* 威超以外的赛季（次级联赛、外赛区）：没有逐场数据，按能力和球队实力估算出场、进球、助攻、评分；本季按已赛轮次折算 */
 function estLgRow(uid, pos, r, team, str, s, frac) {
@@ -8601,7 +8690,7 @@ function careerHTML(pid, pp) {
   const seg = allT ? `<div class="seg" role="group" aria-label="数据范围" style="margin-bottom:8px"><button data-act="cvw" data-v="lg" aria-pressed="${lgOn}">联赛数据</button><button data-act="cvw" data-v="all" aria-pressed="${!lgOn}">赛季数据（全部赛事）</button></div>` : '';
   return `<div class="cvw">${seg}<div data-cv="all"${lgOn ? ' hidden' : ''}>${allT}</div><div data-cv="lg"${lgOn ? '' : ' hidden'}><div class="eyebrow" style="margin-bottom:8px">逐季生涯数据 · ${rows.length} 个赛季${rows0.length && oth.length ? `（威超 ${rows0.length} 季 · 其他联赛 ${oth.length} 季）` : ''}</div>
     <div class="tw"><table><thead><tr><th class="l">赛季</th><th class="l">球队</th><th>出场</th><th>进球</th><th>助攻</th><th>传球成功率</th><th>黄牌</th><th>红牌</th><th>评分</th></tr></thead><tbody>
-    ${rows.map(([s, r]) => r.est ? `<tr><td class="l mono">${SN(s)}${s === SEASON ? '*' : ''}</td><td class="l">${clubCell(r.team, 16)} <span class="dim" style="font-size:11px">${r.lg && TD[r.team] ? esc(r.lg) + ' · ' : ''}${r.sim ? '' : '估算'}</span></td><td>${r.apps}</td><td>${r.g}</td><td>${r.a}</td><td class="muted">–</td><td class="muted">–</td><td class="muted">–</td><td>${r.avg.toFixed(2)}</td></tr>` : `<tr><td class="l mono">${SN(s)}${s === SEASON ? '*' : ''}</td><td class="l"><span class="tname">${crest(r.team, 16)}<span>${esc(r.team)}</span></span></td><td>${r.apps}</td><td>${r.g}</td><td>${r.a}</td><td class="muted">${r.ps ? r.pacc.toFixed(1) + '%' : '–'}</td><td class="muted">${r.y}</td><td class="muted">${r.r}</td><td>${r.avg.toFixed(2)}</td></tr>`).join('')}
+    ${rows.map(([s, r]) => r.est ? `<tr><td class="l mono">${SN(s)}${s === SEASON ? '*' : ''}</td><td class="l">${clubCell(r.team, 16)} <span class="dim" style="font-size:11px">${r.lg && TD[r.team] ? esc(r.lg) + ' · ' : ''}${r.sim ? '' : '估算'}</span></td><td>${r.apps}</td><td>${r.g}</td><td>${r.a}</td>${r.sim && r.ps ? `<td class="muted">${r.pacc.toFixed(1)}%</td><td class="muted">${r.y}</td><td class="muted">${r.red}</td>` : '<td class="muted">–</td><td class="muted">–</td><td class="muted">–</td>'}<td>${r.avg.toFixed(2)}</td></tr>` : `<tr><td class="l mono">${SN(s)}${s === SEASON ? '*' : ''}</td><td class="l"><span class="tname">${crest(r.team, 16)}<span>${esc(r.team)}</span></span></td><td>${r.apps}</td><td>${r.g}</td><td>${r.a}</td><td class="muted">${r.ps ? r.pacc.toFixed(1) + '%' : '–'}</td><td class="muted">${r.y}</td><td class="muted">${r.r}</td><td>${r.avg.toFixed(2)}</td></tr>`).join('')}
     ${rows.length > 1 ? `<tr style="border-top:1px solid var(--line-2)"><td class="l"><b>合计</b></td><td class="l muted">${new Set(rows.map(x => x[1].team)).size} 支球队</td><td><b>${T.apps}</b></td><td><b>${T.g}</b></td><td><b>${T.a}</b></td><td class="muted">–</td><td class="muted">–</td><td class="muted">–</td><td><b>${T.avg.toFixed(2)}</b></td></tr>` : ''}
     </tbody></table></div><p class="note" style="margin:6px 0 0">${rows.some(x => x[0] === SEASON) ? `${SN(SEASON)}* 为本赛季模拟进度。` : ''}威超和外赛区顶级联赛是逐场模拟的结果；次级联赛和外赛区下级联赛没有逐场数据，标「估算」的赛季按能力和球队实力推算，只算联赛。</p></div></div>`;
 }
@@ -8676,13 +8765,13 @@ function openPersonInner(pid, noRedirect) { LAST_PROF = () => openPersonInner(pi
   d.innerHTML = `<div class="dlg pdlg" style="position:relative"><button class="btn ghost dlg-x" data-act="close" aria-label="关闭">✕</button>
     <div class="phero"><div class="phero-ovr"><div class="ovr" style="color:${rtColor(pk || 75)}">${pk || '–'}</div><span class="mono dim" style="font-size:11px">${phaseOf(pid).k === 'future' ? '目前' : phaseOf(pid).k === 'retired' ? '巅峰' : '至今最佳'} · ${esc(pos)}</span></div>
       <div style="min-width:0"><div class="tname" style="margin-bottom:4px;gap:4px">${teams.map(t => crest(t, 20)).join('')}<span class="muted" style="font-size:12px;margin-left:4px">${teams.map(esc).join(' · ')}</span></div><h3 class="phero-name">${esc(name)}</h3>
-      <div class="btns" style="margin-top:8px">${scrStatus(name) ? `<span class="chip">${esc(scrStatus(name))}</span>` : statusChips(pid)}<span class="chip mono" style="font-size:11px">${plyId(pid)}</span>${nat ? `<span class="chip">${esc(nat)}</span>` : ''}${scrStatus(name) ? '' : abroadOf(pid) ? `<span class="chip">${SN(abroadOf(pid).s)} 起效力 ${esc(abroadOf(pid).club)}（${esc(extTag(abroadOf(pid).club))}）</span>` : (pidTeam(pid) || CUR_TEAM_OF[pid]) && !RETIRED_PID.has(pid) ? `<span class="chip">现效力 ${esc(pidTeam(pid) || CUR_TEAM_OF[pid])}</span>` : (() => { const ph = phaseOf(pid), sp = spanOf(pid); if (ph.k === 'future') { const pc = preCareer(pid), now = pc && pc.find(x => x.cur); const hf = histFirst()[pid], ag = ageAtSeason(pid, SEASON), acad = hf && TD[hf.t] && ageAtSeason(pid, hf.s) <= 23 && ag >= 15; return `<span class="chip">${now ? '效力 ' + esc(now.club) + '（' + esc(now.league) + '）' : acad ? esc(hf.t) + (ag <= 20 ? ' 青训梯队' : ' 预备队') : '青训 / 业余阶段'}</span>`; } if (ph.k === 'gap') return `<span class="chip">目前不在任何球队</span>`; const last = ph.last || (sp && sp[1]); return (sp ? `<span class="chip">威超 ${SN(sp[0])}–${SN(sp[1])}</span>` : '') + (last ? `<span class="chip">${SN(last)} 赛季后退役</span>` : ''); })()}${homeClub(pid) ? `<span class="chip">母队 ${esc(homeClub(pid))}</span>` : ''}${familyChips(pid)}</div></div></div>
+      <div class="btns" style="margin-top:8px">${scrStatus(name) ? `<span class="chip">${esc(scrStatus(name))}</span>` : statusChips(pid)}<span class="chip mono" style="font-size:11px">${plyId(pid)}</span>${nat ? `<span class="chip">${esc(nat)}</span>` : ''}${scrStatus(name) ? '' : abroadOf(pid) ? `<span class="chip">${SN(abroadOf(pid).s)} 起效力 ${esc(abroadOf(pid).club)}（${esc(extTag(abroadOf(pid).club))}）</span>` : (pidTeam(pid) || CUR_TEAM_OF[pid]) && !RETIRED_PID.has(pid) ? `<span class="chip">现效力 ${esc(pidTeam(pid) || CUR_TEAM_OF[pid])}</span>` : (() => { const ph = phaseOf(pid), sp = spanOf(pid); if (ph.k === 'future') { const pc = preCareer(pid), now = pc && pc.find(x => x.cur); const hf = histFirst()[pid], ag = ageAtSeason(pid, SEASON), acad = hf && TD[hf.t] && ageAtSeason(pid, hf.s) <= 23 && ag >= 15; return `<span class="chip">${now ? '效力 ' + esc(now.club) + '（' + esc(now.league) + '）' : acad ? esc(hf.t) + (ag <= 20 ? ' 青训梯队' : ' 预备队') : '青训 / 业余阶段'}</span>`; } if (ph.k === 'gap') { const nw = curClubOfPid(pid); return `<span class="chip">${nw ? `现效力 ${esc(nw)}${TD[nw] ? '' : '（' + esc(extTag(nw)) + '）'}` : '目前不在任何球队'}</span>`; } const last = ph.last || (sp && sp[1]), CS = clubSpans(pid); return (CS.length ? `<span class="chip" title="效力过的球队（含外赛区）">${CS.map(([t, a1, b1]) => `${esc(t)} ${SN(a1)}${b1 !== a1 ? '–' + SN(b1) : ''}`).join(' → ')}</span>` : sp ? `<span class="chip">威超 ${SN(sp[0])}–${SN(sp[1])}</span>` : '') + (last ? `<span class="chip">${SN(last)} 赛季后退役</span>` : ''); })()}${homeClub(pid) ? `<span class="chip">母队 ${esc(homeClub(pid))}</span>` : ''}${familyChips(pid)}</div></div></div>
     ${(() => { const pf = personProfile(pid); const sp = spanOf(pid); return `<div class="pfacts">${[`#${pf.no}`, `${pf.ht}cm · ${pf.wt}kg`, pf.f1 > SEASON ? (ageAtSeason(pid, SEASON) != null ? `现年 ${ageAtSeason(pid, SEASON)} 岁` : '') : pf.f1 && pf.debutAge != null ? (pf.preEra ? `威联赛时代出道 · ${SN(pf.f1)} 时 ${pf.debutAge} 岁` : `${SN(pf.f1)} 出道 · ${pf.debutAge} 岁`) : '', nm4() && ACAD_ID['X|' + name] && !kidRetired(ACAD_ID['X|' + name], SEASON) ? `现年 ${kAge(ACAD_ID['X|' + name], SEASON)} 岁` : pf.endAge ? `${pf.ret ? SN(pf.ret.s) : SN(pf.lastS)} 退役 · ${pf.endAge} 岁` : pf.ageNowP != null && !(pf.f1 > SEASON) ? `现年 ${pf.ageNowP} 岁` : '', (phaseOf(pid).k === 'retired' ? '巅峰身价' : '身价') + ` ⰵ${pf.peakValue}M`].filter(Boolean).map(c => `<div class="pfact"><b style="white-space:normal">${c}</b></div>`).join('')}</div>`; })()}
     <div class="btns"><button class="btn ghost" data-act="editP" data-uid="${esc(PID_UID[pid] || 'H|' + pid)}" style="padding:5px 10px;font-size:12px">✎ 编辑资料</button>${(() => { let u = PID_UID[pid] || 'H|' + pid; if (nm2() && CUT_PID.has(pid)) { const k = Object.values(ACAD_ID).find(x => x.name === name); u = k ? 'K|' + k.id : null; } return u ? `<button class="btn ghost" data-act="xferDlg" data-uid="${esc(u)}" style="padding:5px 10px;font-size:12px">↪ 转会去向</button>` : ''; })()}${(() => { const kd = kidOfPid(pid); return kd ? `<button class="btn ghost" data-scoutk="${esc(kd.id)}" style="padding:5px 10px;font-size:12px">${ic('search', 13)} 青训球探报告</button>` : ''; })()}${cmpBtn('p:' + pid, name)}</div>
     ${scopeTabs('pp', [
       { label: '概览', html: (() => { try { return (() => { const pf = personProfile(pid); const sp = spanOf(pid); return `<div><div class="eyebrow" style="margin-bottom:8px">${phaseOf(pid).k === 'retired' ? '巅峰能力' : phaseOf(pid).k === 'future' ? '目前能力' : '至今最佳能力'}</div><div class="attrs">${Object.entries(SK && skPeakS ? kidAttrs(SK, skPeakS) : pf.attrs).map(([k, v]) => `<div class="attr"><span class="muted">${ATTR[k] || k}</span><div class="bar"><i style="width:${v}%;--c:${rtColor(v)}"></i></div><b>${v}</b></div>`).join('')}</div>${skillBlock(skillsOf({ skEd: (edAll()[PID_UID[pid] || 'H|' + pid] || {}).sk, rating: peakCache(pid) || 80, name: PL[pid] ? PL[pid][0] : '', pos: pf.pos || (PL[pid] && PL[pid][1]), attributes: pf.attrs, height: pf.ht }))}</div>`; })(); } catch (e) { return ''; } })() + growthHTML(pid, null) + (nm4() && ACAD_ID['X|' + name] ? scrTimelineHTML({ acad: 'X|' + name }) : '') },
-      { label: '数据', html: careerHTML(pid) + ((() => { try { return (() => { const rows = personSeasons(pid); if (!rows.length && !(WL && WL.byPid[pid] != null)) return ''; const byT = [...new Set(rows.map(r => r[1].team))]; const CA = careerAllRow(pid); const wlT = WL && WL.byPid[pid] != null ? wlCareer(WL.byPid[pid]).L.map(x => x[1].team) : []; const allT = [...new Set(wlT.concat(byT))]; return scopeTabs('pp', [{ label: '职业生涯', note: careerNote(CA, '所有球队合计'), html: statGrid(CA.row, ENGINE.LINE(pos)) }, { label: '威超联赛', note: '只算威超联赛', html: statGrid(sumRows(rows.map(r => r[1])), ENGINE.LINE(pos)) }, ...allT.map(t => { const C = careerAllRow(pid, t); return { label: t, note: careerNote(C, `效力 ${esc(t)} 期间`), html: statGrid(C.row, ENGINE.LINE(pos)) }; })]); })(); } catch (e) { return ''; } })() || '') + careerTotalHTML(pid) + careerCompsHTML(pid) + intlCareerHTML(pid, PID_UID[pid]) },
-      { label: '生涯', html: (transferHTML(pid) + wlCareerForPid(pid) + preCareerHTML(pid)) || '<div class="empty">还没有生涯纪录</div>' },
+      { label: '数据', html: careerHTML(pid) + ((() => { try { return (() => { const rows = personSeasons(pid); if (!rows.length && !(WL && WL.byPid[pid] != null)) return ''; const byT = [...new Set(rows.map(r => r[1].team))]; const CA = careerAllRow(pid); const wlT = WL && WL.byPid[pid] != null ? wlCareer(WL.byPid[pid]).L.map(x => x[1].team) : []; let xT = []; try { xT = otherSeasons(pid, new Set(rows.map(r => r[0]))).map(x => x[1] && x[1].team).filter(Boolean); } catch (e) { } const allT = [...new Set(wlT.concat(byT).concat(xT))].sort((a, b) => { const f = t => { const x = rows.find(r => r[1].team === t); if (x) return x[0]; try { const y = otherSeasons(pid, new Set()).find(r => r[1] && r[1].team === t); return y ? y[0] : 99; } catch (e) { return 99; } }; return f(a) - f(b); }); /* 外赛区待过的球队也有一个分页，按加入先后排 */ return scopeTabs('pp', [{ label: '职业生涯', note: careerNote(CA, '所有球队合计'), html: statGrid(CA.row, ENGINE.LINE(pos)) }, { label: '威超联赛', note: '只算威超联赛', html: statGrid(sumRows(rows.map(r => r[1])), ENGINE.LINE(pos)) }, ...allT.map(t => { const C = careerAllRow(pid, t); return { label: t, note: careerNote(C, `效力 ${esc(t)} 期间`), html: statGrid(C.row, ENGINE.LINE(pos)) }; })]); })(); } catch (e) { return ''; } })() || '') + careerTotalHTML(pid) + careerCompsHTML(pid) + intlCareerHTML(pid, PID_UID[pid]) },
+      { label: '生涯', html: (clubSpansHTML(pid) + transferHTML(pid) + wlCareerForPid(pid) + preCareerHTML(pid)) || '<div class="empty">还没有生涯纪录</div>' },
       { label: '荣誉与故事', html: (awardChips(pid) + loreHTML(pid)) || '<div class="empty">还没有个人荣誉</div>' },
     ])}</div>`;
   if (!d.open) d.showModal();
@@ -8703,6 +8792,12 @@ function scrTimelineHTML(p, team) { if (!nm4() || !p || !p.acad) return ''; cons
   if (!cells.length) return '';
   return `<div class="panel" style="margin-top:12px"><div class="ph"><div><div class="eyebrow">Career path · 生涯走向</div><h3 style="margin:2px 0 0">${SN(first)}–${SN(last)} 走向</h3></div><span class="note">${SN(1)}–${SN(SCR_END)} 照旧数据设定，${SN(SCR_END + 1)} 起由系统模拟</span></div><div class="stlw">${cells.join('')}</div></div>`; }
 let LAST_PROF = null; /* 最近打开的球员资料：球探报告里的「返回球员资料」用 */
+/* 这名球员现在（本季）在哪支球队：威超名单 → 外赛区档案；都没有就是 null */
+function curClubOfPid(pid) { try { const us = new Set(Object.entries(UIDPID).filter(([, p]) => p === pid).map(([u]) => u).concat(PID_UID[pid] || [], 'H|' + pid)); for (const [t, L] of Object.entries(PDB)) if (TD[t] && (L || []).some(q => us.has(q.uid))) return t; const SQ = extSquadsAt(SEASON); for (const [c, L] of Object.entries(SQ)) if (L.some(q => us.has(q.uid))) return c; } catch (e) { } return null; }
+/* 效力过的球队（威超 + 次级 + 外赛区），连续同队的赛季并成一段：[[球队, 起, 迄, 出场, 进球, 助攻]] */
+function clubSpans(pid) { let rows = []; try { const PS = personSeasons(pid); rows = PS.concat(otherSeasons(pid, new Set(PS.map(x => x[0])))).filter(x => x[1] && x[1].team).sort((a, b) => a[0] - b[0]); } catch (e) { } const out = [];
+  rows.forEach(([q, r]) => { const L = out[out.length - 1]; if (L && L[0] === r.team && q <= L[2] + 1) { L[2] = q; L[3] += r.apps || 0; L[4] += r.g || 0; L[5] += r.a || 0; } else out.push([r.team, q, q, r.apps || 0, r.g || 0, r.a || 0]); }); return out; }
+function clubSpansHTML(pid) { const CS = clubSpans(pid); if (!CS.length) return ''; return `<div class="eyebrow" style="margin-bottom:6px">效力球队 · ${CS.length} 段</div><div class="tw" style="margin-bottom:14px"><table><thead><tr><th class="l">赛季</th><th class="l">球队</th><th class="l">联赛</th><th>联赛出场</th><th>进球</th><th>助攻</th></tr></thead><tbody>${CS.map(([t, a1, b1, ap, g, a]) => `<tr><td class="l mono">${SN(a1)}${b1 !== a1 ? '–' + SN(b1) : ''}</td><td class="l">${TD[t] ? `<span class="tname">${crest(t, 16)}<span>${esc(t)}</span></span>` : clubCell(t, 16)}</td><td class="l muted">${TD[t] ? (PYR_SET && PYR_SET.has && PYR_SET.has(t) ? '威伊士次级' : '威超') : esc(extTag(t) || '外赛区')}</td><td>${ap}</td><td>${g}</td><td>${a}</td></tr>`).join('')}</tbody></table></div>`; }
 function openPlayer(team, name) { LAST_PROF = () => openPlayer(team, name);
   const p = (PDB[team] || []).find(x => x.name === name) || (FDB[team] || []).find(x => x.name === name) || ALL_PLAYERS.find(x => x.name === name && x.team === team) || loPeek(team).find(x => x.name === name);
   const s = liveStats().find(x => x.team === team && x.name === name);
@@ -8757,7 +8852,7 @@ function openPlayer(team, name) { LAST_PROF = () => openPlayer(team, name);
     })()); } catch (e) { return ''; } })()}${pid != null ? careerTotalHTML(pid) : ''}${TD[team] ? careerCompsHTML(pid) : ''}${intlCareerHTML(pid, p.uid)}${(() => { const rows = pid != null ? personSeasons(pid) : (s ? [[SEASON, s]] : []); const car = pid != null ? careerAllRow(pid).row : sumRows(rows.map(r => r[1])), club = pid != null ? careerAllRow(pid, team).row : sumRows(rows.filter(r => r[1].team === team).map(r => r[1]));
       const cell = (v, l) => `<div><b>${v}</b><span>${l}</span></div>`;
       return `<div><div class="eyebrow" style="margin-bottom:8px">生涯总计（含威联赛时代与全部杯赛 / 洲际赛）</div><div class="stats3">${cell(car.apps, '生涯出场')}${cell(car.g, '生涯进球')}${cell(car.a, '生涯助攻')}${cell(Math.max(p.tGP || 0, club.apps), '本队出场')}${cell(Math.max(p.tG || 0, club.g), '本队进球')}${cell(Math.max(p.tA || 0, club.a), '本队助攻')}</div></div>`; })()}` },
-      { label: '生涯', html: `${pid != null ? transferHTML(pid) : ''}${scrTimelineHTML(p, team)}${wlCareerForPid(pid)}${preCareerHTML(pid)}` || '<div class="empty">还没有生涯纪录</div>' },
+      { label: '生涯', html: `${pid != null ? clubSpansHTML(pid) + transferHTML(pid) : ''}${scrTimelineHTML(p, team)}${wlCareerForPid(pid)}${preCareerHTML(pid)}` || '<div class="empty">还没有生涯纪录</div>' },
       { label: '荣誉与故事', html: honours || '<div class="empty">还没有个人荣誉</div>' },
     ])}
   </div>`;
@@ -8909,7 +9004,9 @@ function rebuildTransfers() {
       const lo = LO.find(l => l.pid === pid && l.s0 === s && l.to === to), back = !lo && LO.find(l => l.pid === pid && l.until + 1 === s && l.from === to && l.to === from);
       TRANSFERS.push({ s, pid, from, to, fee: lo ? lo.fee || 0 : back ? 0 : histFee(pid, s), loan: lo ? 1 : 0, back: back ? 1 : 0 }); } });
   const fake = x => scrEra(x.s) && (histPid(x.pid) || (x.pid != null && SPS.has(x.pid)) || /^K\|X\|/.test(String(PID_UID[x.pid] || '')) || (x.pid == null && x.name && SCRIPT.P.some(sp => sp.n === x.name)));
-  Object.entries(S.market || {}).forEach(([k, MK]) => { if (+k >= HIST_END || !MK.done || +k + 1 > SEASON) return; mktHeal(MK); MK.done.forEach(x => { if (fake(x)) return; TRANSFERS.push({ s: x.s, pid: x.pid, name: x.name, from: x.from, to: x.to, fee: x.fee, free: x.free, rel: x.rel, late: x.late, win: x.win, kid: x.kid }); }); });
+  Object.entries(S.market || {}).forEach(([k, MK]) => { if (+k >= HIST_END || !MK.done || +k + 1 > SEASON) return; mktHeal(MK); MK.done.forEach(x => { if (fake(x)) return; if (!x.name) { /* 旧进度的成交记录没写名字：球员编号改版后可能对到别人身上（记录说转去外赛区、人却不在那里）。用同一个转会窗的报价 / 自由球员记录对回本人，对不上就不列 */
+      const m = (MK.offers || []).filter(o => o.st === 'a' && !o.loan).concat(MK.free || []).find(o => o.to === x.to && o.from === x.from && (o.pid === x.pid || UIDPID[o.uid] === x.pid)) || (MK.offers || []).filter(o => o.st === 'a' && !o.loan).concat(MK.free || []).filter(o => o.to === x.to && o.from === x.from).find((o, i, A) => A.length === 1);
+      if (!m) return; x.name = m.name; if (m.uid && UIDPID[m.uid] != null) x.pid = UIDPID[m.uid]; } TRANSFERS.push({ s: x.s, pid: x.pid, name: x.name, from: x.from, to: x.to, fee: x.fee, free: x.free, rel: x.rel, late: x.late, win: x.win, kid: x.kid }); }); });
   Object.entries(TR_LOG).forEach(([s, l]) => l.forEach(x => { const t = { s: +s + 1, pid: UIDPID[x.uid], name: x.name, team: x.to, from: x.from, to: x.to, fee: x.fee, free: x.free, rel: x.rel, late: x.late, win: x.win }; if (fake(t)) return; TRANSFERS.push(t); }));
   if (N4) { const HAVE = new Set(); TRANSFERS.forEach(x => { HAVE.add(x.s + '|n|' + x.name + '|' + x.to); if (x.pid != null) HAVE.add(x.s + '|p|' + x.pid + '|' + x.to); }); /* 用索引查重，不再每笔都扫一遍全部转会（开机快不少） */
     scrTransfers().forEach(t => { if (t.s > SEASON) return; if (HAVE.has(t.s + '|n|' + t.name + '|' + t.to) || (t.pid != null && HAVE.has(t.s + '|p|' + t.pid + '|' + t.to))) return; TRANSFERS.push(t); HAVE.add(t.s + '|n|' + t.name + '|' + t.to); if (t.pid != null) HAVE.add(t.s + '|p|' + t.pid + '|' + t.to); }); }
@@ -8917,7 +9014,9 @@ function rebuildTransfers() {
   { const NM = {}; PL.forEach((q, i) => { if (q && q[0]) (NM[q[0]] = NM[q[0]] || []).push(i); }); /* 只有名字的转会记录（外赛区买进来的人等）：按名字和球队对回球员编号，点进去才找得到人 */
     TRANSFERS.forEach(t => { if (t.pid != null || !t.name || !NM[t.name]) return; const c = NM[t.name].filter(i => (PSEASONS[i] || []).some(([, x]) => x.team === t.to || x.team === t.from)); if (c.length === 1) t.pid = c[0]; else if (NM[t.name].length === 1) t.pid = NM[t.name][0]; }); }
   trReconcile(); trDocExit();
-  { const seen = new Set(); for (let i = 0; i < TRANSFERS.length; i++) { const t = TRANSFERS[i], k = t.s + '|' + (t.pid != null ? '#' + t.pid : t.name) + '|' + t.from + '|' + t.to; if (seen.has(k) || (t.from && t.from === t.to && !t.loan)) /* 从自己队转到自己队的不算 */ { TRANSFERS.splice(i--, 1); continue; } seen.add(k); } } /* 同一季、同一人、同样从哪到哪的只留一笔 */
+  { const seen = new Set(); for (let i = 0; i < TRANSFERS.length; i++) { const t = TRANSFERS[i], k = t.s + '|' + (t.pid != null ? '#' + t.pid : t.name) + '|' + t.from + '|' + t.to; if (seen.has(k) || (t.from && t.from === t.to && !t.loan)) /* 从自己队转到自己队的不算 */ { TRANSFERS.splice(i--, 1); continue; } seen.add(k); } }
+  /* 记录说他这季转去外赛区，可是这季他其实还在威超名单上（转会窗里谈成了、模拟却没有执行的旧记录）：不列，免得「有转会记录、新东家却没这个人」 */
+  { const TU = {}, tu = q => TU[q] || (TU[q] = tdUidsAt(q)), P2U = {}; Object.entries(UIDPID).forEach(([u, p]) => (P2U[p] = P2U[p] || []).push(u)); for (let i = 0; i < TRANSFERS.length; i++) { const t = TRANSFERS[i]; if (!t.to || !EXT_CLUB[t.to] || TD[t.to] || t.loan || t.win || t.late || !(t.s <= SEASON) || t.pid == null) continue; const us = (P2U[t.pid] || []).concat(PID_UID[t.pid] || [], 'H|' + t.pid); if (us.some(u => tu(t.s).has(u))) TRANSFERS.splice(i--, 1); } } /* 同一季、同一人、同样从哪到哪的只留一笔 */
   TRANSFERS.forEach(t => { if (t.pid != null) (TR_BY_PID[t.pid] = TR_BY_PID[t.pid] || []).push(t); });
   Object.values(TR_BY_PID).forEach(l => l.sort((a, b) => a.s - b.s));
 }
@@ -9641,7 +9740,7 @@ function mktCompute(s) {
     const L = MK.offers.filter(o => o.pid === pid), acc = L.filter(o => o.st === 'a' && !o.loan), a = acc[acc.length - 1], hist = MK.sched[pid] || null, seller = (L[0] || {}).from || ((MK.hexp || []).find(h => h.pid === pid) || {}).from;
     const fr = (MK.free || []).find(f => f.pid === pid);
     const dest = a ? a.to : fr ? fr.to : seller; // 这名球员下季实际去哪
-    if (acc.length) acc.forEach(o => done.push({ s: ns, pid, from: o.from, to: o.to, fee: o.fee, late: o.late ? 1 : 0 })); else if (fr) done.push({ s: ns, pid, from: seller, to: dest, fee: 0, free: true });
+    if (acc.length) acc.forEach(o => done.push({ s: ns, pid, name: o.name, from: o.from, to: o.to, fee: o.fee, late: o.late ? 1 : 0 })); else if (fr) done.push({ s: ns, pid, name: fr.name, from: seller, to: dest, fee: 0, free: true }); /* 记下名字，以后才对得回本人 */
     const hdest = hist || seller; if (!dest || dest === hdest) return;
     if (TD[hdest]) ov.push({ pid, from: hdest, to: TD[dest] ? dest : null, s: ns }); else if (TD[dest]) ov.push({ pid, abs: 1, to: dest, s: ns });
   });
@@ -11266,6 +11365,7 @@ document.addEventListener('click', e => {
   if (act === 'nextfx') { const n = findNextFixture(); M = null; initMatch(n); render(); window.scrollTo(0, 0); }
   if (act === 'backTeams') { teamSel = null; render(); }
   if (act === 'xTab') { XTAB = el.dataset.tab; render(); return; }
+  if (act === 'nTab') { NTAB = el.dataset.tab; render(); return; }
   if (act === 'rkTab') { RKTAB = el.dataset.tab; render(); return; }
   if (act === 'ndSet' || act === 'ndClear') { const t = el.dataset.t, F = ND_F && ND_F.t === t ? ND_F : { cont: 'all', sub: 'all' }; let nats = null, lab = '';
     if (act === 'ndSet') { const all = NAME_NATS().filter(n => (F.cont === 'all' || regOf(n)[0] === F.cont) && (F.sub === 'all' || regOf(n)[1] === F.sub)); if (F.nat && F.nat !== '*') { nats = [F.nat]; lab = F.nat; } else if (F.cont !== 'all') { nats = all; lab = F.sub !== 'all' ? F.sub : F.cont; } else { toast('先选洲际、分区或国家'); return; } }
@@ -11338,7 +11438,8 @@ function cmpData(ref) {
   let lg = 0, cups = 0; rows.forEach(([s, r]) => { if (champOf(s) === r.team) lg++; const C = cupsOf(s) || {}; ['世联赛', '全联冠', '全联杯'].forEach(k => { if (C[k] && C[k].winner === r.team) cups++; }); });
   lg += wc('威联赛冠军'); cups += wc('世联赛冠军') + wc('全联杯冠军');
   const aw = pid != null || (p && p.uid) ? awardsOfPid(pid, p && p.uid) : [], cnt = k => aw.filter(x => x[0] === k).length;
-  const ph = !team && pid != null ? phaseOf(pid) : null, tag = !ph ? '' : ph.k === 'future' ? '尚未加入威超' : RETIRED_PID.has(pid) || ph.k === 'retired' ? '已退役' : '目前不在队';
+  const ph = !team && pid != null ? phaseOf(pid) : null, now = ph && ph.k !== 'future' && !RETIRED_PID.has(pid) && ph.k !== 'retired' ? curClubOfPid(pid) : null, tag = !ph ? '' : ph.k === 'future' ? '尚未加入威超' : RETIRED_PID.has(pid) || ph.k === 'retired' ? '已退役' : now ? (TD[now] ? '' : '效力外赛区') : '目前不在队'; /* 「目前不在队」之前没查现在的球队：其实还在威超或去了外赛区的也被这样标 */
+  if (!team && now) team = now;
   return { name: name || '?', team: team || (pid != null ? (teamsOfPid(pid).slice(-1)[0] || '') : ''), tag, retired: !team, pos: p ? p.pos : pid != null ? PL[pid][1] : '', nat: p ? p.nat : pid != null ? PL[pid][2] : '',
     age: p ? p.age : pf && !(ph && ph.k === 'future') ? (pf.endAge ?? pf.ageNowP ?? null) : null, rating: p ? p.rating : null, peak: Math.max(pk || 0, p ? p.rating : 0) || null,
     attrs: p && p.attributes ? p.attributes : pf ? pf.attrs : {}, seasons: rows.length + (WH ? WH.L.length : 0), tot, lg, cups,
