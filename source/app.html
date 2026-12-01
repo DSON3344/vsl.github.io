@@ -859,7 +859,7 @@ const DEF_NATDIR = () => { const RG = { 东亚: ['韩国', '日本', '中国'], 
 function newSeason() {
   const teams = HIST.s1.slice();
   const fx = ENGINE.fixtures(teams.slice().sort(() => Math.random() - .5)).map(r => r.map(m => ({ ...m, c: null, r: null })));
-  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, t2rot: 1, xeng: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
+  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, t2rot: 1, xeng: 1, s00: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
 }
 const DIRTY = new Set();
 // 本机存档：先按原样存；空间不够时改存压缩版（约原大小的 1/5），读档时自动解压
@@ -1022,7 +1022,7 @@ function simFx(m, i) { if (m.r) return; if (m.pr) { m.r = m.pr; delete m.pr; del
 function postRound(i) { try { if (S && xEngOn(SEASON) && !(S.xlStr && S.xlStr[SEASON])) xlStrFreeze(SEASON); } catch (e) { console.error(e); } /* 本季下级联赛的实力：第一轮踢完就固定 */ try { u21Sync(); } catch (e) { console.error(e); } try { monthAwardsTick(i); } catch (e) { console.error(e); } try { youthAutoUp(i + 1); } catch (e) { console.error(e); } try { medCheck(i); } catch (e) { console.error(e); } try { if (S.bids || (S.market && Object.keys(S.market).length)) bidTick(); } catch (e) { console.error(e); } try { winterHook(); } catch (e) { console.error(e); } try { if (S.mktCfg && S.mktCfg.pilot && !PILOT) { PILOT = 1; try { pilotTick(); } finally { PILOT = 0; } } } catch (e) { console.error(e); } try { if (S.convert && Object.keys(S.convert).length) { applyConversions(); applyPosFoot(); ENGINE.clearCache(); } } catch (e) {} }
 /* 没开全自动时也要维持一线队人数：每季开踢前、冬窗后第一场前各整理一次（不到 28 人从青训提拔，超过 32 人清理冗员） */
 function sqKeep(i) { if (!S || (S.auto && S.auto.on) || CLOUD.status === 'view' || (WEB.on && !WEB.key)) return; if (i == null || i < 0) return; const ph = i >= WIN_A ? 'win' : 'start'; if (ph === 'win' && !(typeof winActive === 'function' && winActive()) && i !== WIN_A) return; const k = ph + SEASON; if (S.sqK0 === k) return; S.sqK0 = k; try { autoSquad(ph); } catch (e) { console.error(e); } }
-function playRound(i) { if (i === 0) { try { if (preseasonGen()) { GROWN = 0; applyGrowth(); rebuildTransfers(); } } catch (e) { console.error(e); } try { youthReview(); } catch (e) { console.error(e); } } sqKeep(i); if (i === 0) { try { youthAutoUp(0); } catch (e) { console.error(e); } } try { tierCal(false, i); } catch (e) { console.error(e); } try { cupFreeze(); } catch (e) { } ensureTactics(); DIRTY.add(i); MOD_VER++; S.fx[i].forEach(m => simFx(m, i)); postRound(i); }
+function playRound(i) { if (i === 0 && S && S.s00 === 1) { try { s00Open(); } catch (e) { console.error(e); } } if (i === 0) { try { if (preseasonGen()) { GROWN = 0; applyGrowth(); rebuildTransfers(); } } catch (e) { console.error(e); } try { youthReview(); } catch (e) { console.error(e); } } sqKeep(i); if (i === 0) { try { youthAutoUp(0); } catch (e) { console.error(e); } } try { tierCal(false, i); } catch (e) { console.error(e); } try { cupFreeze(); } catch (e) { } ensureTactics(); DIRTY.add(i); MOD_VER++; S.fx[i].forEach(m => simFx(m, i)); postRound(i); }
 /* 全自动模式：一轮的比赛不再同时出结果，而是按开球时间一场接一场踢。到点时先把整轮的赛果算好放在 m.pr（不计入积分榜），
    每场按自己的开球时间直播，终场后才写进 m.r。赛果用固定种子算，同一份进度在哪台设备上算都一样。 */
 const LIVE_DU = 5.5 * 60e3; /* 直播一场约 5.5 分钟：画面速度跟回放的默认速度差不多 */
@@ -9412,7 +9412,7 @@ const overCap = () => Object.keys(TD).map(t => [t, projSize(t)]).filter(([, n]) 
 /* ---------- 转会市场（S18 起，每季踢完、进入下一季前开窗；玩家替卖方俱乐部决定接受或拒绝报价、续约或挂牌） ---------- */
 // 转会窗：每季踢完到下季开打前；新赛季的前 4 轮还可以继续交易（现实中夏窗会延续到开季后几周）
 const LATE_R = 4;
-const mktLate = () => !isPending(SEASON) && SEASON > 1 && playedRounds() < LATE_R && !!(S.market && S.market[SEASON - 1]);
+const mktLate = () => !isPending(SEASON) && playedRounds() < LATE_R && ((SEASON > 1 && !!(S.market && S.market[SEASON - 1])) || (SEASON === 1 && !!(S && S.s00 && S.market && S.market[0]))); /* S01 开季前的 S00 转会窗也算 */
 const MS = () => mktLate() ? SEASON - 1 : SEASON;
 const mktActive = () => isPending(SEASON) || mktLate();
 let MKC = null;
@@ -9831,6 +9831,12 @@ function mktAct(kind, id, opt) {
   save(); render();
 }
 // 转会窗延续期（新赛季前 4 轮）成交或解约后，马上重新推算本季阵容
+/* S00 转会窗（新存档 / 全部重来后）：S01 第 1 轮前开窗。系统球队之间的报价当场照一般规则处理，成交的马上进 S01 名单；前 4 轮窗口还开着，你可以继续买卖 */
+function s00Open() { if (!S || S.s00 !== 1 || SEASON !== 1 || playedRounds() > 0) return false; S.salt = S.salt || {}; if (!S.salt[0]) S.salt[0] = newSalt(); S.s00 = 2;
+  let MK; try { MK = mktGet(0); } catch (e) { console.error(e); return false; }
+  MK.offers.forEach(o => { if (o.st === 'p' && (!/^(K|X)\|/.test(String(o.uid || '')) || scrLockedUid(o.uid))) { o.st = 'x'; o.log.push('剧本时期：旧资料球员照剧本，不能转会'); } }); /* 剧本期间旧资料球员不受转会市场影响（histOvList），不让它们出现假成交 */
+  try { mktSysResolve(MK, true, 0); MK.offers.forEach(o => { if (o.st === 'a') o.late = 1; }); } catch (e) { console.error(e); }
+  try { mktLateApply(0); } catch (e) { console.error(e); } return true; }
 function mktLateApply(s) { mktCompute(s); save(); applyPLNames(); GROWN = 0; applyGrowth(); TAC_KEY = null; ensureTactics(); syncAllPlayers(); Object.keys(AWARD_CACHE).forEach(k => delete AWARD_CACHE[k]); render(); }
 function mktLateGen() {
   const s = MS(), MK = mktGet(s); if (MK.lateGen) return MK; MK.lateGen = 1; const C = mktCtx(s), salt = saltOf(s), cand = [];
@@ -10630,7 +10636,7 @@ function marketListHtml(MK, C, win) {
 let MKLIM = 30;
 function marketPanel() {
   const late = mktLate(), s0 = MS();
-  const head = (sub) => `<div class="ph"><div><div class="eyebrow">Transfer market</div><h2>${late ? `转会窗延续 · ${SN(SEASON)} 第 1–${LATE_R} 轮` : `转会市场 · ${SN(SEASON)} → ${SN(SEASON + 1)}`}</h2></div><span class="note">${sub}</span></div>`;
+  const head = (sub) => `<div class="ph"><div><div class="eyebrow">Transfer market</div><h2>${late ? (SEASON === 1 ? `S00 季前转会窗 · 开到 ${SN(SEASON)} 第 ${LATE_R} 轮` : `转会窗延续 · ${SN(SEASON)} 第 1–${LATE_R} 轮`) : `转会市场 · ${SN(SEASON)} → ${SN(SEASON + 1)}`}</h2></div><span class="note">${sub}</span></div>`;
   if (!mktActive()) return `<div class="panel">${head('本季踢完后开窗')}<p class="note" style="margin:0">${SN(SEASON)} 赛季 38 轮踢完、点「进入 ${SN(SEASON + 1)}」之前，这里会出现各队的报价和合同到期球员：你可以替卖方接受或拒绝报价（对方可能加价，也可能放弃），给到期球员续约或挂牌出售。没处理的会由系统按常规决定。新赛季开打后的前 ${LATE_R} 轮，转会窗还会开着，可以继续买卖。</p></div>`;
   if (late) mktLateGen();
   const MK = mktGet(), C = mktCtx(s0);
@@ -10649,7 +10655,7 @@ function marketPanel() {
   const frees = MK.free;
   return `<div class="panel" style="border-color:var(--gold)">${head(late ? `${pend.length} 份报价待处理 · 第 ${LATE_R} 轮踢完就关窗（已踢 ${playedRounds()} 轮）· 成交马上生效` : `${pend.length} 份报价待处理 · ${exp.filter(x => !MK.renew[x.p.uid] && !MK.listed[x.p.uid]).length} 名到期球员待决定 · 进入 ${SN(SEASON + 1)} 时生效`)}
     ${capAlert}
-    ${late ? `<p class="note" style="margin:0 0 10px;color:var(--gold)">新赛季刚开打，夏窗还开着：可以继续接受新报价、挂牌或解约，成交后球员马上换队（之前踢的比赛数据留在原球队）。合同续约已经在夏窗处理完。第 ${LATE_R} 轮踢完后没处理的报价自动作废。</p>` : ''}
+    ${late ? `<p class="note" style="margin:0 0 10px;color:var(--gold)">${SEASON === 1 ? `这是 S01 开季前的转会窗（S00）：系统球队已经完成季前交易，你可以继续接受报价、挂牌、解约或买人，成交后球员马上换队。S01–S17 是剧本时期，旧资料里的球员照剧本，不能转会。第 ${LATE_R} 轮踢完后关窗，没处理的报价自动作废。` : `新赛季刚开打，夏窗还开着：可以继续接受新报价、挂牌或解约，成交后球员马上换队（之前踢的比赛数据留在原球队）。合同续约已经在夏窗处理完。第 ${LATE_R} 轮踢完后没处理的报价自动作废。`}</p>` : ''}
     ${SEASON < HIST_END && SEASON <= 17 ? `<p class="note" style="margin:0 0 10px;color:var(--gold)">S01–S17 是历史时期：列表里的报价大多是历史上本来就会发生的转会（标「历史」），不处理就照历史成交；拒绝的话球员会留队，直到历史上他本来要离开原球队为止。改动会一直影响到 S18 的阵容。</p>` : ''}
     <p class="note" style="margin:0 0 10px">这里是市场上<b>可以交易的球员名单</b>：有报价的、挂牌的、合同到期的和自由球员。具体操作（接受 / 拒绝报价、续约、挂牌、解约、买人）在<b>各球队页面的「转会」分页</b>里做，那里能直接看到这支球队缺什么位置。也可以用下面的批量处理一次按小助手建议处理全部。没处理的报价和到期球员，进入下一季时由系统按常规决定${SEASON <= 17 ? '（历史时期：历史报价照常成交，额外报价一律拒绝，到期球员照历史留队）' : ''}。</p>
     <div style="margin:0 0 10px"><button class="btn primary" data-act="btOpen" data-bw="0" style="padding:6px 14px">${ic('bolt')} 一键规划（全部球队）</button> <span class="note">卖人、续约、买人、青训提拔一次规划好，每条都能改；也可以在各球队页「转会」分页只规划那一队</span></div>
@@ -10679,7 +10685,7 @@ function vTransfers() {
   const bySeason = {}; TRANSFERS.forEach(t => bySeason[t.s] = (bySeason[t.s] || 0) + t.fee);
   const busiest = Object.entries(bySeason).sort((a, b) => b[1] - a[1])[0];
   const th = (cols) => `<thead><tr>${cols.map(([c, l]) => `<th class="${l ? 'l' : ''}">${c}</th>`).join('')}</tr></thead>`;
-  return `<section class="view"><div class="split"><div><div class="eyebrow">Transfer window</div><h1>转会窗</h1><p class="muted" style="margin:6px 0 0;font-size:13px">${mktLate() ? `${SN(SEASON)} 开季后前 ${LATE_R} 轮夏窗还开着` : `${SN(SEASON)} 赛季结束后开窗`} · 报价、续约、新星和历史转会</p></div></div>
+  return `<section class="view"><div class="split"><div><div class="eyebrow">Transfer window</div><h1>转会窗</h1><p class="muted" style="margin:6px 0 0;font-size:13px">${mktLate() ? (SEASON === 1 ? `S00 季前转会窗，开到 ${SN(SEASON)} 第 ${LATE_R} 轮` : `${SN(SEASON)} 开季后前 ${LATE_R} 轮夏窗还开着`) : `${SN(SEASON)} 赛季结束后开窗`} · 报价、续约、新星和历史转会</p></div></div>
   ${winterPanel()}
   ${marketPanel()}
   ${tfStoryPanel()}
@@ -11310,6 +11316,7 @@ function autoSimTo(target) {
   };
   step();
 }
+setTimeout(() => { try { if (s00Open()) toast('S00 转会窗：系统球队已经完成季前交易，前 4 轮你还可以继续买卖'); } catch (e) { console.error(e); } }, 1500);
 setTimeout(() => { try { if (S && S.autoTo && S.autoTo > SEASON && !AUTO && !(typeof WEB !== 'undefined' && WEB.ro)) { toast(`接着推演到 ${SN(S.autoTo)}…`); autoSimTo(S.autoTo); } else if (S && S.autoTo && S.autoTo <= SEASON) S.autoTo = null; } catch (e) { console.error(e); } }, 6000);
 async function doResetAll() {
   const I = (S && S.init) || (S ? initSnap() : null); /* 套回初始设定（球员资料、阵型、首发、职务、球衣、非卖品、转会设置） */
