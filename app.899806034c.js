@@ -219,7 +219,7 @@ const DEF_NATDIR = () => { const RG = { 东亚: ['韩国', '日本', '中国'], 
 function newSeason() {
   const teams = HIST.s1.slice();
   const fx = ENGINE.fixtures(teams.slice().sort(() => Math.random() - .5)).map(r => r.map(m => ({ ...m, c: null, r: null })));
-  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, t2rot: 1, xeng: 1, s00: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
+  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, t2rot: 1, xeng: 1, s00: 1, eliteFrom: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
 }
 const DIRTY = new Set();
 // 本机存档：先按原样存；空间不够时改存压缩版（约原大小的 1/5），读档时自动解压
@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '79117fd713';
+const VES_BUILD = 'c361e9d90b';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -1951,7 +1951,7 @@ function applyGrowth() {
   acadInit(); loans18(); kidsCarry18();
   try { scrPfFix(); } catch (e) { console.error(e); }
   try { sqArchFix(); } catch (e) { console.error(e); }
-  try { if (S && S.t2rot == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.t2rot = pr > 0 ? S.season + 1 : S.season; } if (S && S.xeng == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.xeng = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 威冠联赛轮换：旧进度从还没开踢的赛季起才生效 */
+  try { if (S && S.t2rot == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.t2rot = pr > 0 ? S.season + 1 : S.season; } if (S && S.eliteFrom == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.eliteFrom = pr > 0 ? S.season + 1 : S.season; } /* 名帅：旧进度从还没开踢的赛季起 */ if (S && S.xeng == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.xeng = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 威冠联赛轮换：旧进度从还没开踢的赛季起才生效 */
   try { winGhostFix(); } catch (e) { console.error(e); }
   try { if (xferMigrate()) { HSQ0 = null; HSQ_RR = 0; setTimeout(() => { GROWN = 0; applyGrowth(); (S.xfer || []).filter(x => x.fixMig && x.s === SEASON).forEach(x => kidPlace(x.uid, x.to)); save(); }, 0); } } catch (e) { console.error(e); }
   Object.keys(FDB).forEach(k => delete FDB[k]); EXTP = []; XU_PROMO.clear(); XU_C.clear();
@@ -2042,7 +2042,7 @@ SEASON = S.season || 1;
    现在第一次推算完就把结果（各队名单、外赛区、青训、转会纪录等）存进 IndexedDB；下次打开、存档没变，就直接拿出来用，不用再推一遍。
    只要存档内容一变（踢完一季、转会窗、改资料……），键就对不上，自动重算并更新快照。同一季里只是多踢几轮（赛果、U21、本月最佳）不影响推算结果，不会让快照作废（已用测试确认）。
    网址加 #nosnap 可以强制完整重算。 */
-const SNAP_K = 'vesSnap', SNAP_VOL = new Set(['updated', 'fx', 'u21', 'potm', 'nmPin', 'archive']);
+const SNAP_K = 'vesSnap', SNAP_VOL = new Set(['updated', 'fx', 'u21', 'potm', 'nmPin', 'archive', 'chb']);
 function snapKey() { const o = {}; for (const k in S) if (!SNAP_VOL.has(k)) o[k] = S[k]; o.__a = (S.archive || []).map(a => [a.s, (a.ps || []).length, (a.rounds || []).length, Object.keys(a).length, (a.table || []).map(r => r.pts).join('.')]);
   const j = JSON.stringify(o); let h1 = 0x811c9dc5, h2 = 7; for (let i = 0; i < j.length; i++) { const c = j.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619); h2 = (Math.imul(h2, 31) + c) | 0; } return VES_BUILD + '|' + LKEY + '|' + SEASON + '|' + j.length + '|' + (h1 >>> 0).toString(36) + '.' + (h2 >>> 0).toString(36); }
 /* 深拷贝（保留物件之间的共用关系）；函数和「_」开头的快取物件不存 */
@@ -5946,7 +5946,7 @@ const COACH_CURVE = [[60, 58], [70, 65], [76, 70], [83, 75], [85, 78], [87, 81],
 const STAFF_CURVE = [[48, 48], [62, 58], [71.5, 65], [76.5, 70], [83.5, 75], [88.5, 80], [93, 85], [97, 90], [103, 93], [110, 95]];
 const coachShow = r => r ? Math.round(Math.max(45, Math.min(97, curveAt(COACH_CURVE, r)))) : 0;
 function coachAbility(c) { return coachShow(coachAbRaw(c)); }
-function coachAbRaw(c) { if (!c) return 0; const C = COACH_REG[c.id] || c; if (C.kind === 'U21 提拔') return Math.round(Math.min(90, C.rep + Math.min(12, coachSeasons(C.id) * 1.6))); /* 梯队提拔的年轻主帅：执教越久越成熟 */ return C.kind === '名宿' ? Math.round(Math.min(95, C.rep + Math.min(14, coachSeasons(C.id) * 1.5))) : C.rep; }
+function coachAbRaw(c) { if (!c) return 0; const C = COACH_REG[c.id] || c; if (C.kind === 'U21 提拔') return Math.round(Math.min(90, C.rep + Math.min(12, coachSeasons(C.id) * 1.6))); /* 梯队提拔的年轻主帅：执教越久越成熟 */ return C.kind === '名宿' ? Math.round(Math.min(95, C.rep + Math.min(14, coachSeasons(C.id) * 1.5))) : repAt(C, SEASON); }
 function coachPool() {
   if (coachPool.L) return coachPool.L;
   const last = {}, clubs = {};
@@ -5961,8 +5961,17 @@ function coachPool() {
     const games = P.career ? P.career[1] + P.career[2] + P.career[3] : 38, id = 'N|' + P.coach;
     COACH_REG[id] = { id, name: P.coach, nat: '', rep: Math.round(83 + ghash('nr|' + P.coach) * 7), infl: Math.round(78 + ghash('ni|' + P.coach) * 12), clubs: new Set([t]), kind: '职业教练' };
     L.push({ id, from: Math.max(1, 18 - Math.ceil(games / 38) - 4), to: 40 }); });
+  /* 名帅（2026-12）：4 位传奇名帅 + 现有最强的 2 位升级。从 S.eliteFrom 那季起才登场 / 生效，已经踢完的赛季不变 */
+  { const EF = eliteFrom(); ELITE_NEW.forEach(e => { const id = 'E|' + e.name; COACH_REG[id] = { id, name: e.name, nat: e.nat, rep: e.rep, infl: e.infl, clubs: new Set(), kind: '职业教练', elite: 1, form: e.form, style: e.style }; L.push({ id, from: EF, to: EF + 30 }); });
+    Object.entries(ELITE_UP).forEach(([id, u]) => { const C = COACH_REG[id]; if (C) { C.elite = 1; C.eliteRep = u.rep; C.eliteInfl = u.infl; } }); }
   return (coachPool.L = L);
 }
+const ELITE_NEW = [{ name: '卡斯特雷拉', nat: '西班牙', rep: 96, infl: 95, form: '4-3-3', style: '极致攻击性控球' }, { name: '海因茨曼', nat: '德国', rep: 94, infl: 94, form: '4-2-3-1', style: '窒息式逼抢' }, { name: '莫拉伊斯', nat: '葡萄牙', rep: 94, infl: 97, form: '4-2-3-1', style: '极致防守反击' }, { name: '贝尔托尼', nat: '意大利', rep: 93, infl: 93, form: '4-4-2', style: '中场控制和组织进攻' }];
+const ELITE_UP = { 'N|范德哈特': { rep: 94, infl: 92 }, 'N|马绍尔': { rep: 93, infl: 90 } };
+const eliteFrom = () => (S && S.eliteFrom) || 1e9;
+const eliteOn = (C, s) => !!(C && C.elite && s >= eliteFrom());
+const repAt = (C, s) => C && C.eliteRep && s >= eliteFrom() ? C.eliteRep : (C ? C.rep : 75);
+const inflAt = (C, s) => C && C.eliteInfl && s >= eliteFrom() ? C.eliteInfl : (C ? C.infl : 75);
 const TEAM_NAT = t => { const n = (PDB0[t] || []).map(p => p.nat).filter(Boolean); return n[Math.floor(ghash('tn|' + t) * n.length)] || '英格兰'; };
 function genCoach(t, s, k) { const id = 'G|' + t + '|' + s + '|' + k; if (!COACH_REG[id]) { const nat = TEAM_NAT(t); COACH_REG[id] = { id, name: coachName(id, nat), nat, rep: Math.round(Math.max(60, Math.min(84, clubBaseApprox(t) - 8 + ghash(id) * 10))), infl: Math.round(58 + ghash(id + 'i') * 24), clubs: new Set(), kind: '职业教练' }; } return id; }
 const CBA_C = {}; const clubBaseApprox = t => { if (CBA_C[t] != null) return CBA_C[t]; const v = (PDB0[t] || []).map(p => p.rating).sort((a, b) => b - a).slice(0, 11); return (CBA_C[t] = v.length ? v.reduce((a, b) => a + b, 0) / v.length : 78); };
@@ -5980,7 +5989,7 @@ function scrCoachId(t, nm) { const hit = Object.values(COACH_REG).find(c => c.na
 function coachHistory() {
   const key = SEASONS.join(',') + '|' + SEASON + '|' + playedRounds() + '|' + MOD_VER_SEASON;
   if (COACH_CACHE && COACH_CACHE.key === key) return COACH_CACHE;
-  const pool = coachPool(), cur = {}, stints = [], log = [], trust = {}, tlog = {};
+  const pool = coachPool(), cur = {}, stints = [], log = [], trust = {}, tlog = {}, poach = {};
   const busy = id => Object.values(cur).some(c => c.id === id);
   const strengthRank = s => { const T = teamsInSeason(s) || []; const v = t => s === SEASON ? ENGINE.strength(t).ovr : (xiAvgAt(t, s) || 75); return T.slice().sort((a, b) => v(b) - v(a)); };
   const hire = (t, s, r, why) => {
@@ -5988,11 +5997,13 @@ function coachHistory() {
     const coachExpAt = (cid, s2) => stints.filter(x => x.id === cid).reduce((n, x) => n + Math.max(0, Math.min(x.s1 || s2, s2) - x.s0), 0);
     const want = clubBaseApprox(t), rnd = seeded('hire|' + t + '|' + s + '|' + r + saltOf(s));
     let best = null, bv = -1e9;
-    avail.forEach(c => { const C = COACH_REG[c.id]; const Tt = TRIDENT.has(t) ? coachTactics(c.id) : null; const eff = C.kind === '名宿' ? C.rep + Math.min(14, coachExpAt(c.id, s) * 1.5) + (C.infl - 75) * 0.5 : C.rep; const v = eff - Math.abs(eff - want - 4) * 0.4 + (C.clubs.has(t) ? (C.kind === '名宿' ? 17 : 9) : 0) + (Tt && isTrident(Tt.form) ? 5 : 0) + (starPower(t) >= 3 ? (C.infl - 75) * 0.45 : 0) + rnd() * 6; if (v > bv) { bv = v; best = c.id; } });
-    if (!best || bv < want - 16 || rnd() < 0.35) best = genCoach(t, s, r);
+    avail.forEach(c => { const C = COACH_REG[c.id]; const Tt = TRIDENT.has(t) ? coachTactics(c.id) : null; const eff = C.kind === '名宿' ? C.rep + Math.min(14, coachExpAt(c.id, s) * 1.5) + (C.infl - 75) * 0.5 : repAt(C, s); const el = eliteOn(C, s), tr = el ? clubTier(t) : null; const v = eff - Math.abs(eff - want - 4) * 0.4 + (C.clubs.has(t) ? (C.kind === '名宿' ? 17 : 9) : 0) + (Tt && isTrident(Tt.form) ? 5 : 0) + (starPower(t) >= 3 ? (inflAt(C, s) - 75) * 0.45 : 0) + (el ? (tr === 'S' ? 14 : tr === 'A+' ? 8 : tr === 'A' ? -12 : -30) : 0) /* 名帅只去豪门 */ + rnd() * 6; if (v > bv) { bv = v; best = c.id; } });
+    if (poach[t] && avail.some(c => c.id === poach[t])) best = poach[t]; /* 季末已经谈好的名帅 */
+    const bestEl = best && eliteOn(COACH_REG[best], s);
+    if (!best || bv < want - 16 || (!bestEl && rnd() < 0.35)) best = genCoach(t, s, r);
     /* U21 主帅转正：一线队换帅时，梯队主帅有机会直接接手（青训好的俱乐部更愿意给自家人机会） */
-    if (why !== 'first') { const uid = u21CoachId(t, s); if (!busy(uid) && !stints.some(x => x.id === uid)) { const aq = (() => { try { return acadQ(t); } catch (e) { return ''; } })(), pr = 0.16 + (/世界级|优秀/.test(String(aq)) ? 0.08 : 0) + (why === 'sack' ? 0.06 : 0); if (rnd() < pr) { regU21Coach(t, s, uid); best = uid; } } }
-    cur[t] = { id: best, team: t, s0: s, r0: r, why }; { const C = COACH_REG[best] || {}; trust[t] = Math.max(45, Math.min(82, 62 + ((C.rep || 75) - 80) * 0.4 + (C.kind === '名宿' && C.clubs && C.clubs.has(t) ? 8 : 0))); tlog[t] = []; }
+    if (why !== 'first' && !(best && eliteOn(COACH_REG[best], s))) { const uid = u21CoachId(t, s); if (!busy(uid) && !stints.some(x => x.id === uid)) { const aq = (() => { try { return acadQ(t); } catch (e) { return ''; } })(), pr = 0.16 + (/世界级|优秀/.test(String(aq)) ? 0.08 : 0) + (why === 'sack' ? 0.06 : 0); if (rnd() < pr) { regU21Coach(t, s, uid); best = uid; } } }
+    cur[t] = { id: best, team: t, s0: s, r0: r, why }; { const C = COACH_REG[best] || {}; trust[t] = Math.max(45, Math.min(82, 62 + ((repAt(C, s) || 75) - 80) * 0.4 + (eliteOn(C, s) ? 10 : 0) + (C.kind === '名宿' && C.clubs && C.clubs.has(t) ? 8 : 0))); tlog[t] = []; }
     stints.push(cur[t]);
   };
   const leave = (t, s, r, why) => { const c = cur[t]; if (!c) return; c.s1 = s; c.r1 = r; c.out = why; log.push({ s, r, team: t, out: c.id, why }); delete cur[t]; };
@@ -6001,10 +6012,12 @@ function coachHistory() {
   const snap = () => { const ST = stints.map(o => ({ ...o })), C2 = {}; Object.entries(cur).forEach(([t, c]) => { C2[t] = ST[stints.indexOf(c)]; }); return { ST, C2, log: log.map(o => ({ ...o })), trust: { ...trust }, tlog: Object.fromEntries(Object.entries(tlog).map(([k, v]) => [k, v.slice()])) }; };
   let s0 = 1;
   /* 本季开始前的状态也存进 IndexedDB：下次打开网页只重放本季，不用从 S01 一路重放主帅聘用和下课（季数越多越省） */
-  if (!CH_BASE || CH_BASE.k !== bk) { try { const hit = pcGet('chb', pcBase() + '|' + bk + '|' + snapKey()); if (hit && hit.ST) { const ST = hit.ST, C2 = {}; Object.entries(hit.C2i).forEach(([t, i]) => { C2[t] = ST[i]; }); (hit.reg || []).forEach(c => { if (!COACH_REG[c.id]) { const { form, style, forms, home, ...c0 } = c; COACH_REG[c.id] = { ...c0, clubs: new Set(c.clubs || []) }; } }); /* 战术（阵型、打法）不跟着存：用到时照原本的规则重算 */ CH_BASE = { k: bk, v: { ST, C2, log: hit.log, trust: hit.trust, tlog: hit.tlog } }; } } catch (e) { console.error(e); } }
+  if (!CH_BASE || CH_BASE.k !== bk) { try { const hit = (S.chb && S.chb.k === bk && S.chb.v) || pcGet('chb', pcBase() + '|' + bk + '|' + snapKey()); /* 进度里存的本季开始前状态优先：已经发生的主帅履历、名字固定，不会因为之后的资料变动重算成别的样子 */ if (hit && hit.ST) { const ST = hit.ST, C2 = {}; Object.entries(hit.C2i).forEach(([t, i]) => { C2[t] = ST[i]; }); (hit.reg || []).forEach(c => { if (!COACH_REG[c.id]) { const { form, style, forms, home, ...c0 } = c; COACH_REG[c.id] = { ...c0, clubs: new Set(c.clubs || []) }; } }); /* 战术（阵型、打法）不跟着存：用到时照原本的规则重算 */ CH_BASE = { k: bk, v: { ST, C2, log: hit.log, trust: hit.trust, tlog: hit.tlog } }; } } catch (e) { console.error(e); } }
   if (CH_BASE && CH_BASE.k === bk) { const B = CH_BASE.v; B.ST.forEach(o => stints.push({ ...o })); Object.entries(B.C2).forEach(([t, c]) => { cur[t] = stints[B.ST.indexOf(c)]; }); B.log.forEach(o => log.push({ ...o })); Object.assign(trust, B.trust); Object.entries(B.tlog).forEach(([k, v]) => tlog[k] = v.slice()); s0 = SEASON; }
+  else if (S.chb && S.chb.v && S.chb.s <= SEASON && S.chb.s >= 1 && (S.chb.reset || '') === (S.reset || '')) { /* 新赛季：从进度里存的上季开始前状态接着推，只重放上季（之前的履历不再重算） */
+    try { const V = S.chb.v; (V.reg || []).forEach(c => { if (!COACH_REG[c.id]) COACH_REG[c.id] = { ...c, clubs: new Set(c.clubs || []) }; }); V.ST.forEach(o => stints.push({ ...o })); Object.entries(V.C2i).forEach(([t, i]) => { cur[t] = stints[i]; }); V.log.forEach(o => log.push({ ...o })); Object.assign(trust, V.trust); Object.entries(V.tlog || {}).forEach(([k, v]) => tlog[k] = v.slice()); s0 = S.chb.s; if (s0 === SEASON) { CH_BASE = { k: bk, v: snap() }; S.chb.k = bk; } /* 同一季（只是存档名单更新）：照用，不重算 */ } catch (e) { console.error(e); stints.length = 0; log.length = 0; Object.keys(cur).forEach(k => delete cur[k]); s0 = 1; } }
   for (let s = s0; s <= SEASON; s++) {
-    if (s === SEASON && s0 !== SEASON) { CH_BASE = { k: bk, v: snap() }; try { const V = CH_BASE.v, C2i = {}; Object.entries(V.C2).forEach(([t, c]) => { C2i[t] = V.ST.indexOf(c); }); pcSet('chb', pcBase() + '|' + bk + '|' + snapKey(), { ST: V.ST, C2i, log: V.log, trust: V.trust, tlog: V.tlog, reg: Object.values(COACH_REG).map(c => ({ ...c, clubs: [...(c.clubs || [])] })) }); } catch (e) { console.error(e); } }
+    if (s === SEASON && s0 !== SEASON) { CH_BASE = { k: bk, v: snap() }; try { const V = CH_BASE.v, C2i = {}; Object.entries(V.C2).forEach(([t, c]) => { C2i[t] = V.ST.indexOf(c); }); const pay = { ST: V.ST, C2i, log: V.log, trust: V.trust, tlog: V.tlog, reg: Object.values(COACH_REG).map(c => ({ ...c, clubs: [...(c.clubs || [])] })) }; pcSet('chb', pcBase() + '|' + bk + '|' + snapKey(), pay); if (!(S.chb && S.chb.k === bk)) S.chb = { k: bk, s: SEASON, reset: S.reset || '', v: { ...pay, reg: pay.reg.filter(c => !/^(P\d|N\||E\|)/.test(c.id)).map(({ form, style, forms, home, ...c0 }) => c0) } }; } catch (e) { console.error(e); } }
     const T = teamsInSeason(s); if (!T) break;
     const order = Object.keys(TD).sort((a, b) => clubBaseApprox(b) - clubBaseApprox(a));
     order.forEach(t => { if (!cur[t]) { hire(t, s, 0, s === 1 ? 'first' : 'new'); if (s > 1) log.push({ s, r: 0, team: t, inn: cur[t].id }); } });
@@ -6033,6 +6046,10 @@ function coachHistory() {
       else if (rk === 0 && ten >= 8 && rnd() < 0.2) why = '功成身退';
       else if (C && C.pid != null && ten >= 4 && rnd() < 0.1) why = '退休';
       if (why) leave(t, s, 38, why); });
+    /* 名帅待业：豪门（S 级优先，其次 A+）季末有机会把他挖来，原主帅离任 */
+    if (s + 1 >= eliteFrom()) { const free = pool.filter(c => s + 1 >= c.from && s + 1 <= c.to && eliteOn(COACH_REG[c.id], s + 1) && !busy(c.id)).map(c => c.id), rnd = seeded('poach|' + s + saltOf(s));
+      const clubs = Object.keys(TD).filter(t => ['S', 'A+'].includes(clubTier(t)) && next.includes(t) && !(cur[t] && eliteOn(COACH_REG[cur[t].id], s + 1)) && !(nm4() && SCRIPT.ch[s + 1] && SCRIPT.ch[s + 1][t])).sort((a, b) => (clubTier(a) === 'S' ? 0 : 1) - (clubTier(b) === 'S' ? 0 : 1) || clubBaseApprox(b) - clubBaseApprox(a));
+      free.forEach(id => { const t = clubs.find(x => !poach[x] && rnd() < (clubTier(x) === 'S' ? 0.45 : 0.3)); if (!t) return; poach[t] = id; if (cur[t]) leave(t, s, 38, `俱乐部请来名帅${COACH_REG[id].name}，离任`); }); }
   }
   return (COACH_CACHE = { key, cur, stints, log, trust, tlog });
 }
@@ -6130,7 +6147,9 @@ function coachPre(id) {
   const clubs = Object.entries(EXT_CLUB).filter(([, x]) => !x.alias && !x.lo).map(([c, x]) => [c, x.str]), lv = (C.rep || 75) - 4;
   const out = []; let k = first - yrs;
   while (k < first) { const fit = clubs.filter(([, s2]) => Math.abs(s2 - lv - (k - first) * 0.4) <= 5); const pool = fit.length ? fit : clubs; const club = pool[Math.floor(rnd() * pool.length)][0], len = Math.min(first - k, 2 + Math.floor(rnd() * 4)); const fin = []; let hon = [];
-    for (let j = 0; j < len; j++) { const L = EXT_LEAGUES.find(x => x.clubs.some(c => c[0] === club)), n = L ? L.clubs.length : 10, base = L ? L.clubs.findIndex(c => c[0] === club) + 1 : 5; const pos = Math.max(1, Math.min(n, Math.round(base + (rnd() - 0.55) * 4))), sh = L ? L.short : String(EXT_CLUB[club].league || '').replace(/联赛$/, ''), cupN = (EXT_DC[sh] && EXT_DC[sh].cup) || (sh + '杯'); fin.push(pos); if (pos === 1) hon.push(kLabel(k + j) + ' ' + sh + '冠军'); else if (rnd() < 0.08) hon.push(kLabel(k + j) + ' ' + cupN + '冠军'); }
+    for (let j = 0; j < len; j++) { const L = EXT_LEAGUES.find(x => x.clubs.some(c => c[0] === club)), n = L ? L.clubs.length : 10, base = L ? L.clubs.findIndex(c => c[0] === club) + 1 : 5; let pos = Math.max(1, Math.min(n, Math.round(base + (rnd() - 0.55) * 4))); const sh = L ? L.short : String(EXT_CLUB[club].league || '').replace(/联赛$/, ''), cupN = (EXT_DC[sh] && EXT_DC[sh].cup) || (sh + '杯'), kk = k + j, cupR = rnd();
+      if (kk >= 1) { /* 网站模拟的赛季：名次、冠军照外赛区真实结果，不另外编 */ let real = null; try { const L2 = EXT_LEAGUES.find(x => clubsAt(x, kk).includes(club)); if (L2 && kk < SEASON) { const o = extSeason(L2, kk), i = o.table.findIndex(r => r[0] === club); if (i >= 0) real = { pos: i + 1, champ: o.champ === club, sh: L2.short }; } } catch (e) { } if (real) { fin.push(real.pos); if (real.champ) hon.push(kLabel(kk) + ' ' + real.sh + '冠军'); } continue; }
+      fin.push(pos); if (pos === 1) hon.push(kLabel(kk) + ' ' + sh + '冠军'); else if (cupR < 0.08) hon.push(kLabel(kk) + ' ' + cupN + '冠军'); }
     out.push({ club, league: EXT_CLUB[club].league, k1: k, k2: k + len - 1, fin, hon }); k += len; }
   const play = { league: EXT_LEAGUES[Math.floor(rnd() * EXT_LEAGUES.length)].name, pos: ['后卫', '中场', '中场', '前锋', '门将'][Math.floor(rnd() * 5)], yrs: 10 + Math.floor(rnd() * 7) };
   return (PREC_C[id] = { age0, first, out, play });
@@ -6205,7 +6224,7 @@ function openCoach(id) {
   const d = $('#dlg');
   d.innerHTML = `<div class="dlg" style="position:relative;max-width:820px"><button class="btn ghost dlg-x" data-act="close" aria-label="关闭">✕</button>
     <div><div class="eyebrow">主帅档案 · ${esc(C.kind)}${C.nat ? ' · ' + esc(C.nat) : ''}</div><h2 style="font-size:24px;font-weight:900;margin:4px 0">${esc(C.name)}</h2>
-    <div class="btns" style="gap:6px"><span class="chip" title="${C.kind === '名宿' ? `基础 ${coachShow(C.rep)}（球员刚转教练，没有执教经验），执教经验 ${exp.toFixed(1)} 季 +${ab - coachShow(C.rep)}` : '职业教练'}">执教能力 ${ab}${C.kind === '名宿' && ab > coachShow(C.rep) ? ` <span class="dim" style="font-size:10.5px">基础 ${coachShow(C.rep)} + 经验 ${ab - coachShow(C.rep)}</span>` : ''}</span><span class="chip" title="${C.kind === '名宿' ? '影响力来自球员时代的成就：金球奖、名宿梯队、巅峰能力' : ''}">影响力 ${C.infl}</span><span class="chip">执教 ${exp.toFixed(1)} 季 · ${K.L.length} 段</span>${C.pid != null ? `<button class="chip lnk" data-pid="${C.pid}">球员时期资料 →</button>` : ''}</div></div>
+    <div class="btns" style="gap:6px">${eliteOn(C, SEASON) ? '<span class="chip gold" title="名帅：带队比赛额外加成、豪门优先聘请">名帅</span>' : ''}<span class="chip" title="${C.kind === '名宿' ? `基础 ${coachShow(C.rep)}（球员刚转教练，没有执教经验），执教经验 ${exp.toFixed(1)} 季 +${ab - coachShow(C.rep)}` : '职业教练'}">执教能力 ${ab}${C.kind === '名宿' && ab > coachShow(C.rep) ? ` <span class="dim" style="font-size:10.5px">基础 ${coachShow(C.rep)} + 经验 ${ab - coachShow(C.rep)}</span>` : ''}</span><span class="chip" title="${C.kind === '名宿' ? '影响力来自球员时代的成就：金球奖、名宿梯队、巅峰能力' : ''}">影响力 ${inflAt(C, SEASON)}</span><span class="chip">执教 ${exp.toFixed(1)} 季 · ${K.L.length} 段</span>${C.pid != null ? `<button class="chip lnk" data-pid="${C.pid}">球员时期资料 →</button>` : ''}</div></div>
     ${(() => { const X = coachTactics(id); return X ? `<div style="padding:10px 12px;border:1px solid var(--line-2,#333);border-radius:10px"><div class="eyebrow" style="margin-bottom:6px">战术打法 · 惯用阵型</div><div class="btns" style="gap:6px;flex-wrap:wrap"><span class="chip gold">${esc(X.style)}</span>${formsTxt(X).map(x => `<span class="chip">${esc(x.f)} · ${x.l}</span>`).join('')}</div><p class="note" style="margin:6px 0 0">每场比赛按对手强弱选阵型：对手首发均分高 3 分以上用偏防守的阵型，低 3 分以上用偏进攻的，其余用主打阵型。</p></div>` : ''; })()}
     <div class="stats3">${[[n, '执教场次'], [`${tot.w}-${tot.d}-${tot.l}`, '胜-平-负'], [pct(tot.w, n), '胜率'], [tot.gf, '进球'], [tot.ga, '失球'], [K.all.filter(x => x[0] === '威超冠军').length, '威超冠军']].map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>
     <div><div class="eyebrow" style="margin-bottom:8px">教练生涯荣誉 · ${K.all.length} 项</div><div class="btns" style="gap:6px">${honChips(K.all)}</div></div>
@@ -7402,7 +7421,7 @@ function formOf0(t) {
 const starPower = t => (PDB[t] || []).reduce((a, p) => a + (p.rating >= 90 ? 1 : p.rating >= 88 ? 0.5 : 0), 0);
 function dressingRoom(t, c) {
   const sp = starPower(t); if (!c || sp < 3) return null;
-  const need = Math.min(95, 74 + sp * 2.2), auth = 0.6 * (c.infl || 70) + 0.4 * coachAbRaw(c), gap = need - auth;
+  const need = Math.min(95, 74 + sp * 2.2), auth = 0.6 * (inflAt(COACH_REG[c.id] || c, SEASON) || 70) + 0.4 * coachAbRaw(c), gap = need - auth;
   if (gap > 0) return { d: -Math.min(6, 0.8 + gap * 0.6), sp, need: Math.round(need), auth: Math.round(auth), txt: `更衣室不服主帅（${sp} 名大牌，主帅威望 ${Math.round(auth)} 不到 ${Math.round(need)}）` };
   if (gap < -6) return { d: 0.6, sp, need: Math.round(need), auth: Math.round(auth), txt: '大牌球星信服主帅' };
   return null;
@@ -7416,13 +7435,13 @@ function teamMorale(t) {
   let mor = (ppg - 1.4) * 3 + dby; mor *= mor < 0 ? Math.max(0.35, 1.25 - infl / 100) : 0.6 + infl / 250; mor += (infl - 75) * 0.06;
   const played = f.length, since = c ? (c.s0 === SEASON ? f.filter(x => x.ri >= c.r0).length : 99) : 99;
   const bounce = c && c.s0 === SEASON && c.r0 > 0 && since < 5 ? 2.5 : 0;
-  const abil = c ? (coachAbRaw(c) - 78) * 0.22 : 0;
+  const elC = c && eliteOn(COACH_REG[c.id] || c, SEASON), abil = c ? (coachAbRaw(c) - 78) * 0.22 + (elC ? Math.max(0, coachAbRaw(c) - 88) * 0.25 : 0) : 0; /* 名帅额外加成 */
   // 球队士气 = 全队球员士气的中位数（百分比）；比赛加成 = 中位数偏离 65% 的程度 + 主帅影响力
   let med = 65; try { med = teamMoraleMed(t); } catch (e) {}
   const x = med - 65, eff = x > 10 ? 10 + (x - 10) * 0.5 : x < -10 ? -10 + (x + 10) * 0.5 : x; // 收益递减：太高或太低都不会无限拉开差距
   mor = mor * 0.45 + eff * 0.14;
   const lv = morLv(med);
-  return (MOD_CACHE[k] = { abil: Math.max(-4.5, Math.min(4.5, abil)), mor: Math.max(-5, Math.min(5, mor)), med, bounce, lv, ppg, played, coach: c, room: dressingRoom(t, c) });
+  return (MOD_CACHE[k] = { abil: Math.max(-4.5, Math.min(elC ? 6 : 4.5, abil)), mor: Math.max(-5, Math.min(5, mor)), med, bounce, lv, ppg, played, coach: c, room: dressingRoom(t, c) });
 }
 // 威超梯队（DSON 设定）：比赛时把球队实力往所属梯队的水平拉，球员能力不变
 const CLUB_TIER = { S: ['猛龙', '罗联', '威龙', '猎豹', '威尔福特', '狂蜂'], 'A+': ['龙王宫殿', '切狐', '猛虎'], A: ['泽尼联', '华尔兹', '金狮', '沃特梅兹', '阿尔法骑士'],
@@ -7931,7 +7950,7 @@ function teamDetail(t) {
       <dl class="facts">
         ${(() => { const c = coachOf(t), R = c ? coachRecord(c) : null; return `<div><dt>主教练</dt><dd>${c ? `<button class="lnk" data-coach="${esc(c.id)}">${esc(c.name)}</button> <span class="dim" style="font-size:11px">生涯 ${coachHistory().stints.filter(x => x.id === c.id).flatMap(stintHonours).length} 项荣誉</span>` : '—'}</dd></div>
         <div><dt>执教战绩</dt><dd class="mono" style="font-size:12px">${R ? `${R.w}胜 ${R.d}平 ${R.l}负 · ${stintTxt(c).replace(/ – 至今$/, ' 上任')}` : '—'}</dd></div>
-        <div><dt>执教能力 / 影响力</dt><dd class="mono">${c ? `${coachAbility(c)} / ${c.infl}` : '—'}</dd></div>
+        <div><dt>执教能力 / 影响力</dt><dd class="mono">${c ? `${coachAbility(c)} / ${inflAt(COACH_REG[c.id] || c, SEASON)}${eliteOn(COACH_REG[c.id] || c, SEASON) ? ' <span class="chip gold" style="font-size:10.5px;padding:0 5px">名帅</span>' : ''}` : '—'}</dd></div>
         <div><dt>惯用阵型</dt><dd style="font-size:12px">${c ? (() => { const X = tacFor(t, c.id); return X ? formsTxt(X).map(x => `<span title="${x.l}">${x.l === '主打' || /主打/.test(x.l) ? `<b>${esc(x.f)}</b>` : esc(x.f)}</span>`).join(' / ') : '—'; })() : '—'}</dd></div>
         ${(() => { const cp = capitalEffect(t); const own = capitalHistory().own[t]; return own || cp ? `<div><dt>资本</dt><dd>${own ? `${esc(own.inv)}（${SN(own.since)} 入主）` : '—'}${cp ? ` <span class="dim mono" style="font-size:11px">${cp.d > 0 ? '+' : ''}${cp.d.toFixed(1)}%</span>` : ''}</dd></div>` : ''; })()}
         ${(() => { const M = teamMorale(t); return `<div><dt>球队士气</dt><dd><b style="color:${morCol(M.med)}">${M.med}%</b> ${M.lv} <span class="dim mono" style="font-size:11px">全队中位数 · 比赛 ${M.mor >= 0 ? '+' : ''}${M.mor.toFixed(1)}%${M.bounce ? ' · 新帅效应' : ''}</span></dd></div>${M.room ? `<div><dt>更衣室</dt><dd style="color:${M.room.d < 0 ? '#e66' : 'var(--win,#3c9)'}">${M.room.d < 0 ? '不服主帅' : '信服主帅'} <span class="dim mono" style="font-size:11px">${M.room.d > 0 ? '+' : ''}${M.room.d.toFixed(1)}% · ${M.room.sp} 名大牌 · 威望 ${M.room.auth}/${M.room.need}</span></dd></div>` : ''}`; })()}`; })()}
@@ -10518,7 +10537,7 @@ function rewindTo(s) {
   Object.entries(S.pfLog || {}).forEach(([k, L]) => { if (num(k) < s || (S.pfD && S.pfD[k])) return; (L || []).forEach(x => { if (T.pf && T.pf[x[0]] != null) { T.pf[x[0]] -= x[3]; if (!T.pf[x[0]]) delete T.pf[x[0]]; } }); }); /* 旧进度没有完整记录，只能按记下来的部分扣 */
   Object.keys(T.kpf || {}).forEach(id => { T.kpf[id] = (T.kpf[id] || []).filter(e => e[0] <= s); if (!T.kpf[id].length) delete T.kpf[id]; });
   Object.keys(T.acadDec || {}).forEach(id => { T.acadDec[id] = (T.acadDec[id] || []).filter(e => !(e.s >= s)); });
-  ['released', 'demoted'].forEach(k => Object.keys(T[k] || {}).forEach(id => { if (T[k][id] && T[k][id].s >= s) delete T[k][id]; })); Object.keys(T.fa || {}).forEach(id => { if (T.fa[id].s > s) delete T.fa[id]; }); Object.keys(T.xlStr || {}).forEach(k => { if (+k >= s) delete T.xlStr[k]; }); /* 自由球员记录：回到的赛季之后才出现的删掉 */
+  ['released', 'demoted'].forEach(k => Object.keys(T[k] || {}).forEach(id => { if (T[k][id] && T[k][id].s >= s) delete T[k][id]; })); Object.keys(T.fa || {}).forEach(id => { if (T.fa[id].s > s) delete T.fa[id]; }); Object.keys(T.xlStr || {}).forEach(k => { if (+k >= s) delete T.xlStr[k]; }); if (T.chb && T.chb.s > s) delete T.chb; /* 自由球员记录：回到的赛季之后才出现的删掉 */
   Object.keys(T.bids || {}).forEach(k => { const m = /[ws](\d+)$/.exec(k); if (m && +m[1] >= s) delete T.bids[k]; });
   ['relFee', 'yup', 'pre1', 'mkInbox'].forEach(k => { if (Array.isArray(T[k])) T[k] = T[k].filter(x => !(x && typeof x === 'object' && x.s >= s)); });
   ['lgp', 'u21', 'u21x', 'cstr', 'sqLog'].forEach(k => { if (T[k] && T[k].s != null && T[k].s >= s) delete T[k]; });
