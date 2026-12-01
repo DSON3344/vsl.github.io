@@ -2920,6 +2920,8 @@ function pendingArchive() {
   const key = SEASON + '|' + saltOf(SEASON) + '|' + (S.reset || '') + '|' + S.teams.join(',');
   if (PEND && PEND.key === key) return PEND.A;
   const A = makeArchive(); let CD0 = null; { const keep = CUPD; CUPD = {}; try { A.cups = simulateCups(SEASON); } finally { CD0 = CUPD; CUPD = keep; } } /* 顺便收下威冠逐轮比分，给威冠金靴、助攻王用 */
+  try { if (!A.xsq) A.xsq = xsqSnap(extSquadsAt(SEASON)); } catch (e) { console.error(e); } /* 外赛区名单快照 */
+  try { if (!A.xstr) { const o = {}; EXT_LEAGUES.forEach(L => clubsAt(L, SEASON).forEach(c => { o[c] = clubStrAt(c, SEASON); })); A.xstr = o; } } catch (e) { console.error(e); } /* 外赛区顶级联赛球队实力（存档那一刻） */
   A.relegated = A.table.slice(-3).map(r => r.team); { const T2 = A.cups && A.cups['威冠联赛']; const top = T2 && T2.table ? T2.table.map(r => r[0]) : []; A.next = top.length >= 3 ? [...new Set(top)].slice(0, 3) : pickPromoted(3, S.teams); if (nm4() && SCRIPT.rt[A.s + 1]) { const nx = SCRIPT.rt[A.s + 1]; A.relegated = A.table.map(r => r.team).filter(t => !nx.includes(t)); A.next = nx.filter(t => !A.teams.includes(t)); } } /* 剧本：S16、S17 的球队按名单；威冠联赛前 3 名升级（下级球队升上来会自动生成完整名单） */
   try { A.pyr = pyrArchive(); } catch (e) { console.error(e); }
   try { A.extl = {}; EXT_LEAGUES.forEach(L => { const F = extFinal(L, A.s), sl = q => q ? { uid: q.uid, pid: q.pid ?? null, name: q.name, team: q.team, g: q.g, a: q.a } : null; A.extl[L.short] = { champ: F.o.champ, aw: { boot: sl(F.aw.boot), assist: sl(F.aw.assist), mvp: sl(F.aw.mvp) }, top: F.o.order.slice(0, 8), ord: F.o.order.slice(), dc: (() => { const r = {}; Object.entries(F.o.dc || {}).forEach(([k, c]) => r[k] = [c.w, c.r]); const D = EXT_DC[L.short], sp = D && extSupOf(L, A.s); if (sp) r[D.sup] = [sp.w, sp.r]; return r; })() }; }); } catch (e) { console.error(e); }
@@ -4918,11 +4920,17 @@ function vesAbroad() { const M = (S && S.market) || {}, key = Object.keys(M).len
       if (seen.has(uid)) { const i = L.findIndex(p => p.uid === uid); if (i >= 0) L.splice(i, 1); } KL.push(o); });
     L.push(...KL); } catch (e) { console.error(e); }
   VAB_C = { k: key, L }; return L; }
+/* 外赛区名单快照（每季存档时记下）：之后的位置转换、成长调整都不会回头改动已经踢完的赛季（能力、位置照当季）。每人 2 个字符，每队一个名单校验码，对不上的球队就照常算 */
+const XSQ_POS = ['GK', 'CB', 'LB', 'RB', 'LWB', 'RWB', 'CDM', 'CM', 'CAM', 'LM', 'RM', 'LW', 'RW', 'ST', 'CF', 'SS'];
+const xsqSort = L => L.slice().sort((a, b) => a.uid < b.uid ? -1 : a.uid > b.uid ? 1 : 0), xsqSig = L => Math.floor(ghash(L.map(q => q.uid).join(',')) * 2176782335).toString(36);
+function xsqSnap(M) { const out = {}; Object.keys(M).sort().forEach(c => { const L = xsqSort(M[c] || []); if (!L.length) return; out[c] = [xsqSig(L), L.map(q => String.fromCharCode(48 + Math.max(0, Math.min(120, Math.round(q.r)))) + String.fromCharCode(48 + Math.max(0, XSQ_POS.indexOf(q.pos)) + (XSQ_POS.indexOf(q.pos) < 0 ? 40 : 0))).join('')]; }); return out; }
+function xsqApply(M, snap) { Object.entries(M).forEach(([c, L0]) => { const e = snap[c]; if (!e) return; const L = xsqSort(L0); if (xsqSig(L) !== e[0] || e[1].length !== L.length * 2) return; L.forEach((q, i) => { q.r = e[1].charCodeAt(i * 2) - 48; const pc = e[1].charCodeAt(i * 2 + 1) - 48; if (pc < 40 && XSQ_POS[pc]) { q.pos = XSQ_POS[pc]; q.line = ENGINE.LINE(q.pos); } }); }); }
 function extSquadsAt(s) { const key = s + '|' + saltOf(s) + '|' + (S && S.reset || '') + '|' + TRANSFERS.length + '|' + (S.archive || []).length; if (EXT_SQ_C && EXT_SQ_C.key === key) return EXT_SQ_C.M; const M = {}, TDU = tdUidsAt(s);
   let VA = []; try { VA = vesAbroad(); } catch (e) { console.error(e); }
   const SEEN = new Set(); EXTP.concat(synthExt(), synthActive(s), VA).forEach(p => { if (typeof p.age0 !== 'number' && p.sa == null) return; if (p.uid) { if (SEEN.has(p.uid)) return; SEEN.add(p.uid); } /* 同一名球员只列一次 */ if (TDU.has(p.uid) || (!p.synth && !p.vesOut && tdJoined(p.uid, s))) return; /* 从威超出去的（vesOut）照他的 stints 判断这季在哪：在威超的那几季 clubAt 会是威超球队，下面就排除 */ /* 历史外援被威超球队买走的那季，不再同时出现在外赛区名单 */ const c = p.synth ? (p.stints && p.stints[0] ? (p.stints[0][1] <= s ? p.stints[0][0] : null) : p.team) : clubAt(p, s); if (!c || TD[c] || !EXT_CLUB[c]) return; if (RET_S[p.uid] != null && s > RET_S[p.uid]) return; const a = pAge(p, s); if (a < 17 || (p.synth && a > 34)) return;
     let r; if (p.kid) { if (kidRetired(p.kid, s)) return; try { r = kidRating(p.kid, s); } catch (e) { r = p.rating; } } else { try { r = s >= p.s0 ? growthOf(p).at(a) : growthOf(p).past(a); } catch (e) { r = p.rating; } if (p.vesOut && s > ((p.stints[1] || [])[1] || 0) && retiresAt(p, a, r)) return; } /* 刚转去的那季至少踢一季再退役 */ (M[c] = M[c] || []).push({ uid: p.uid, name: p.name, pos: p.pos, line: ENGINE.LINE(p.pos), r, p }); });
   try { extFill(M, s); } catch (e) { console.error(e); }
+  if (s < SEASON) { const A = (S.archive || []).find(x => x.s === s); if (A && A.xsq) try { xsqApply(M, A.xsq); } catch (e) { console.error(e); } } /* 已经踢完的赛季：能力、位置照当季的快照 */
   EXT_SQ_C = { key, M }; return M; }
 /* 外赛区顶级联赛球队名单补到 26 人（2026-11-29）：门将 3、后卫 8、中场 9、前锋 6，哪一线不够就用梯队球员补上。
    每个补位的人是固定的一个人（固定编号），18 岁进一线队、踢 14 季到 31 岁，之后由下一个梯队球员接替；能力按球队实力和年龄走 */
@@ -4946,9 +4954,10 @@ function extSeason(L, s) { const A = (S && S.archive || []).find(x => x.s === s)
   if (!e || !e.champ) return extSeason0(L, s, 0);
   /* 2026-11-29：除了冠军，也要对上当年真的降级的球队（下季名单已经照当年结果定了）。否则会出现「排第 7 却降级」 */
   const nx = EXT_FAM[L.name] && S.extM && S.extM[s + 1] && S.extM[s + 1][L.name], down = nx && nx.down && nx.down.length ? new Set(nx.down) : null;
-  if (e.sv === 2) return extDed(extSeason0(L, s, e.sd > 0 ? e.sd : 0), down);
+  if (e.sv === 2) { const o0 = extSeason0(L, s, e.sd > 0 ? e.sd : 0); if (o0.champ === e.champ) return extDed(o0, down); } /* 记下的种子算出来的冠军跟存档不同（之后阵容资料有变动）：重新找 */
   const score = o => (o.champ === e.champ ? 100 : 0) + (down ? o.table.slice(-down.size).filter(r => down.has(r[0])).length : 0), full = 100 + (down ? down.size : 0);
-  let best = 0, bv = -1, bo = null; const ks = [e.sd > 0 ? e.sd : 0].concat([0, 1, 2, 3, 4, 5].filter(k => k !== e.sd)); for (const k of ks) { const o2 = extSeason0(L, s, k), v = score(o2); if (v > bv) { bv = v; best = k; bo = o2; } if (v >= full) break; } /* 最多试 6 条（以前的冠军种子先试），太多会让第一次打开很慢；对不上的用扣分补齐 */
+  const nTry = clubsAt(L, s).length <= 12 ? 40 : 12; /* 小联赛算得快，多试几条 */
+  let best = 0, bv = -1, bo = null; const ks = [e.sd > 0 ? e.sd : 0].concat(Array.from({ length: nTry }, (_, i) => i).filter(k => k !== e.sd)); for (const k of ks) { const o2 = extSeason0(L, s, k), v = score(o2); if (v > bv) { bv = v; best = k; bo = o2; } if (v >= full) break; } /* 最多试 6 条（以前的冠军种子先试），太多会让第一次打开很慢；对不上的用扣分补齐 */
   e.sd = best; e.sv = 2; return extDed(bo, down); }
 /* 试过几条随机数还是对不上当年的降级名单：差的那几队记成「赛季中被扣分」，排名落到降级区，跟当年的结果一致（积分榜上会标出扣了几分） */
 function extDed(o, down) { if (!o || !down || o.dedDone) return o; o.dedDone = 1; const T = o.table, k = down.size, bad = [...down].filter(t => !T.slice(-k).some(r => r[0] === t)); if (!bad.length) return o;
@@ -4956,7 +4965,7 @@ function extDed(o, down) { if (!o || !down || o.dedDone) return o; o.dedDone = 1
   T.forEach(r => { if (down.has(r[0]) && r[1] >= floor) { const d = r[1] - floor + 1 + Math.floor(ghash('xded|' + r[0] + '|' + o.s) * 3); r[1] -= d; r[7] = (r[7] || 0) + d; } });
   T.sort((p, q) => q[1] - p[1] || (q[5] - q[6]) - (p[5] - p[6]) || q[5] - p[5] || (p[0] < q[0] ? -1 : 1)); if (!o.po) o.order = T.map(r => r[0]); return o; }
 function extSeason0(L, s, sd) { const key = L.name + '|' + s + '|' + saltOf(s) + '|' + (S && S.reset || '') + (sd ? '|r' + sd : ''); if (EXT_SEA_C.has(key)) return EXT_SEA_C.get(key); if (EXT_SEA_C.size > 40) EXT_SEA_C.clear();
-  let rnd = seeded('xs|' + key); const SQ = extSquadsAt(s), T = clubsAt(L, s), po = extPoOn(L, s), spl = extSplitOn(L, s) ? EXT_SPLIT[L.name] : 0, str = {}; T.forEach(c => str[c] = clubStrAt(c, s));
+  let rnd = seeded('xs|' + key); const SQ = extSquadsAt(s), T = clubsAt(L, s), po = extPoOn(L, s), spl = extSplitOn(L, s) ? EXT_SPLIT[L.name] : 0, str = {}, frz = s < SEASON ? ((S.archive || []).find(x => x.s === s) || {}).xstr : null; T.forEach(c => str[c] = frz && frz[c] != null ? frz[c] : clubStrAt(c, s)); /* 已经踢完的赛季：用存档那一刻的球队实力（跟当时算出的冠军、奖项一致） */
   if (s >= xfFrom()) { /* 2026-11-28 起的赛季：每队每季有状态起伏（±1.75），联赛头号球队领先第二名超过 2 分的部分只算四成，不再年年包揽（只影响比赛模拟，显示的实力不变；之前已踢完的赛季照旧） */
     T.forEach(c => str[c] += (ghash('xf|' + c + '|' + s + '|' + (S && S.reset || '')) - 0.5) * 3.5);
     const o2 = T.slice().sort((a, b) => str[b] - str[a]); if (o2.length > 2) { const g = str[o2[0]] - str[o2[1]]; if (g > 2) str[o2[0]] = str[o2[1]] + 2 + (g - 2) * 0.4; } }
