@@ -3663,6 +3663,34 @@ after.table = () => {
   $('#tblSel').addEventListener('change', e => { tblSeason = e.target.value; tblRound = 0; render(); });
   const r = $('#tblRnd'); r && r.addEventListener('change', e => { tblRound = +e.target.value; render(); });
 };
+/* 外赛区比赛战报（2026-12-01）：比分、首发、进球人和助攻都是这场比赛模拟时就定好的；
+   进球分钟、红黄牌、传球、球员评分和技术统计用跟赛季数据同一套固定种子产生，所以跟球员的赛季数据完全对得上 */
+function openExtMatch(li, s, di, mi) { const L = EXT_LEAGUES[li]; if (!L) return; let o; try { o = extSeason(L, s); } catch (e) { return; } const m = (o.days[di] || [])[mi]; if (!m) return;
+  const d = $('#dlg'), by = o.byUid || {}, nm = u => (by[u] && by[u].name) || '?', H = (k, i) => ghash(i + '#' + k + '|xm|' + s + '|' + m.h + m.a);
+  const used = new Set(), gm = m.gl.map((g, i) => { let t = 2 + Math.floor(H('gm', i) * 90); while (used.has(t)) t++; used.add(t); return { min: t, side: g[0], p: g[1], as: g[2] }; }).sort((x, y) => x.min - y.min);
+  const evs = gm.map(g => ({ ...g, type: 'goal' })); const rt = {};
+  [[m.lh, 0], [m.la, 1]].forEach(([L2, sd]) => L2.forEach(u => { const b = by[u], ln = b ? b.line : 'MF', k = '|' + u + '|' + o.s + '|' + m.h + m.a; if (ghash('xyc' + k) < ({ DF: 0.16, MF: 0.13, FW: 0.08, GK: 0.03 }[ln] || 0.1)) evs.push({ type: 'yellow', side: sd, p: u, min: 10 + Math.floor(ghash('xycm' + k) * 80) }); if (ghash('xrd' + k) < 0.005) evs.push({ type: 'red', side: sd, p: u, min: 30 + Math.floor(ghash('xrdm' + k) * 60) });
+    const g = m.gl.filter(x => x[1] === u).length, a = m.gl.filter(x => x[2] === u).length, dd = sd ? m.y - m.x : m.x - m.y; rt[u] = Math.max(4.5, Math.min(10, 6.3 + ((b ? b.r : 75) - 80) * 0.05 + g * 0.7 + a * 0.4 + (dd > 0 ? 0.2 : dd < 0 ? -0.2 : 0) + (ghash('xr|' + u + '|' + s + '|' + m.h + m.a) - 0.5) * 0.6)); }));
+  evs.sort((x, y) => x.min - y.min);
+  const sh = (L2, sd) => L2.reduce((t, u) => t + (by[u] ? by[u].r : 75), 0) / Math.max(1, L2.length), d0 = sh(m.lh) - sh(m.la), poss = Math.max(28, Math.min(72, Math.round(50 + d0 * 1.1 + (H('ps', 0) - 0.5) * 10)));
+  const shots = [Math.max(m.x, Math.round(6 + poss / 8 + m.x * 1.6 + H('sh', 0) * 5)), Math.max(m.y, Math.round(6 + (100 - poss) / 8 + m.y * 1.6 + H('sh', 1) * 5))], ot = [Math.max(m.x, Math.round(shots[0] * (0.3 + H('ot', 0) * 0.15))), Math.max(m.y, Math.round(shots[1] * (0.3 + H('ot', 1) * 0.15)))];
+  const pass = [m.lh, m.la].map(L2 => { let ps = 0, pc = 0; L2.forEach(u => { const b = by[u], ln = b ? b.line : 'MF', rr = b ? b.r : 75, k = '|' + u + '|' + o.s + '|' + m.h + m.a, n = Math.round(({ GK: 28, DF: 52, MF: 58, FW: 26 }[ln] || 45) * (0.75 + ghash('xps' + k) * 0.5)); ps += n; pc += Math.round(n * Math.max(0.55, Math.min(0.95, 0.66 + (rr - 70) * 0.009 + ({ DF: 0.04, MF: 0.03, FW: -0.06, GK: -0.1 }[ln] || 0) + (ghash('xpc' + k) - 0.5) * 0.06))); }); return [ps, pc]; });
+  const corners = [Math.round(2 + shots[0] / 3 + H('cr', 0) * 3), Math.round(2 + shots[1] / 3 + H('cr', 1) * 3)], xg = [+(ot[0] * 0.28 + (shots[0] - ot[0]) * 0.05).toFixed(2), +(ot[1] * 0.28 + (shots[1] - ot[1]) * 0.05).toFixed(2)];
+  const tc = sd => sd ? 'var(--fg-2)' : 'var(--gold)', bar = (lab, A, B, fmt) => { const t = (A + B) || 1; return `<div class="row"><b class="r">${fmt ? fmt(A) : A}</b><div class="l"><div class="hb" style="width:${A / t * 100}%;background:${tc(0)}"></div></div><span class="k">${lab}</span><div><div class="hb" style="width:${B / t * 100}%;background:${tc(1)}"></div></div><b>${fmt ? fmt(B) : B}</b></div>`; };
+  const ic = e => e.type === 'goal' ? `<svg viewBox="0 0 20 20" width="16" height="16"><circle cx="10" cy="10" r="8.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M10 5.5l3.4 2.5-1.3 4h-4.2l-1.3-4z" fill="currentColor"/></svg>` : `<span class="card" style="background:${e.type === 'red' ? 'var(--loss)' : '#e8c547'}"></span>`;
+  const plink = (u, t) => `<button class="lnk" data-player="${esc(t)}|${esc(nm(u))}"><b>${esc(nm(u))}</b></button>`;
+  const row = e => { const t = e.side ? m.a : m.h; return `<div class="ev ${e.type}"><span class="m">${e.min > 90 ? '90+' + (e.min - 90) : e.min}'</span><span class="ic" style="color:${tc(e.side)}">${ic(e)}</span><span class="t" style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">${ecrest(t, 16)} ${plink(e.p, t)}${e.type === 'goal' && e.as ? ` <span class="dim">助攻 ${esc(nm(e.as))}</span>` : ''}</span></div>`; };
+  const lineupT = (L2, t) => `<div class="tw"><table><thead><tr><th class="l">${esc(t)} 首发</th><th class="l">位置</th><th>能力</th><th>评分</th></tr></thead><tbody>${L2.map(u => { const g = m.gl.filter(x => x[1] === u).length, a = m.gl.filter(x => x[2] === u).length; return `<tr><td class="l">${plink(u, t)}${g ? ` <span class="dim">${'⚽'.repeat(g)}</span>` : ''}${a ? ` <span class="dim" style="font-size:11px">助 ${a}</span>` : ''}${m.motm === u ? ' <span class="chip gold" style="font-size:10px;padding:0 5px">最佳</span>' : ''}</td><td class="l mono" style="font-size:12px">${esc(by[u] ? by[u].pos : '')}</td><td>${by[u] ? Math.round(by[u].r) : '–'}</td><td class="mono">${rt[u].toFixed(1)}</td></tr>`; }).join('')}</tbody></table></div>`;
+  const W = m.x > m.y ? m.h : m.y > m.x ? m.a : null, fg = gm[0];
+  const rep = (W ? `${esc(W)}${W === m.h ? '主场' : '客场'} ${Math.max(m.x, m.y)}–${Math.min(m.x, m.y)} ${Math.abs(m.x - m.y) >= 3 ? '大胜' : '击败'} ${esc(W === m.h ? m.a : m.h)}。` : `${esc(m.h)} 主场 ${m.x}–${m.y} 战平 ${esc(m.a)}。`) + (fg ? `第 ${fg.min} 分钟，${esc(nm(fg.p))}${fg.as ? `接 ${esc(nm(fg.as))} 的传球` : ''}为 ${esc(fg.side ? m.a : m.h)} 首开纪录。` : '') + `全场控球 ${poss}% 对 ${100 - poss}%，射门 ${shots[0]} 比 ${shots[1]}。` + (m.motm ? `全场最佳是 ${esc(nm(m.motm))}（评分 ${rt[m.motm].toFixed(1)}）。` : '');
+  d.innerHTML = `<div class="dlg" style="position:relative;max-width:760px"><button class="btn ghost dlg-x" data-act="close" aria-label="关闭">✕</button>
+    <div class="eyebrow">${SN(s)} · ${esc(L.name)} · 第 ${di + 1} 轮</div>
+    <div class="board" style="gap:10px"><div class="side">${ecrest(m.h, 56)}<b>${esc(m.h)}</b></div><div class="score" style="font-size:52px">${m.x}<span class="sep">:</span>${m.y}</div><div class="side">${ecrest(m.a, 56)}<b>${esc(m.a)}</b></div></div>
+    <p class="muted" style="margin:0;font-size:13.5px;line-height:1.7">${rep}</p>
+    <div class="cmp">${bar('控球率', poss, 100 - poss, v => v + '%')}${bar('射门', shots[0], shots[1])}${bar('射正', ot[0], ot[1])}${bar('预期进球', xg[0], xg[1])}${bar('传球', pass[0][0], pass[1][0])}${bar('传球成功率', Math.round(pass[0][1] / Math.max(1, pass[0][0]) * 100), Math.round(pass[1][1] / Math.max(1, pass[1][0]) * 100), v => v + '%')}${bar('角球', corners[0], corners[1])}</div>
+    <div class="feed" style="max-height:none">${evs.length ? evs.map(row).join('') : '<div class="empty">本场没有进球和红黄牌</div>'}</div>
+    <div class="grid g-2" style="align-items:start;gap:12px">${lineupT(m.lh, m.h)}${lineupT(m.la, m.a)}</div></div>`;
+  if (!d.open) d.showModal(); }
 function openHistMatch(s, ri, mi) {
   const m = HS[s].rounds[ri][mi], T = HS[s].teams, h = T[m[0]], a = T[m[1]];
   const evs = [...m[6].map(g => ({ min: g[0], side: g[1], type: 'goal', pid: g[2], ap: g[3], pen: g[4] })), ...m[7].map(c => ({ min: c[0], side: c[1], type: c[2] ? 'red' : 'yellow', pid: c[3] }))].sort((x, y) => x.min - y.min);
@@ -5138,7 +5166,7 @@ function careerAllRow(pid, team) {
     parts.push({ apps: r.apps, starts: r.apps, min: r.apps * 88, g: r.g, a: r.a, motm: r.motm, cs: r.cs, rs: r.avg * r.apps }); parts.push({ apps: r.capps, starts: r.capps, min: r.capps * 88, g: r.cg, a: r.ca, rs: r.cavg * r.capps }); });
   return { row: sumRows(parts), wlN, wlS };
 }
-const careerNote = (C, base) => C.wlN ? `${base}，含威联赛 ${WN(C.wlS[0])}–${WN(C.wlS[1])}（${C.wlN} 季）、外赛区、全部杯赛 / 洲际赛和国家队。射门、传球、过人、抢断等细项只统计威超时期` : `${base}，含外赛区、全部杯赛 / 洲际赛和国家队（本队生涯不含国家队）。射门、传球等细项只统计威超时期`;
+const careerNote = (C, base) => C.wlN ? `${base}，含威联赛 ${WN(C.wlS[0])}–${WN(C.wlS[1])}（${C.wlN} 季）、外赛区、全部杯赛 / 洲际赛和国家队。射门、过人、抢断等细项只有引擎逐场模拟的比赛才有` : `${base}，含外赛区、全部杯赛 / 洲际赛和国家队（本队生涯不含国家队）。射门、抢断等细项只有引擎逐场模拟的比赛才有`;
 function careerTotalHTML(pid) {
   if (pid == null) return '';
   const Z = () => ({ apps: 0, g: 0, a: 0, motm: 0, cs: 0, rs: 0, ra: 0, s0: null, s1: null });
@@ -5152,7 +5180,7 @@ function careerTotalHTML(pid) {
   const span = (o, f) => o.s0 == null ? '' : ` <span class="dim" style="font-size:11px">${f(o.s0)}${o.s1 !== o.s0 ? '–' + f(o.s1) : ''}</span>`;
   const gk = (PL[pid] || [])[1] === 'GK';
   const tr = (name, o, bold) => o.apps ? `<tr ${bold ? 'style="font-weight:800"' : ''}><td class="l">${name}</td><td>${o.apps}</td><td>${bold ? `<span style="color:var(--gold)">${o.g}</span>` : o.g}</td><td>${o.a}</td>${gk ? `<td>${o.cs}</td>` : ''}<td>${o.motm}</td><td>${o.ra ? (o.rs / o.ra).toFixed(2) : '–'}</td></tr>` : '';
-  return `<div><div class="eyebrow" style="margin-bottom:6px">职业生涯总计（威联赛 + 威超，全部赛事）</div><div class="tw"><table><thead><tr><th class="l">阶段</th><th>出场</th><th>进球</th><th>助攻</th>${gk ? '<th>零封</th>' : ''}<th>全场最佳</th><th>场均评分</th></tr></thead><tbody>
+  return `<div><div class="eyebrow" style="margin-bottom:6px">职业生涯总计（所有联赛 + 杯赛 + 国家队，含威联赛时代）</div><div class="tw"><table><thead><tr><th class="l">阶段</th><th>出场</th><th>进球</th><th>助攻</th>${gk ? '<th>零封</th>' : ''}<th>全场最佳</th><th>场均评分</th></tr></thead><tbody>
     ${tr('职业生涯合计（全部赛事）', tot, true)}${tr('　其中 威联赛 · 联赛' + span(wl, WN), wl)}${tr('　其中 威联赛 · 杯赛 / 洲际赛' + span(wc, WN), wc)}${tr('　其中 威超 · 联赛' + span(sl, SN), sl)}${tr('　其中 威超 · 杯赛 / 洲际赛' + span(sc, SN), sc)}
   </tbody></table></div><p class="note" style="margin:4px 0 0">威联赛杯赛没有逐场的全场最佳记录；威超的杯赛数据从全部赛事统计开始后才有。</p></div>`;
 }
@@ -5374,7 +5402,7 @@ const xcOpp = t => TD[t] ? tlink(t, 16) : EXT_CLUB[t] ? extNm(t, 16) : esc(t);
 const xcPl = (club, name) => `<button class="lnk" data-player="${esc(club)}|${esc(name)}"><span>${esc(name)}</span></button>`;
 /* 赛程页：联赛全部轮次（未踢的只写对手）、季后赛、国内杯赛、洲际杯赛、积分榜 */
 function xcFxTab(club) { const L = xcLg(club, SEASON); if (!L) return ''; const { o, md } = extNow(L), p = cupP(), lv = xcLive(club) || { M: [] }, done = isPending(SEASON);
-  const rows = []; o.days.forEach((D, r) => D.forEach(m => { if (m.h !== club && m.a !== club) return; const h = m.h === club, played = done || r < md; rows.push(`<tr><td class="mono">${r + 1}</td><td class="l"><div style="display:flex;align-items:center;gap:8px;min-width:0">${h ? '<span class="chip" style="font-size:10px;padding:0 5px;flex:none">主</span>' : '<span class="chip" style="font-size:10px;padding:0 5px;opacity:.7;flex:none">客</span>'}${xcOpp(h ? m.a : m.h)}</div></td><td class="mono"><b>${played ? (h ? m.x + '–' + m.y : m.y + '–' + m.x) : '<span class="dim" style="font-weight:400">–</span>'}</b></td><td>${played ? (() => { const R = xcRes(h ? m.x : m.y, h ? m.y : m.x); return `<span class="form"><i class="${R}">${({ W: '胜', D: '平', L: '负' })[R]}</i></span>`; })() : '<span class="dim">未赛</span>'}</td></tr>`); }));
+  const rows = []; o.days.forEach((D, r) => D.forEach(m => { if (m.h !== club && m.a !== club) return; const h = m.h === club, played = done || r < md; rows.push(`<tr><td class="mono">${r + 1}</td><td class="l"><div style="display:flex;align-items:center;gap:8px;min-width:0">${h ? '<span class="chip" style="font-size:10px;padding:0 5px;flex:none">主</span>' : '<span class="chip" style="font-size:10px;padding:0 5px;opacity:.7;flex:none">客</span>'}${xcOpp(h ? m.a : m.h)}</div></td><td class="mono"><b>${played ? `<button class="lnk mono" data-xm="${EXT_LEAGUES.indexOf(L)}|${SEASON}|${r}|${D.indexOf(m)}" title="看比赛战报">${h ? m.x + '–' + m.y : m.y + '–' + m.x}</button>` : '<span class="dim" style="font-weight:400">–</span>'}</b></td><td>${played ? (() => { const R = xcRes(h ? m.x : m.y, h ? m.y : m.x); return `<span class="form"><i class="${R}">${({ W: '胜', D: '平', L: '负' })[R]}</i></span>`; })() : '<span class="dim">未赛</span>'}</td></tr>`); }));
   const po = lv.M.filter(m => typeof m[0] !== 'number');
   const T = extTbl(L), me = T.findIndex(r => r[0] === club);
   const dc = (() => { try { const A = extDcAll(L, SEASON), out = []; Object.entries(A).forEach(([k, c]) => c.rounds.forEach(r => { if (!done && r.wk > p) return; r.ms.forEach(m => { if (m[0] !== club && m[1] !== club) return; const h = m[0] === club; out.push(`<div class="rk" style="grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto auto;gap:8px;font-size:12.5px"><span class="dim">${esc(k)} · ${esc(r.lab)}</span><span>${h ? '' : '@ '}${xcOpp(h ? m[1] : m[0])}</span><b class="mono">${h ? m[2] + '–' + m[3] : m[3] + '–' + m[2]}${m[5] ? ` <span class="dim" style="font-weight:400">点球 ${h ? m[5][0] + '–' + m[5][1] : m[5][1] + '–' + m[5][0]}</span>` : ''}</b>${m[4] === club ? '<span class="chip gold" style="font-size:10px;padding:0 5px">晋级</span>' : '<span class="chip" style="font-size:10px;padding:0 5px">出局</span>'}</div>`); }); })); return out; } catch (e) { return []; } })();
@@ -5860,7 +5888,7 @@ function awardChips(pid, uid) {
   const natL = Object.keys(bn).sort((x, y) => rk(x) - rk(y)).map(k => chip(k, bn[k], /冠军$/.test(k) && !isU(k))).join('') + Object.keys(bni).map(k => chip(k, bni[k], false)).join('');
   if (!indL && !teamL && !ballon && !natL) return '';
   const nT = team.filter(x => /冠军$/.test(x[0])).length, nN = nHon.filter(x => /冠军$/.test(x[0])).length;
-  return `<div><div class="eyebrow" style="margin-bottom:8px">${pid != null || (uid && /^[HKA]\|/.test(uid)) ? '威超时期荣誉' : '个人与团队荣誉'} · 个人 ${ind.length} 项 · 团队冠军 ${nT} 座${nN ? ` · 国家队冠军 ${nN} 座` : ''}</div>
+  return `<div><div class="eyebrow" style="margin-bottom:8px">${pid != null || (uid && /^[HKA]\|/.test(uid)) ? '个人与团队荣誉（S01 起）' : '个人与团队荣誉'} · 个人 ${ind.length} 项 · 团队冠军 ${nT} 座${nN ? ` · 国家队冠军 ${nN} 座` : ''}</div>
     <div class="note" style="margin:0 0 4px">个人荣誉</div><div class="btns" style="gap:6px">${ballon}${indL || (ballon ? '' : '<span class="dim" style="font-size:12px">暂无个人奖项</span>')}</div>
     <div class="note" style="margin:8px 0 4px">团队荣誉（效力球队当季夺得）</div><div class="btns" style="gap:6px">${teamL || '<span class="dim" style="font-size:12px">暂无团队荣誉</span>'}</div>
     <div class="note" style="margin:8px 0 4px">国家队荣誉${NH.nat ? `（${esc(NH.nat)}）` : ''}</div><div class="btns" style="gap:6px">${natL || '<span class="dim" style="font-size:12px">暂无国家队荣誉</span>'}</div></div>`;
@@ -7578,7 +7606,7 @@ function extLiveCell(m, j, li, n) { const e = extLiveSt(j, li, n);
   if (e.st === 'live') { const [gh, ga] = extGoalMins(m), x = gh.filter(t => t <= e.min).length, y = ga.filter(t => t <= e.min).length; return `<span class="chip bad" style="font-size:10px;padding:0 4px">${e.min}'</span> <span class="livesc">${x}–${y}</span>`; }
   return `<span class="dim" style="font-weight:400">${e.ko ? clk(e.ko) : 'VS'}</span>`; }
 function homeExtFx(L, full) { try { const { o, md, nx } = extNow(L), nr = nextRound(), live = nr >= 0 && S.fx[nr].some(m => m.r || m.pr), li = EXT_LEAGUES.indexOf(L);
-    const row = (m, show, j) => `<div class="rk" style="grid-template-columns:minmax(0,1fr) ${show === 'live' ? 74 : 46}px minmax(0,1fr);gap:6px;font-size:12.5px"><span style="display:flex;justify-content:flex-end;min-width:0">${extNm(m.h, 14)}</span><b class="mono" style="text-align:center;white-space:nowrap"${show === 'live' ? ` data-extlive="${li}:${md}:${j}"` : ''}>${show === 'live' ? extLiveCell(m, j, li, (o.days[md] || []).length) : show ? m.x + '–' + m.y : '<span class="dim" style="font-weight:400">VS</span>'}</b><span style="display:flex;min-width:0">${extNm(m.a, 14)}</span></div>`;
+    const row = (m, show, j) => `<div class="rk" style="grid-template-columns:minmax(0,1fr) ${show === 'live' ? 74 : 46}px minmax(0,1fr);gap:6px;font-size:12.5px"><span style="display:flex;justify-content:flex-end;min-width:0">${extNm(m.h, 14)}</span><b class="mono" style="text-align:center;white-space:nowrap"${show === 'live' ? ` data-extlive="${li}:${md}:${j}"` : ''}>${show === 'live' ? extLiveCell(m, j, li, (o.days[md] || []).length) : show ? `<button class="lnk mono" data-xm="${li}|${SEASON}|${md - 1}|${j}" title="看比赛战报">${m.x}–${m.y}</button>` : '<span class="dim" style="font-weight:400">VS</span>'}</b><span style="display:flex;min-width:0">${extNm(m.a, 14)}</span></div>`;
     let lab, L2, show; if (nx > md && live) { const L3 = o.days[md] || [], n = L3.length, ft = L3.filter((m, j) => extLiveSt(j, li, n).st === 'ft').length, lv = L3.some((m, j) => extLiveSt(j, li, n).st === 'live'); lab = `第 ${md + 1} 轮 · ${lv ? '进行中' : ft ? `已完 ${ft}/${n}` : '待开赛'}`; L2 = L3; show = 'live'; } else if (md) { const wn = md < o.days.length ? extWkNote(L, o.days.length, cupP() + 1) : ''; lab = `第 ${md} 轮 · 已完赛${wn ? ' · ' + wn : ''}`; L2 = o.days[md - 1]; show = true; } else if (o.days.length) { const wn = extWkNote(L, o.days.length, cupP() + 1); lab = '第 1 轮 · 未开赛' + (wn ? ' · ' + wn : ''); L2 = o.days[0]; show = false; } else return '';
     return `<div class="panel" style="padding:14px 16px"><div class="split" style="margin-bottom:6px"><div><div class="eyebrow">${esc(lab)}</div><h3 style="margin:2px 0 0;font-size:15px">${esc(L.name)}</h3></div>${full ? '' : `<button class="btn ghost" data-act="extTab" data-v="${esc(L.name)}" data-goext="1" style="padding:3px 9px;font-size:12px">→</button>`}</div><div class="rank-list">${(L2 || []).slice(0, full ? 99 : 10).map((m, j) => row(m, show, j)).join('')}</div>${!full && (L2 || []).length > 10 ? `<p class="note" style="margin:6px 0 0;text-align:center">还有 ${(L2 || []).length - 10} 场 · 点 → 看全部</p>` : ''}</div>`; } catch (e) { console.error(e); return ''; } }
 /* 首页积分榜：席位文字 + 欧战线（世联赛名额下方一条线）；季后赛赛区标「季后赛决定」 */
@@ -10952,7 +10980,7 @@ function vHistory() {
   const ps0 = statsForComps('all'), PM = {}; ps0.forEach(p => PM[p.pid != null ? 'p' + p.pid : 'n' + p.team + p.name] = { ...p });
   const ps = Object.values(PM);
   const top = k => ps.filter(p => p[k] > 0).sort((a, b) => b[k] - a[k]).slice(0, 15).map((p, i) => ({ ...p, n: p[k], team: p.team }));
-  return `<section class="view"><div class="split" style="align-items:flex-end"><div><div class="eyebrow">Since season 01</div><h1>历史总榜</h1><p class="muted" style="margin:6px 0 0;font-size:13px">只统计威超时代（不计威联赛 W01–W50，那段历史在「威联赛」页）。威超 ${SEASONS.length ? `${SN(SEASONS[0])}–${SN(SEASONS[SEASONS.length - 1])} 为网站模拟结果` : '还没有踢完的赛季'}${playedRounds() ? `，并计入 ${SN(SEASON)} 已模拟的 ${playedRounds()} 轮` : ''}</p></div><button class="btn ghost" data-act="health">${ic('pulse')} 数据体检</button></div>
+  return `<section class="view"><div class="split" style="align-items:flex-end"><div><div class="eyebrow">Since season 01</div><h1>历史总榜</h1><p class="muted" style="margin:6px 0 0;font-size:13px">统计 S01 起的模拟时代（W01–W50 的历史在「威联赛」页）。威超 ${SEASONS.length ? `${SN(SEASONS[0])}–${SN(SEASONS[SEASONS.length - 1])} 为网站模拟结果` : '还没有踢完的赛季'}${playedRounds() ? `，并计入 ${SN(SEASON)} 已模拟的 ${playedRounds()} 轮` : ''}</p></div><button class="btn ghost" data-act="health">${ic('pulse')} 数据体检</button></div>
   <div class="panel"><div class="ph"><div><div class="eyebrow">Champions</div><h2>历届联赛冠军</h2></div><span class="note">威超冠军次数：${(() => { const c = {}; champs.forEach(x => c[x.t] = (c[x.t] || 0) + 1); return Object.entries(c).sort((a, b) => b[1] - a[1]).map(([t, n]) => `${esc(t)} ${n}`).join(' · '); })()}</span></div>
     <div class="eyebrow" style="margin-bottom:8px">威超（S01 起）</div>
     ${champs.length ? `<div class="champs">${champs.map(c => `<div class="${c.s === SEASONS[SEASONS.length - 1] ? 'last' : ''}">${crest(c.t, 44)}<b>${esc(c.t)}</b><small>${SN(c.s)} · ${c.pts} 分</small></div>`).join('')}</div>` : '<div class="empty">还没有踢完的赛季</div>'}
@@ -11214,7 +11242,7 @@ function confirmReset() {
 document.addEventListener('change', e => { if (e.target && e.target.id === 'edPers') { const n = document.getElementById('edPersNote'); if (n && PERS[e.target.value]) n.textContent = PERS[e.target.value][1]; } });
 document.addEventListener('change', e => { const el = e.target.closest && e.target.closest('[data-role]'); if (!el) return; setRole(el.dataset.t, el.dataset.role, el.value); });
 document.addEventListener('click', e => {
-  const el = e.target.closest('[data-pid],[data-hm],[data-statsgo],[data-tmode],[data-pmode],[data-go],[data-act],[data-team],[data-pyp],[data-player],[data-fx],[data-tbl],[data-w],[data-neutral],[data-line],[data-speed],[data-hs],[data-sm],[data-scat],[data-sline],[data-ext],[data-cupm],[data-nat],[data-campus]');
+  const el = e.target.closest('[data-xm],[data-pid],[data-hm],[data-statsgo],[data-tmode],[data-pmode],[data-go],[data-act],[data-team],[data-pyp],[data-player],[data-fx],[data-tbl],[data-w],[data-neutral],[data-line],[data-speed],[data-hs],[data-sm],[data-scat],[data-sline],[data-ext],[data-cupm],[data-nat],[data-campus]');
   if (!el) { if (e.target === $('#dlg')) $('#dlg').close(); return; }
   if (el.dataset.nat) { e.preventDefault(); return openNation(el.dataset.nat); }
   if (el.dataset.go) { e.preventDefault(); navClose(); if (el.dataset.go === 'teams') { teamSel = null; tmSq = null; } return go(el.dataset.go, el.dataset.cup || null); }
@@ -11224,6 +11252,7 @@ document.addEventListener('click', e => {
   if (el.dataset.tmode) { tblMode = el.dataset.tmode; return render(); }
   if (el.dataset.pmode) { PF = { ...PF, mode: el.dataset.pmode, team: '', limit: 60, sort: el.dataset.pmode === 'hist' ? 'goals' : 'rating' }; return render(); }
   if (el.dataset.cupm != null && el.dataset.cupm !== '') return cupMatchDlg(+el.dataset.cupm);
+  if (el.dataset.xm) { const [li, s2, di, mi] = el.dataset.xm.split('|').map(Number); return openExtMatch(li, s2, di, mi); }
   if (el.dataset.ext) return PYR_SET.has(el.dataset.ext) ? pyrTeamDlg(el.dataset.ext) : openExtClub(el.dataset.ext);
   if (el.dataset.pyp) return openPyrPlayer(el.dataset.pyp);
   if (el.dataset.player) { const [t, n] = el.dataset.player.split('|'); return openPlayer(t, n); }
@@ -11471,7 +11500,7 @@ function cmpData(ref) {
   const p = team ? ((PDB[team] || []).find(x => x.name === name) || (FDB[team] || []).find(x => x.name === name) || (() => { try { const q = (extSquadsAt(SEASON)[team] || []).find(x => x.name === name); return q ? { ...q.p, name, team, pos: q.pos, rating: Math.round(q.r), age: pAge(q.p, SEASON), uid: q.uid } : null; } catch (e) { return null; } })()) : null;
   const pf = pid != null && PL[pid] ? personProfile(pid) : null, pk = pid != null ? peakCache(pid) : null;
   const rows = pid != null ? personSeasons(pid) : [];
-  // 生涯合计：威联赛时代 + 威超，全部赛事（细项如射门、传球只有威超时期）
+  // 生涯合计：威联赛时代 + 威超，全部赛事（细项如射门、抢断只有引擎逐场模拟的比赛才有）
   const CA = careerAny(pid != null ? { uid: PID_UID[pid], pid } : p), tot = CA.row;
   const wid = WL && pid != null ? WL.byPid[pid] : null, WH = wid != null ? wlCareer(wid) : null, wc = k => WH ? WH.hon.filter(x => x[0] === k).length : 0;
   const champOf = s => (HS[s] && HS[s].table && HS[s].table[0].team) || null;
