@@ -11081,6 +11081,14 @@ function sqCutList(t, n) {
     return { p, sc, why }; }).sort((a, b) => b.sc - a.sc);
   return C.slice(0, Math.max(0, n));
 }
+/* 人数在上限以内也会被清的人：多余的门将（超过 3 个时清能力最低的替补门将），以及 22 岁以上、能力比队内第 16 好的球员低 10 以上、潜力也没比现在高的球员。首发、非卖品、剧本锁定的不动 */
+function sqDeadWeight(t) {
+  const L = PDB[t] || [], xi = new Set((TD[t].roster || []).map(r => r.name)), top = L.map(q => q.rating).sort((a, b) => b - a), ref = top[Math.min(15, top.length - 1)] || 70;
+  const ok = p => !xi.has(p.name) && !nfsOf(t, p) && !scrLockedUid(p.uid), out = [], gks = L.filter(p => p.pos === 'GK').sort((a, b) => a.rating - b.rating);
+  if (gks.length > 3) gks.filter(p => { if (!ok(p)) return false; let pot = p.rating; try { pot = potentialOf(p); } catch (e) { } return !((p.age || 25) <= 22 && pot >= p.rating + 5); }).sort((x, y) => (x.rating - ((x.age || 25) >= 32 ? 4 : 0)) - (y.rating - ((y.age || 25) >= 32 ? 4 : 0))).slice(0, gks.length - 3).forEach(p => out.push({ p, why: `队里有 ${gks.length} 个门将，最多留 3 个` }));
+  L.filter(p => ok(p) && p.pos !== 'GK' && (p.age || 25) >= 22 && p.rating <= ref - 10).sort((a, b) => a.rating - b.rating).forEach(p => { let pot = p.rating; try { pot = potentialOf(p); } catch (e) { } if (pot <= p.rating + 2) out.push({ p, why: `能力 ${p.rating}，比队内第 16 人低 ${ref - p.rating}，已没有成长空间` }); });
+  return out;
+}
 const o2s = x => String(x);
 function autoSquad(phase) {
   const log = [], lnIn = {}; BATCH = 1; BATCH_G = 0; BATCH_W = 0;
@@ -11090,12 +11098,16 @@ function autoSquad(phase) {
       if (phase === 'start' && t === Object.keys(TD)[0]) { try { if (preseasonGen()) { GROWN = 0; applyGrowth(); rebuildTransfers(); } } catch (e) { console.error(e); } try { youthReview(); } catch (e) { console.error(e); } }
       if (phase === 'start') { const top = (PDB[t] || []).map(q => q.rating).sort((a, b) => b - a), bar = top[Math.min(13, top.length - 1)] || 0; const yc = (() => { try { return ((coachOf(t) || {}).kind === 'U21 提拔' ? 3 : 0) + youthBoost(t); } catch (e) { return 0; } })(); /* 梯队出身的主帅更敢用年轻人 */ const up = academyOf(t).filter(k => k.kind === 'acad' && k.kid && k.age >= 17 && k.rating >= bar - yc && !kidEvents(k.kid.id).some(e => e.s >= SEASON)).sort((a, b) => b.rating - a.rating);
         up.forEach(k => kidDecide(k.kid.id, 'promote')); if (up.length) { GROWN = 0; applyGrowth(); log.push(`${t} 从青训提拔 ${up.map(k => k.name + '（' + k.pos + ' ' + k.rating + '/' + k.pot + '，已达一线队轮换水平）').join('、')}`); } }
-      const size = phase === 'sum' ? projSize(t) : (PDB[t] || []).length;
-      if (size > SQUAD_MAX) { const cut = sqCutList(t, size - SQUAD_MAX), sold = [], rel = [];
-        cut.forEach(({ p, why }) => { const pay = relPayOf(p, t), rec = { t, s: SEASON, fee: pay, name: p.name }; S.relFee = S.relFee || [];
+      let size = phase === 'sum' ? projSize(t) : (PDB[t] || []).length;
+      const relOne = ({ p, why }, sold, rel) => { const pay = relPayOf(p, t), rec = { t, s: SEASON, fee: pay, name: p.name }; S.relFee = S.relFee || [];
           if (phase === 'sum') { if (p.rating >= 74 && (p.age || 25) <= 30) { mktAct('list', p.uid); sold.push(p.name + '（' + why + '）'); } else { S.relFee.push(rec); mktAct('rel', p.uid); rel.push(p.name + '（' + why + '）'); } }
           else if (phase === 'win') { S.relFee.push(rec); winAct('rel', p.uid); rel.push(p.name + '（' + why + '）'); }
-          else { S.released = S.released || {}; S.released[roleKey(p)] = { t, s: SEASON, name: p.name }; relKid(p, SEASON); S.relFee.push(rec); rel.push(p.name + '（' + why + '）'); } });
+          else { S.released = S.released || {}; S.released[roleKey(p)] = { t, s: SEASON, name: p.name }; relKid(p, SEASON); S.relFee.push(rec); rel.push(p.name + '（' + why + '）'); } };
+      /* 人数没超过 32 也要清：多余的门将（最多留 3 个）和多年没有成长的低能力球员，每次每队最多 2 人，清完不到 28 人照常从青训补 */
+      if (size <= SQUAD_MAX && TD[t].roster) { const dw = sqDeadWeight(t).slice(0, Math.max(0, Math.min(2, size - 24))), sold = [], rel = [];
+        dw.forEach(x => relOne(x, sold, rel)); if (dw.length) { FIN_C = null; size = phase === 'sum' ? projSize(t) : Math.min((PDB[t] || []).length, size - dw.length); if (sold.length) log.push(`${t} 挂牌出售 ${sold.join('、')}`); if (rel.length) log.push(`${t} 清理冗员，解约 ${rel.join('、')}`); } }
+      if (size > SQUAD_MAX) { const cut = sqCutList(t, size - SQUAD_MAX), sold = [], rel = [];
+        cut.forEach(x => relOne(x, sold, rel));
         FIN_C = null; if (sold.length) log.push(`${t} 挂牌出售 ${sold.join('、')}`); if (rel.length) log.push(`${t} 解约 ${rel.join('、')}`); }
       /* 夏窗：把一线队踢不上、青训里又太强的潜力新星租去较弱的球队当主力（每队最多 2 人） */
       if (phase === 'sum' && SEASON < HIST_END) { const str = x => ENGINE.strength(x).xiAvg, my = str(t), top = (PDB[t] || []).map(q => q.rating).sort((a, b) => b - a), cut = top[Math.min(13, top.length - 1)] || 70; let n = 0; const ln = [];
@@ -11103,7 +11115,7 @@ function autoSquad(phase) {
           const ln0 = ENGINE.LINE(k.pos), dest = Object.keys(TD).filter(x => x !== t && (PDB[x] || []).length && !isRival(x, t) && str(x) < my - 1 && (lnIn[x] || 0) < 2 && projSize(x) + (lnIn[x] || 0) < SQUAD_MAX).map(x => { const xi = ENGINE.lineup(x).xi.filter(q => q.line === ln0).map(q => q.rating); return { x, w: xi.length ? Math.min(...xi) : 99 }; }).filter(o => o.w <= r + 2).sort((a2, b2) => b2.w - a2.w || ghash(k.id + o2s(a2.x)) - ghash(k.id + o2s(b2.x)))[0];
           if (!dest) return; kidDecide(k.id, 'loan', dest.x); lnIn[dest.x] = (lnIn[dest.x] || 0) + 1; n++; ln.push(`${k.name}（${k.pos} ${r}/${pot}）→ ${dest.x}`); });
         if (ln.length) log.push(`${t} 租借潜力新星 ${ln.join('、')}`); }
-      if (phase !== 'sum' && size < SQUAD_MIN) { const P = fillPlan(t), ups = P.picks.slice(0, SQUAD_MIN - size); ups.forEach(x => kidDecide(x.k.kid.id, 'promote')); if (ups.length) log.push(`${t} 从青训提拔 ${ups.map(x => x.k.name + '（' + x.k.pos + ' ' + x.k.rating + '/' + x.k.pot + '）').join('、')}${size + ups.length < SQUAD_MIN ? `，青训人手不够，还差 ${SQUAD_MIN - size - ups.length} 人` : ''}`); }
+      if (phase !== 'sum' && size < SQUAD_MIN) { let sn = size; try { sn = squadNow(t); } catch (e) { } const P = fillPlan(t, SQUAD_MIN + Math.max(0, sn - size)) /* 刚解约的人要到下一步才离队，补人时先当他们已经走了 */, ups = P.picks.slice(0, SQUAD_MIN - size); ups.forEach(x => kidDecide(x.k.kid.id, 'promote')); if (ups.length) log.push(`${t} 从青训提拔 ${ups.map(x => x.k.name + '（' + x.k.pos + ' ' + x.k.rating + '/' + x.k.pot + '）').join('、')}${size + ups.length < SQUAD_MIN ? `，青训人手不够，还差 ${SQUAD_MIN - size - ups.length} 人` : ''}`); }
     });
   } finally { BATCH = 0; }
   if (BATCH_W) { BATCH_W = 0; try { winApply(); } catch (e) { console.error(e); } }
