@@ -6916,6 +6916,8 @@ function openCoach(id) {
     ${(() => { if (!cattrOn(SEASON)) return ''; const X = coachAttrs(id); if (!X) return ''; const D = (S.cdev && S.cdev[SEASON - 1] && S.cdev[SEASON - 1][id]) || null, age = coachAge(id, SEASON);
       const cell = ([k, lab], i) => { const v = X[k], d = D ? D[i] : 0; return `<div title="${esc(CATTR_TIP[k])}" style="padding:8px 10px;border:1px solid var(--line-2,#333);border-radius:8px"><div class="dim" style="font-size:11.5px">${lab}</div><div style="display:flex;align-items:baseline;gap:6px"><b class="mono" style="font-size:18px">${coachShow(v)}</b>${d ? `<span class="mono" style="font-size:11px;color:${d > 0 ? 'var(--win)' : 'var(--loss,#e66)'}">${d > 0 ? '▲' : '▼'}${Math.abs(d).toFixed(1)}</span>` : ''}</div><div style="height:3px;background:var(--line-2,#333);border-radius:2px;margin-top:5px"><div style="height:3px;width:${Math.max(4, Math.min(100, (coachShow(v) - 45) / 52 * 100))}%;background:var(--accent,#6cf);border-radius:2px"></div></div></div>`; };
       return `<div><div class="eyebrow" style="margin-bottom:8px">执教细项 · ${age ? age + ' 岁' : ''}${D ? ' · ▲▼ 是上季的变化' : ''}</div><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">${CATTR.map(cell).join('')}</div><p class="note" style="margin:6px 0 0">执教能力 = 战术 50% + 训练 30% + 用人 20%；影响力 = 威望 45% + 激励 35% + 号召力 20%。每季季末按成绩（超出预期、夺冠会升，远低于预期、下课会降）、执教经验（45 岁以下、执教前几季成长快）和年龄（65 岁起训练、激励每季 −1）变化；70 岁起每季有机会退休。</p></div>`; })()}
+    ${(() => { if (!cattrOn(SEASON)) return ''; const ct = Object.entries(coachHistory().cur).find(([, c]) => c.id === id); if (!ct) return `<p class="note" style="margin:0">教练团队（助理教练、门将教练、体能教练、数据分析师）跟着主帅走：主帅现在待业，团队也跟着待业。</p>`; const L = staffOf(ct[0]).filter(x => x.kind === 'coach');
+      return `<div><div class="eyebrow" style="margin-bottom:6px">自带的教练团队 · 跟着主帅换队、一起离任</div><div class="tw"><table><thead><tr><th class="l">职务</th><th class="l">姓名</th><th class="l">国籍</th><th>能力</th><th class="l">跟随主帅</th></tr></thead><tbody>${L.map(x => { const g = String(x.id).startsWith('CS|') ? staffGen(id, x.k, SEASON) : null; return `<tr><td class="l">${esc(x.lab)}</td><td class="l">${esc(x.name)}</td><td class="l">${natBadge(x.nat)}</td><td class="mono">${x.q}</td><td class="l mono" style="font-size:12px">${g ? SN(g.s0) + ' 起' : '–'}</td></tr>`; }).join('')}</tbody></table></div></div>`; })()}
     <div class="stats3">${[[n, '执教场次'], [`${tot.w}-${tot.d}-${tot.l}`, '胜-平-负'], [pct(tot.w, n), '胜率'], [tot.gf, '进球'], [tot.ga, '失球'], [K.all.filter(x => x[0] === '威超冠军').length, '威超冠军']].map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('')}</div>
     <div><div class="eyebrow" style="margin-bottom:8px">教练生涯荣誉 · ${K.all.length} 项</div><div class="btns" style="gap:6px">${honChips(K.all)}</div></div>
     <div><div class="eyebrow" style="margin-bottom:8px">执教过的球队</div><div class="tw"><table><thead><tr><th class="l">球队</th><th>段数</th><th>场次</th><th>胜</th><th>平</th><th>负</th><th>胜率</th><th>进</th><th>失</th><th>最好名次</th><th class="l">为球队赢得的荣誉</th></tr></thead><tbody>
@@ -7352,17 +7354,24 @@ function staffOf(t, s = SEASON) {
   STAFF_R.forEach(([k, lab, kind, eff]) => {
     let id, q, since;
     const fz = fireN(t, k, s), fl = fz ? ((S.sfire[t] || []).filter(x => x.k === k && x.s <= s).pop()) : null;
-    if (kind === 'coach') { const C = c || {}; id = 'SF|' + t + '|' + (C.id || 'x') + '|' + (C.s0 || 0) + '|' + k + (fz ? '|f' + fz : ''); q = (C.rep || 74) - 6 + ghash(id) * 13 + (o.w - 60) * 0.06 + (fz ? 6 : 0); since = fl ? fl.s : C.s0 || 1; }
+    let legacy = null;
+    if (kind === 'coach') { const C = c || {}; id = 'SF|' + t + '|' + (C.id || 'x') + '|' + (C.s0 || 0) + '|' + k + (fz ? '|f' + fz : ''); q = (C.rep || 74) - 6 + ghash(id) * 13 + (o.w - 60) * 0.06 + (fz ? 6 : 0); since = fl ? fl.s : C.s0 || 1;
+      if (cattrOn(s) && C.id) { /* 主帅自带的团队：同一批人跟着主帅换队；每季约 12% 被挖走或退休，换新人；跟着主帅越久越熟练 */ legacy = id; const g = staffGen(C.id, k, s), A = cAttr(C, s); id = 'CS|' + C.id + '|' + k + '|' + g.n + (fz ? '|f' + fz : ''); q = (A ? A.ab : (C.rep || 74)) - 6 + seeded('csq|' + id)() * 13 + Math.min(4, (s - g.s0) * 0.5) + (eliteOn(COACH_REG[C.id], s) ? 3 : 0) + (o.w - 60) * 0.06 + (fz ? 6 : 0); since = fl ? fl.s : Math.max(C.s0 || 1, g.s0); } }
     else { const ten = 3 + Math.floor(ghash('tn|' + t + k) * 4), s0o = o.s0 || 1, era = Math.floor((s - s0o) / ten); id = 'SC|' + t + '|' + k + '|' + oi + '|' + era + (fz ? '|f' + fz : ''); q = 56 + o.w * 0.2 + ghash(id) * 20 + (fz ? 7 : 0) + (o.type === 'group' && k === 'dof' ? 6 : 0) + (o.type === 'fans' && k === 'yth' ? 6 : 0); since = fl && fl.s > s0o + era * ten ? fl.s : s0o + era * ten; }
     const hn = ghash(id + 'n'), nat = c && c.nat && kind === 'coach' && hn < 0.55 ? c.nat : hn < 0.75 || !(typeof YP !== 'undefined' && YP.NATS) ? TEAM_NAT(t) : YP.NATS[Math.floor(ghash(id + 'nn') * YP.NATS.length)];
     if (!STAFF_NM[id]) STAFF_NM[id] = coachName(id, nat); /* 职员名字另外存，不占用主帅的名字池 */
-    const se = S && S.oedit && S.oedit[t] && S.oedit[t].st && S.oedit[t].st[id], qe = se && se.q != null; /* 手动改过的能力值就是显示值，效果按曲线反推回原始分 */
+    const se = staffEdit(t, id, legacy), qe = se && se.q != null; /* 手动改过的能力值就是显示值，效果按曲线反推回原始分 */
     const qr = qe ? curveInv(STAFF_CURVE, se.q) : Math.max(48, Math.min(110, q)), qs = qe ? se.q : Math.round(Math.max(45, Math.min(95, curveAt(STAFF_CURVE, qr))));
     out.push({ k, lab, id, name: se && se.name || STAFF_NM[id], nat: se && se.nat || nat, q: qs, qr: Math.min(qe ? 120 : 95, qr), since, eff, kind, ed: !!se });
   });
   return out;
 }
 const STAFF_NM = {};
+/* 手动改过的职员：先找这队的记录；跟着主帅走的团队成员换了球队也认得（任何一队的记录都算）；旧编号的改动照样有效 */
+function staffEdit(t, id, legacy) { const O = (S && S.oedit) || {}, at = (tt, k) => O[tt] && O[tt].st && O[tt].st[k]; if (at(t, id)) return at(t, id); if (String(id).startsWith('CS|')) for (const tt of Object.keys(O)) if (at(tt, id)) return at(tt, id); return legacy ? at(t, legacy) || null : null; }
+/* 主帅团队某个职位现在是第几任（从主帅第一次执教起，每季约 12% 换人） */
+const SGEN_C = {};
+function staffGen(cid, k, s) { const key = cid + '|' + k + '|' + s; if (SGEN_C[key]) return SGEN_C[key]; let f = s; try { const st = coachHistory().stints.filter(x => x.id === cid); if (st.length) f = Math.min(...st.map(x => x.s0)); } catch (e) { } f = Math.max(f, cattrFrom()); let n = 0, s0 = f; for (let q = f; q < s; q++) if (seeded('csx|' + cid + '|' + k + '|' + q)() < 0.12) { n++; s0 = q + 1; } return (SGEN_C[key] = { n, s0 }); }
 const staffQ = (t, k, s = SEASON) => { const x = staffOf(t, s).find(y => y.k === k); return x ? x.qr : 70; }; /* 效果用原始分 */
 let SFM_C = {};
 /* 伤病倍数：体能教练、队医主管、训练基地 */
