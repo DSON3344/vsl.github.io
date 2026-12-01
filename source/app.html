@@ -859,7 +859,7 @@ const DEF_NATDIR = () => { const RG = { 东亚: ['韩国', '日本', '中国'], 
 function newSeason() {
   const teams = HIST.s1.slice();
   const fx = ENGINE.fixtures(teams.slice().sort(() => Math.random() - .5)).map(r => r.map(m => ({ ...m, c: null, r: null })));
-  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
+  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, t2rot: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
 }
 const DIRTY = new Set();
 // 本机存档：先按原样存；空间不够时改存压缩版（约原大小的 1/5），读档时自动解压
@@ -2572,6 +2572,7 @@ function applyGrowth() {
   acadInit(); loans18(); kidsCarry18();
   try { scrPfFix(); } catch (e) { console.error(e); }
   try { sqArchFix(); } catch (e) { console.error(e); }
+  try { if (S && S.t2rot == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.t2rot = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 威冠联赛轮换：旧进度从还没开踢的赛季起才生效 */
   try { winGhostFix(); } catch (e) { console.error(e); }
   try { if (xferMigrate()) { HSQ0 = null; HSQ_RR = 0; setTimeout(() => { GROWN = 0; applyGrowth(); (S.xfer || []).filter(x => x.fixMig && x.s === SEASON).forEach(x => kidPlace(x.uid, x.to)); save(); }, 0); } } catch (e) { console.error(e); }
   Object.keys(FDB).forEach(k => delete FDB[k]); EXTP = []; XU_PROMO.clear(); XU_C.clear();
@@ -4764,14 +4765,16 @@ function domTop(s) { const k = s + '|' + GROWN + '|' + SEASON + (cupFrozen(s) ? 
 function cupFrozen(s) { return typeof S !== 'undefined' && S && S.cstr && S.cstr.s === s && s === SEASON ? S.cstr : null; }
 /* 杯赛轻量版：每场杯赛按对手强弱排首发——对手弱就轮换几个主力（替补顶上），对手强就派最强阵。
    同一支球队碰同一个对手，首发固定（数据统计和体能、伤病用的是同一套首发） */
-function cupXI(t, opp) { const F = cupFrozen(SEASON), pool = F && F.sq && F.sq[t]; if (!pool || pool.length < 11) return null; if (CUP_XIC.__f !== F) { Object.keys(CUP_XIC).forEach(k => delete CUP_XIC[k]); CUP_XIC.__f = F; } /* 换季就清掉，不然旧赛季整份杯赛名单一直留在内存里 */ const C = CUP_XIC[t + '|' + opp]; if (C && C.k === F) return C.L;
+function cupXI(t, opp) { const F = cupFrozen(SEASON), pool = F && F.sq && F.sq[t]; if (!pool || pool.length < 11) return null; if (CUP_XIC.__f !== F) { Object.keys(CUP_XIC).forEach(k => delete CUP_XIC[k]); CUP_XIC.__f = F; } /* 换季就清掉，不然旧赛季整份杯赛名单一直留在内存里 */ const ck = t + '|' + opp + (T2ROT() ? '|' + T2ROT() : ''), C = CUP_XIC[ck]; if (C && C.k === F) return C.L;
   let d = 0; try { d = clubStr(t) - clubStr(opp); } catch (e) { } const h = k => ghash('cxi|' + SEASON + saltOf(SEASON) + '|' + t + '|' + opp + '|' + k);
-  const nRot = d >= 7 ? 4 + (h('n') < 0.5 ? 1 : 0) : d >= 4 ? 2 + (h('n') < 0.5 ? 1 : 0) : d >= 1 ? (h('n') < 0.5 ? 1 : 0) : 0;
+  const t2 = T2ROT(), nRot = Math.max(d >= 7 ? 4 + (h('n') < 0.5 ? 1 : 0) : d >= 4 ? 2 + (h('n') < 0.5 ? 1 : 0) : d >= 1 ? (h('n') < 0.5 ? 1 : 0) : 0, t2 ? 1 + Math.floor(h('t2n' + t2) * 3) : 0); /* 威冠联赛整季 38 轮：每轮轮换 1–3 人，替补也有上场机会 */
   const xi = pool.slice(0, 11).map(x => x.slice()), bench = pool.slice(11).map(x => x.slice()), used = new Set();
-  xi.map((x, i) => [i, h('p' + i)]).filter(([i]) => xi[i][1] !== 'GK').sort((a, b) => a[1] - b[1]).slice(0, nRot).forEach(([i]) => { const ln = ENGINE.LINE(xi[i][1]); let j = bench.findIndex((b, k) => !used.has(k) && b[1] !== 'GK' && ENGINE.LINE(b[1]) === ln); if (j < 0) j = bench.findIndex((b, k) => !used.has(k) && b[1] !== 'GK'); if (j < 0) return; used.add(j); xi[i] = [bench[j][0], xi[i][1], bench[j][2]]; });
+  xi.map((x, i) => [i, h('p' + i + (t2 ? '|' + t2 : ''))]).filter(([i]) => xi[i][1] !== 'GK').sort((a, b) => a[1] - b[1]).slice(0, nRot).forEach(([i]) => { const ln = ENGINE.LINE(xi[i][1]); let j = bench.findIndex((b, k) => !used.has(k) && b[1] !== 'GK' && ENGINE.LINE(b[1]) === ln); if (j < 0) j = bench.findIndex((b, k) => !used.has(k) && b[1] !== 'GK'); if (j < 0) return; used.add(j); xi[i] = [bench[j][0], xi[i][1], bench[j][2]]; });
   const P = Object.fromEntries((PDB[t] || []).map(p => [p.name, p])), L = xi.map(([name, pos, r]) => ({ name, pos, r, attr: P[name] && P[name].attributes }));
-  CUP_XIC[t + '|' + opp] = { k: F, L }; return L; }
+  CUP_XIC[ck] = { k: F, L }; return L; }
 const CUP_XIC = {};
+/* 现在算的是不是威冠联赛的某一轮（从 S.t2rot 那季起才轮换，之前已经揭晓的比赛不变） */
+const T2ROT = () => { const g = cupPlayerStats.tag; return g && g.k === '威冠联赛' && S && S.t2rot != null && SEASON >= S.t2rot ? g.st : ''; };
 /* 某队本季每周的杯赛：首发名单 + 有没有人受伤（伤病用固定种子，同一份进度在哪台设备上算都一样） */
 let CUP_CTX_BUSY = 0;
 function cupWeeks(t) { try { if (CUPD) return null; } catch (e) { return null; } if (CUP_CTX_BUSY || !TD[t] || !S || !S.teams || !S.teams.includes(t)) return null; const F = cupFrozen(SEASON); if (!F || !F.sq || !F.sq[t]) return null; CUP_CTX_BUSY = 1;
@@ -5067,8 +5070,16 @@ function extEraSquad(t) {
 // 杯赛 / 洲际赛球员数据：比分已定，进球和助攻按位置分给首发；其余（射门、传球、抢断、评分、全场最佳…）用比赛引擎按比分逐场推算，固定种子可重现
 // 行格式：[名, 队, 进球, 助攻, 出场, 分钟, 射门, 射正, 抢断, 拦截, 关键传球, 传球, 成功传球, 扑救, 零封, 黄牌, 红牌, 全场最佳, 评分×10 合计, 过人尝试, 过人成功, 位置]
 const CUP_ROW_F = ['g', 'a', 'apps', 'min', 'sh', 'ot', 'tk', 'int', 'kp', 'ps', 'pc', 'sv', 'cs', 'y', 'r', 'motm', 'rs10', 'da', 'ds'];
+/* 威冠联赛每一轮的首发：主力阵容轮换 1–3 人（同线替补优先），固定种子，同一份进度算出来一样 */
+const T2XC = {};
+function t2XI(t, opp, SQ) { const st = T2ROT(), key = SEASON + '|' + t + '|' + opp + '|' + st; if (T2XC[key]) return T2XC[key]; if (Object.keys(T2XC).length > 4000) Object.keys(T2XC).forEach(k => delete T2XC[k]);
+  const base = SQ[t] || (SQ[t] = ENGINE.lineup(t).xi.map(x => ({ name: x.name, pos: x.slot, r: x.rating, attr: x.p && x.p.attributes }))); if (base.length < 11) return null;
+  const inXI = new Set(base.map(x => x.name)), bench = (PDB[t] || []).filter(p => !inXI.has(p.name) && p.pos !== 'GK').sort((a, b) => b.rating - a.rating), h = k => ghash('t2x|' + key + '|' + saltOf(SEASON) + '|' + k);
+  const n = 1 + Math.floor(h('n') * 3), L = base.map(x => ({ ...x })), used = new Set();
+  L.map((x, i) => [i, h('p' + i)]).filter(([i]) => L[i].pos !== 'GK').sort((a, b) => a[1] - b[1]).slice(0, n).forEach(([i]) => { const ln = ENGINE.LINE(L[i].pos); let j = bench.findIndex((b, k) => !used.has(k) && ENGINE.LINE(b.pos) === ln); if (j < 0) return; used.add(j); const b = bench[j]; L[i] = { name: b.name, pos: L[i].pos, r: b.rating, attr: b.attributes }; });
+  return (T2XC[key] = L); }
 function cupPlayerStats(matches, rnd) {
-  const SQ = {}, sq = (t, opp) => (TD[t] && opp && cupXI(t, opp)) || SQ[t] || (SQ[t] = TD[t] ? ENGINE.lineup(t).xi.map(x => ({ name: x.name, pos: x.slot, r: x.rating, attr: x.p && x.p.attributes })) : extEraSquad(t));
+  const SQ = {}, sq = (t, opp) => (TD[t] && opp && cupXI(t, opp)) || (TD[t] && T2ROT() && t2XI(t, opp, SQ)) || SQ[t] || (SQ[t] = TD[t] ? ENGINE.lineup(t).xi.map(x => ({ name: x.name, pos: x.slot, r: x.rating, attr: x.p && x.p.attributes })) : extEraSquad(t));
   const gw = pos => /ST|CF/.test(pos) ? 2.4 : /W/.test(pos) ? 1.9 : /AM/.test(pos) ? 1.6 : pos === 'GK' ? 0 : ENGINE.LINE(pos) === 'MF' ? 0.9 : 0.3;
   const aw = pos => /AM/.test(pos) ? 3.4 : /W|LM|RM/.test(pos) ? 2.8 : /B/.test(pos) && !/CB/.test(pos) ? 1.6 : /CM/.test(pos) ? 2 : /ST/.test(pos) ? 1.6 : pos === 'GK' ? 0.05 : 0.6;
   const pk = (L, f, not) => { const w = L.map(x => x === not ? 0 : f(x.pos) * Math.pow(x.r / 85, 2)); let r = rnd() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < L.length; i++) { r -= w[i]; if (r <= 0) return L[i]; } return L[L.length - 1]; };
@@ -5076,7 +5087,7 @@ function cupPlayerStats(matches, rnd) {
   const str = t => { try { return clubStr(t); } catch (e) { return 80; } };
   const DT = cupPlayerStats.det; let cur = null;
   matches.forEach(([a, b, x, y, et, tag, neu], mi) => {
-    const G = { }; cur = null;
+    const G = { }; cur = null; cupPlayerStats.tag = tag;
     [[a, x, b], [b, y, a]].forEach(([t, n, o]) => { const L = sq(t, o); G[t] = []; if (!L.length) return; if (!et) L.forEach(q => get(t, q).apps++); for (let k = 0; k < n; k++) { const sc = pk(L, gw); get(t, sc).g++; let as = null; if (rnd() < 0.75) { as = pk(L, aw, sc); get(t, as).a++; } G[t].push([L.indexOf(sc), as ? L.indexOf(as) : -1, 0]); } });
     if (DT) { const mr = seeded('cgm|' + CUP_S + '|' + mi + '|' + a + '|' + b), [lo, hi] = et ? [91, 120] : [1, 90], gl = []; [[a, 0], [b, 1]].forEach(([t, sd]) => { const L = sq(t, sd ? a : b); (G[t] || []).forEach(([si, ai]) => gl.push([sd, (L[si] || {}).name || '', ai >= 0 ? (L[ai] || {}).name || '' : '', lo + Math.floor(mr() * (hi - lo + 1))])); }); gl.sort((u, v) => u[3] - v[3]);
       if (et) { const pr = DT[DT.length - 1]; if (pr && pr.a === a && pr.b === b) { pr.et = [x, y]; pr.goals = pr.goals.concat(gl); } }
@@ -5095,7 +5106,7 @@ function cupPlayerStats(matches, rnd) {
     if (best) best.q.motm++;
     if (cur) { cur.rows = rowsOf.map(({ rows }) => rows.map(r => [Math.round(r.r * 10) / 10, r.sh, r.ot, r.yc, r.rc, r.sv || 0, r.kp, r.tk, r.ps, r.pc])); cur.st = [poss, sa, sb, ota, otb]; cur.motm = best ? [best.q.team, best.q.name] : null; }
   });
-  const all = Object.values(P), row = p => [p.name, p.team, p.g, p.a, p.apps, ...CUP_ROW_F.slice(3).map(f => p[f]), p.pos];
+  cupPlayerStats.tag = null; const all = Object.values(P), row = p => [p.name, p.team, p.g, p.a, p.apps, ...CUP_ROW_F.slice(3).map(f => p[f]), p.pos];
   cupPlayerStats.all = all.filter(p => TD[p.team] ? p.apps || p.g || p.a : p.g || p.a).map(p => TD[p.team] ? row(p) : [p.name, p.team, p.g, p.a, p.apps]); // 威超球员存完整数据；外赛区只存有进球/助攻的简表（控制存档大小）
   return all.filter(p => p.g || p.a).sort((u, v) => v.g - u.g || v.a - u.a || u.apps - v.apps).slice(0, 15).map(p => [p.name, p.team, p.g, p.a, p.apps]);
 }
@@ -8708,14 +8719,17 @@ function estLgRow(uid, pos, r, team, str, s, frac) {
   const avg = Math.max(5.9, Math.min(8.6, 6.25 + (r - str) * 0.05 + (r - 75) * 0.02 + (rnd() - 0.5) * 0.3));
   if (frac < 1) { apps = Math.round(apps * frac); g = Math.round(g * frac); a = Math.round(a * frac); }
   return { team, apps, g, a, avg, est: 1 }; }
+/* 威冠联赛（第二级）每场都用比赛引擎踢、球员数据逐场记录：资料页直接用真实数据，不再估算 */
+function t2Row(q, t, name) { let w = null, has = false; try { const m = seasonAll(q); const c = m && m[t + '|' + name]; w = c && c.cups && c.cups['威冠联赛']; if (!w && m) has = Object.keys(m).some(k => k.startsWith(t + '|') && m[k] && m[k].cups && m[k].cups['威冠联赛']); } catch (e) { } if (!w || !w.apps) return has ? { team: t, apps: 0, g: 0, a: 0, real: 1 } : null; /* 球队那季有逐场数据、他没出场：就是没出场，不估算 */
+  return { team: t, apps: w.apps, g: w.g || 0, a: w.a || 0, avg: w.rs / w.apps, sim: 1, real: 1, motm: w.motm || 0, y: w.y || 0, red: w.r || 0, ps: w.ps || 0, pc: w.pc || 0, pacc: w.ps ? w.pc / w.ps * 100 : 0, sh: w.sh || 0, ot: w.ot || 0, tk: w.tk || 0, int: w.int || 0, kp: w.kp || 0, sv: w.sv || 0, cs: w.cs || 0, min: w.min || 0, starts: w.starts || 0 }; }
 function otherSeasons(pid, have) {
   const U = new Set([PID_UID[pid]].filter(Boolean)); Object.values(PDB).concat(Object.values(FDB)).forEach(L => (L || []).forEach(p => { if (p && p.uid && UIDPID[p.uid] === pid) U.add(p.uid); })); try { vesAbroad().forEach(p => { if (p.pid === pid) U.add(p.uid); }); } catch (e) { } /* 剧本球员去外赛区：ID 只在外赛区档案里 */ const uid = [...U][0], out = []; if (!uid) return out; /* 同一人可能有好几个 ID（旧资料 D| 和剧本 K|X| 等） */ const lgOf = t => TD[t] ? (PYR_SET && PYR_SET.has && PYR_SET.has(t) ? '威伊士次级' : '威冠联赛') : extTag(t);
   const xp = EXTP.find(p => U.has(p.uid)) || (() => { try { return vesAbroad().find(p => U.has(p.uid) || p.pid === pid); } catch (e) { return null; } })(), frac = Math.min(1, playedRounds() / 38);
   for (let q = 1; q <= SEASON; q++) { if (have.has(q)) continue; let row = null;
     try {
       const A = (S.archive || []).find(x => x.s === q);
-      if (A && A.sq) { for (const [t, L] of Object.entries(A.sq)) { if ((A.teams || []).includes(t)) continue; const x = L.find(r => U.has(r[0])); if (x) { let str = 72; try { str = domStrAt(t, q); } catch (e) { } row = estLgRow(uid, x[2], x[5], t, str, q, 1); row.lg = lgOf(t); break; } } }
-      if (!row && q === SEASON) { const lv = liveAt(pid); if (lv && lv.dom && TD[lv.t] && !S.teams.includes(lv.t)) { const p = (PDB[lv.t] || []).find(x => U.has(x.uid)); if (p) { let str = 72; try { str = domStrAt(lv.t, q); } catch (e) { } row = estLgRow(uid, p.pos, p.rating, lv.t, str, q, frac); row.lg = lgOf(lv.t); } } }
+      if (A && A.sq) { for (const [t, L] of Object.entries(A.sq)) { if ((A.teams || []).includes(t)) continue; const x = L.find(r => U.has(r[0])); if (x) { row = t2Row(q, t, x[1]); if (!row) { let str = 72; try { str = domStrAt(t, q); } catch (e) { } row = estLgRow(uid, x[2], x[5], t, str, q, 1); } row.lg = lgOf(t); break; } } }
+      if (!row && q === SEASON) { const lv = liveAt(pid); if (lv && lv.dom && TD[lv.t] && !S.teams.includes(lv.t)) { const p = (PDB[lv.t] || []).find(x => U.has(x.uid)); if (p) { row = t2Row(q, lv.t, p.name); if (row) { row.lg = lgOf(lv.t); } else { let str = 72; try { str = domStrAt(lv.t, q); } catch (e) { } row = estLgRow(uid, p.pos, p.rating, lv.t, str, q, frac); row.lg = lgOf(lv.t); } } } }
       if (!row && xp) row = extRealRow(xp, q);
     } catch (e) { }
     if (row && row.apps) out.push([q, row]); }
