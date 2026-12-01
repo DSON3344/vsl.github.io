@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '8065ba4339';
+const VES_BUILD = '0fa5bc484a';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -2937,7 +2937,7 @@ function vOverview() {
   <div class="panel ovhero">
     <div><div class="eyebrow">第 ${SEASON} 赛季 · 比赛日</div><div class="big">R${String(showR + 1).padStart(2, '0')}<small>/38</small></div></div>
     <div style="min-width:0"><h1>${nr < 0 ? `第 ${SEASON} 赛季结束，${esc(T[0].team)} 夺冠` : S.fx[nr].some(m => m.pr) ? `第 ${nr + 1} 轮进行中` : `第 ${nr + 1} 轮待开赛`}</h1>
-      <p class="muted" style="margin:6px 0 12px">已完成 ${played} 轮，共 ${played * 10} 场比赛${S.promoted && S.promoted.length ? ' · 新加入：' + S.promoted.map(esc).join('、') : ''}</p>
+      <p class="muted" style="margin:6px 0 12px">已完成 ${played} 轮，共 ${played * 10} 场比赛${(() => { if (nr < 0) { let A = null; try { A = pendingArchive(); } catch (e) { } if (A && (A.relegated || []).length) return ` · 降级：${A.relegated.map(esc).join('、')} · 下季升级：${(A.next || []).map(esc).join('、') || '–'}`; } return S.promoted && S.promoted.length ? ' · 本季新加入：' + S.promoted.map(esc).join('、') : ''; })()}</p>
       <div class="bar"><i style="width:${played / 38 * 100}%"></i></div></div>
     <div class="btns" style="justify-content:flex-end">
       <button class="btn primary" data-act="round" ${nr < 0 ? 'disabled' : ''}>模拟本轮</button>
