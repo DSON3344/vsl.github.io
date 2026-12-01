@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '8d9843d207';
+const VES_BUILD = '79117fd713';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -5917,7 +5917,7 @@ const LEAGUE_SHORT_OF = t => { try { const x = extLeagueAt(t, SEASON); if (x) re
 after.cups = () => { const c = $('#cupSelK'); c && c.addEventListener('change', e => { cupSeasonK[c.dataset.k] = +e.target.value; render(); }); };
 after.intl = () => { const c = $('#intlSel'); c && c.addEventListener('change', e => { INTL_V.s = +e.target.value; INTL_V.k = null; render(); }); };
 after.awards = () => { const c = $('#awSel'); c && c.addEventListener('change', e => { awSeason = +e.target.value; render(); }); };
-const TROPHIES = ['威超冠军', '世联赛冠军', '全联冠', '世俱杯', '全联杯', '全协联', '亚联冠', '威联赛杯', '社区杯', '超级杯', '威冠联赛冠军', '威甲冠军', '威乙冠军', '威丙冠军', '业余冠军', '外赛区联赛冠军', '外赛区杯赛冠军'];
+const TROPHIES = ['威超冠军', '世联赛冠军', '全联冠', '世俱杯', '全联杯', '全协联', '亚联冠', '威联赛杯', '社区杯', '超级杯', '威冠联赛冠军', '威甲冠军', '威乙冠军', '威丙冠军', '业余冠军'];
 /* ---------- 主教练：每季开局、半程（第 19 轮后）和季末按成绩换帅 ----------
    全由已存档的赛果推算（同样的赛果永远得到同样的换帅），不需要额外存档 */
 const COACH_REG = {};
@@ -6073,12 +6073,12 @@ function stintHonours(st) {
   }
   return out;
 }
-const honChips = (L, small) => { if (!L.length) return '<span class="dim">–</span>'; const by = {}; L.forEach(([k, s]) => (by[k] = by[k] || []).push(s)); return Object.entries(by).sort((a, b) => TROPHIES.indexOf(a[0]) - TROPHIES.indexOf(b[0])).map(([k, ss]) => `<span class="chip ${k === '威超冠军' || k === '世联赛冠军' || k === '全联冠' ? 'gold' : ''}" style="font-size:${small ? 10.5 : 12}px;padding:1px 6px" title="${ss.map(kLabel).join('、')}">${k}${ss.length > 1 ? ' ×' + ss.length : ''}</span>`).join(' '); };
+const honChips = (L, small) => { if (!L.length) return '<span class="dim">–</span>'; const by = {}; L.forEach(([k, s]) => (by[k] = by[k] || []).push(s)); return Object.entries(by).sort((a, b) => ((TROPHIES.indexOf(a[0]) + 1) || 99) - ((TROPHIES.indexOf(b[0]) + 1) || 99)).map(([k, ss]) => `<span class="chip ${k === '威超冠军' || k === '世联赛冠军' || k === '全联冠' ? 'gold' : ''}" style="font-size:${small ? 10.5 : 12}px;padding:1px 6px" title="${ss.map(kLabel).join('、')}">${k}${ss.length > 1 ? ' ×' + ss.length : ''}</span>`).join(' '); };
 function coachCareer(id) {
   const L = coachHistory().stints.filter(x => x.id === id), R = L.map(st => ({ st, R: coachRecord(st), H: stintHonours(st) }));
   const tot = R.reduce((a, x) => ({ w: a.w + x.R.w, d: a.d + x.R.d, l: a.l + x.R.l, gf: a.gf + x.R.gf, ga: a.ga + x.R.ga }), { w: 0, d: 0, l: 0, gf: 0, ga: 0 });
   const byT = {}; R.forEach(x => { const o = byT[x.st.team] || (byT[x.st.team] = { team: x.st.team, w: 0, d: 0, l: 0, gf: 0, ga: 0, fin: [], hon: [], stints: 0 }); o.stints++; ['w', 'd', 'l', 'gf', 'ga'].forEach(k => o[k] += x.R[k]); o.fin = o.fin.concat(x.R.fin); o.hon = o.hon.concat(x.H); });
-  let pre = []; try { const P = coachPre(id); if (P && P.out) pre = P.out.flatMap(x => x.hon.map(h => { const m = String(h).match(/^(S|W)(\d+)/); const kk = m ? (m[1] === 'S' ? +m[2] : +m[2] - 50) : x.k1; return [/联赛冠军/.test(h) ? '外赛区联赛冠军' : '外赛区杯赛冠军', kk]; })); } catch (e) { } /* 来威超之前在外赛区拿的冠军也算进教练生涯荣誉 */
+  let pre = []; try { const P = coachPre(id); if (P && P.out) pre = P.out.flatMap(x => x.hon.map(h => { const m = String(h).match(/^(S|W)(\d+)/); const kk = m ? (m[1] === 'S' ? +m[2] : +m[2] - 50) : x.k1; return [String(h).replace(/^(S|W)\d+\s*/, ''), kk]; })); } catch (e) { } /* 来威超之前在外赛区拿的冠军也算进教练生涯荣誉 */
   return { L, R, tot, all: R.flatMap(x => x.H).concat(pre), pre, byT: Object.values(byT) };
 }
 /* ---------- 出道前经历：来威超之前（或威联赛时代之外）在外赛区的履历，按球员编号固定生成 ---------- */
@@ -6130,7 +6130,7 @@ function coachPre(id) {
   const clubs = Object.entries(EXT_CLUB).filter(([, x]) => !x.alias && !x.lo).map(([c, x]) => [c, x.str]), lv = (C.rep || 75) - 4;
   const out = []; let k = first - yrs;
   while (k < first) { const fit = clubs.filter(([, s2]) => Math.abs(s2 - lv - (k - first) * 0.4) <= 5); const pool = fit.length ? fit : clubs; const club = pool[Math.floor(rnd() * pool.length)][0], len = Math.min(first - k, 2 + Math.floor(rnd() * 4)); const fin = []; let hon = [];
-    for (let j = 0; j < len; j++) { const L = EXT_LEAGUES.find(x => x.clubs.some(c => c[0] === club)), n = L ? L.clubs.length : 10, base = L ? L.clubs.findIndex(c => c[0] === club) + 1 : 5; const pos = Math.max(1, Math.min(n, Math.round(base + (rnd() - 0.55) * 4))); fin.push(pos); if (pos === 1) hon.push(kLabel(k + j) + ' 联赛冠军'); else if (rnd() < 0.08) hon.push(kLabel(k + j) + ' 国内杯赛冠军'); }
+    for (let j = 0; j < len; j++) { const L = EXT_LEAGUES.find(x => x.clubs.some(c => c[0] === club)), n = L ? L.clubs.length : 10, base = L ? L.clubs.findIndex(c => c[0] === club) + 1 : 5; const pos = Math.max(1, Math.min(n, Math.round(base + (rnd() - 0.55) * 4))), sh = L ? L.short : String(EXT_CLUB[club].league || '').replace(/联赛$/, ''), cupN = (EXT_DC[sh] && EXT_DC[sh].cup) || (sh + '杯'); fin.push(pos); if (pos === 1) hon.push(kLabel(k + j) + ' ' + sh + '冠军'); else if (rnd() < 0.08) hon.push(kLabel(k + j) + ' ' + cupN + '冠军'); }
     out.push({ club, league: EXT_CLUB[club].league, k1: k, k2: k + len - 1, fin, hon }); k += len; }
   const play = { league: EXT_LEAGUES[Math.floor(rnd() * EXT_LEAGUES.length)].name, pos: ['后卫', '中场', '中场', '前锋', '门将'][Math.floor(rnd() * 5)], yrs: 10 + Math.floor(rnd() * 7) };
   return (PREC_C[id] = { age0, first, out, play });
