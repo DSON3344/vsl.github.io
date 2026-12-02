@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = 'ecfb7b50a4';
+const VES_BUILD = '249623a923';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -8726,7 +8726,7 @@ function potStatus(p) { try {
   if (E) P0 = E.pot; P0 = Math.max(40, Math.min(RMAX, Math.round(P0)));
   let rAt = x => { try { return typeof p.age0 === 'number' && x < p.age0 ? g.past(x) : g.at(x); } catch (e) { return null; } };
   const K = p.acad && typeof ACAD_ID !== 'undefined' && ACAD_ID[p.acad]; /* 青训出身（含剧本时期的青训球员）：按青训资料逐季的能力 */
-  if (K && (typeof p.age0 !== 'number' || !(g.pot > 0))) { P0 = E ? E.pot : (() => { let v = K.pot + (K.lock ? 0 : Math.max(0, Math.min(6, Math.round(kpfOf(K.id, SEASON) * 0.35)))); if (K.rs) for (let i = 0; i < Math.min(SEASON, SCR_END); i++) if (K.rs[i] > v) v = K.rs[i]; return K.scr ? v : Math.round(RZ(v)); })(); /* 青训资料的原始潜力（含 U21 表现上调、剧本里达到过的能力，不含伤病下修 / 开窍上修） */ const s0 = K.born; rAt = x => { const q = s0 + x; if (q < 1) return null; try { return q === SEASON ? cur : kidRating(K, q); } catch (e) { return null; } };
+  if (K && (typeof p.age0 !== 'number' || !(g.pot > 0))) { P0 = E ? E.pot : (() => { let v = K.pot + (K.lock ? 0 : Math.max(0, Math.min(6, Math.round(kpfOf(K.id, SEASON) * 0.35)))); if (K.rs) for (let i = 0; i < Math.min(SEASON, SCR_END); i++) if (K.rs[i] > v) v = K.rs[i]; return (K.scr ? v : Math.round(RZ(v))) + 1; })(); /* 青训球员每季比赛表现还会带来小幅成长，球探估计调高 1 分 */ /* 青训资料的原始潜力（含 U21 表现上调、剧本里达到过的能力，不含伤病下修 / 开窍上修） */ const s0 = K.born; rAt = x => { const q = s0 + x; if (q < 1) return null; try { return q === SEASON ? cur : kidRating(K, q); } catch (e) { return null; } };
     if (K.bt) { const L = BUST_TXT[K.bt][1]; B = { type: BUST_TXT[K.bt][0], why: L[Math.floor(ghash('bw|' + K.id) * L.length)], age: K.ba }; } else B = null;
     BL = K.bg ? { age: K.bga, why: BLOOM_TXT[Math.floor(seeded('bw2|' + K.id)() * BLOOM_TXT.length)] } : null; }
   if (!K && p.cv == null && !p.kidBust && !p.kidBloom && !E && typeof p.age0 === 'number') { let m = Math.max(g.pot || 0, p.rating0 || 0); for (let x = 16; x <= 40; x++) { const v = rAt(x); if (v != null && v > m) m = v; } const AI = archInfo(p.uid); m = Math.max(m, AI ? AI.first : cur); P0 = m; } /* 一般球员：潜力 = 成长曲线的巅峰（含加入时的能力） */
@@ -8735,8 +8735,8 @@ function potStatus(p) { try {
   let fut = cur; for (let x = a + 1; x <= a + 8; x++) { const v = rAt(x); if (v != null) fut = Math.max(fut, v); }
   const growing = fut > cur && a <= 27, decl = a >= 29 && cur <= pk - 2, dTxt = decl ? ` · 年龄增长下滑（巅峰 ${pk}）` : '';
   const bustNow = B && a >= B.age;
-  if (pk > P0) return { pot: P0, kind: decl ? 'overDecl' : 'over', pk, txt: '超出潜力' + dTxt, tip: `球探原本估计最高 ${P0}，生涯最高达到 ${pk}${BL && a >= BL.age ? `（${BL.age} 岁${BL.why}）` : ''}${decl ? `；现在 ${a} 岁，能力随年龄下滑到 ${cur}` : ''}` };
-  if (pk >= P0) return { pot: P0, kind: decl ? 'reachedDecl' : 'reached', pk, txt: '已达潜力' + dTxt, tip: `生涯最高 ${pk}，达到球探估计的 ${P0}${decl ? `；现在 ${a} 岁，能力随年龄下滑到 ${cur}` : ''}` };
+  if (pk >= P0 + 2) return { pot: pk, est: P0, kind: decl ? 'overDecl' : 'over', pk, txt: '超出潜力' + dTxt, tip: `球探原本估计最高 ${P0}，生涯最高达到 ${pk}${BL && a >= BL.age ? `（${BL.age} 岁${BL.why}）` : ''}${decl ? `；现在 ${a} 岁，能力随年龄下滑到 ${cur}` : ''}` };
+  if (pk >= P0 - 1) return { pot: Math.max(pk, P0), est: P0, kind: decl ? 'reachedDecl' : 'reached', pk, txt: '已达潜力' + dTxt, tip: `生涯最高 ${pk}，${pk >= P0 ? '达到' : '基本达到'}球探估计的 ${P0}${decl ? `；现在 ${a} 岁，能力随年龄下滑到 ${cur}` : ''}` };
   if (growing && !bustNow) return { pot: P0, kind: 'grow', pk, txt: `成长中 · 距潜力还差 ${P0 - cur}`, tip: `目前 ${cur}，按成长曲线还会往上走，潜力 ${P0}` };
   const why = bustNow ? `${B.age} 岁${B.why}（${B.type}）` : UNREACH_TXT[Math.floor(ghash('unr|' + (p.uid || p.name)) * UNREACH_TXT.length)];
   return { pot: P0, kind: decl ? 'underDecl' : 'under', pk, txt: `未达潜力 · 原因：${why}`, tip: `潜力 ${P0}，生涯最高只到 ${pk}${growing ? `，以后最多到 ${fut}` : ''}` + (decl ? `；现在 ${a} 岁，能力随年龄下滑到 ${cur}` : '') };
