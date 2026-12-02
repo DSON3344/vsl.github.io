@@ -219,7 +219,7 @@ const DEF_NATDIR = () => { const RG = { 东亚: ['韩国', '日本', '中国'], 
 function newSeason() {
   const teams = HIST.s1.slice();
   const fx = ENGINE.fixtures(teams.slice().sort(() => Math.random() - .5)).map(r => r.map(m => ({ ...m, c: null, r: null })));
-  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, t2rot: 1, xeng: 1, s00: 1, eliteFrom: 1, cattrFrom: 1, lgx: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
+  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, t2rot: 1, xeng: 1, s00: 1, eliteFrom: 1, cattrFrom: 1, lgx: 1, finx: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
 }
 const DIRTY = new Set();
 // 本机存档：先按原样存；空间不够时改存压缩版（约原大小的 1/5），读档时自动解压
@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '62fcde5eab';
+const VES_BUILD = 'dd09b266a9';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -1963,7 +1963,7 @@ function applyGrowth() {
   acadInit(); loans18(); kidsCarry18();
   try { scrPfFix(); } catch (e) { console.error(e); }
   try { sqArchFix(); } catch (e) { console.error(e); }
-  try { if (S && S.t2rot == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.t2rot = pr > 0 ? S.season + 1 : S.season; } if (S && S.lgx == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.lgx = pr > 0 ? S.season + 1 : S.season; } if (S && S.cattrFrom == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.cattrFrom = pr > 0 ? S.season + 1 : S.season; } if (S && S.eliteFrom == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.eliteFrom = pr > 0 ? S.season + 1 : S.season; } /* 名帅：旧进度从还没开踢的赛季起 */ if (S && S.xeng == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.xeng = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 威冠联赛轮换：旧进度从还没开踢的赛季起才生效 */
+  try { if (S && S.t2rot == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.t2rot = pr > 0 ? S.season + 1 : S.season; } if (S && S.finx == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.finx = pr > 0 ? S.season + 1 : S.season; } if (S && S.lgx == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.lgx = pr > 0 ? S.season + 1 : S.season; } if (S && S.cattrFrom == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.cattrFrom = pr > 0 ? S.season + 1 : S.season; } if (S && S.eliteFrom == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.eliteFrom = pr > 0 ? S.season + 1 : S.season; } /* 名帅：旧进度从还没开踢的赛季起 */ if (S && S.xeng == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.xeng = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 威冠联赛轮换：旧进度从还没开踢的赛季起才生效 */
   try { winGhostFix(); } catch (e) { console.error(e); }
   try { if (xferMigrate()) { HSQ0 = null; HSQ_RR = 0; setTimeout(() => { GROWN = 0; applyGrowth(); (S.xfer || []).filter(x => x.fixMig && x.s === SEASON).forEach(x => kidPlace(x.uid, x.to)); save(); }, 0); } } catch (e) { console.error(e); }
   Object.keys(FDB).forEach(k => delete FDB[k]); EXTP = []; XU_PROMO.clear(); XU_C.clear();
@@ -8861,6 +8861,9 @@ function prizeOf(s) {
 }
 // 年薪（百万）：按能力指数增长（每高 1 分贵约 28%），顶级球星很贵、普通球员便宜；
 // 全联赛的工资总额定为当季国内俱乐部奖金总额的 85%，所以整体收支大致平衡：奖金拿得多的球队有盈余，阵容贵但成绩差的会亏钱
+/* 2026-12-02 起（S.finx：新进度从 S01、旧进度从下一个没开踢的赛季）：工资总额从约占营收五成多压到四成五左右，而且更跟着俱乐部自己的收入走（收入少的工资自动压低），一般球队每季能有结余 */
+function finxOn(s) { return s >= ((typeof S !== 'undefined' && S && S.finx) || 1e9); }
+const wgP = s => finxOn(s) ? 0.5 : WAGE_P, wgA = s => finxOn(s) ? 0.25 : WAGE_A;
 let WAGE_B = 0.18, WAGE_P = 0.62, WAGE_A = 0.4; // 能力指数 / 工资占全联赛收入比例 / 按球员身价定薪的比重（其余按俱乐部自身收入）
 const wageW = r => Math.exp(WAGE_B * (RX(r || 75) - 80));
 const WAGE_C = {};
@@ -8877,14 +8880,14 @@ function commOf(t, s) {
   try { if (ownOn(s) && TD[t]) { const cm = commMul(t, s), ss = sponsorSum(t, s); merch = Math.round(merch * cm); ads = Math.round((ss != null ? ss : ads) * cm); stadium = Math.round(stadium * stadMul(t, s)); } } catch (e) { } /* 老板时代：商业部门、球场容量、上座和票价 */
   return { merch, invest, ads, stadium, maint: Math.round(15 + size * 2.5) };
 }
-function wageScale(s) { let P = prizeOf(s); for (let k = s - 1; !P && k >= 1; k--) P = prizeOf(k); if (!P) return 3; const pool = (Object.values(P).reduce((a, x) => a + x.total, 0) + Object.keys(TD).reduce((a, t) => { const c = commOf(t, s); return a + c.merch + c.invest + c.ads + c.stadium; }, 0)) * WAGE_P; const R = squadRatings(s); const w = Object.values(R).reduce((a, L) => a + L.reduce((b, r) => b + wageW(r), 0), 0); return w ? pool / w : 3; }
+function wageScale(s) { let P = prizeOf(s); for (let k = s - 1; !P && k >= 1; k--) P = prizeOf(k); if (!P) return 3; const pool = (Object.values(P).reduce((a, x) => a + x.total, 0) + Object.keys(TD).reduce((a, t) => { const c = commOf(t, s); return a + c.merch + c.invest + c.ads + c.stadium; }, 0)) * wgP(s); const R = squadRatings(s); const w = Object.values(R).reduce((a, L) => a + L.reduce((b, r) => b + wageW(r), 0), 0); return w ? pool / w : 3; }
 function wagesOf(s) {
   const A = (S.archive || []).find(x => x.s === s), ck = s + '|' + (A ? 'a' : 'l' + MOD_VER_SEASON + isPending(s));
   if (WAGE_C[ck]) return WAGE_C[ck];
   const k = wageScale(s), R = squadRatings(s), o = {}, W = {};
   const inc = t => { for (let q = s; q >= 1; q--) { const P = prizeOf(q); if (P) { const c = commOf(t, q); return (P[t] ? P[t].total : 0) + c.merch + c.invest + c.ads + c.stadium; } } const c = commOf(t, s); return (c.merch + c.invest + c.ads + c.stadium) * 1.6; };
   const top = new Set(A ? (A.table || []).map(r => r.team) : (S.teams || []));
-  Object.entries(R).forEach(([t, L]) => { W[t] = L.reduce((a, r) => a + wageW(r), 0); o[t] = Math.round(WAGE_A * W[t] * k + (1 - WAGE_A) * WAGE_P * inc(t)); if (!top.has(t)) o[t] = Math.min(o[t], Math.round(0.5 * inc(t))); }); /* 威超以外的球队：工资总额压在收入的一半以内（其他开销约占三成），撑得住才发 */
+  Object.entries(R).forEach(([t, L]) => { W[t] = L.reduce((a, r) => a + wageW(r), 0); o[t] = Math.round(wgA(s) * W[t] * k + (1 - wgA(s)) * wgP(s) * inc(t)); if (!top.has(t)) o[t] = Math.min(o[t], Math.round(0.5 * inc(t))); }); /* 威超以外的球队：工资总额压在收入的一半以内（其他开销约占三成），撑得住才发 */
   Object.values((S && S.pay) || {}).forEach(R => { if (o[R.t] != null && R.from <= s && s <= R.until && W[R.t]) o[R.t] = Math.max(0, Math.round(o[R.t] + (R.m - 1) * o[R.t] * wageW(R.r) / W[R.t])); });
   WAGE_C[ck] = o; Object.defineProperty(o, 'k', { value: k, enumerable: false }); Object.defineProperty(o, 'W', { value: W, enumerable: false }); return o;
 }
@@ -8923,7 +8926,7 @@ function finLedger(t, s) {
    赤字的球队，财力 45 以上的老板会注资补洞（最多补掉赤字的 40%）。避免有钱的越滚越多、穷的一直负债。 */
 function finBalAdj(t, s, L0, bal) { if (!ownOn(s)) return L0; const L = { ...L0, inc: { ...L0.inc }, exp: { ...L0.exp } }; const o = ownerAt(t, s);
   if (bal < 0 && L.exp['股东分红']) { const d = L.exp['股东分红']; L.exp['股东分红'] = 0; L.te -= d; L.net += d; } /* 球队负债时，私募老板这季不抽分红 */
-  if (bal > 1500) { const re = Math.round((bal - 1500) * 0.3); L.exp['盈余再投资'] = re; L.te += re; L.net -= re; }
+  if (bal > 1500) { let re = Math.round((bal - 1500) * 0.3); if (finxOn(s)) re = Math.min(re, Math.max(0, Math.round(L.net * 0.8))); /* 2026-12-02 起：只拿当季的盈余去再投资，不会因此变成赤字 */ if (re > 0) { L.exp['盈余再投资'] = re; L.te += re; L.net -= re; } }
   else if (bal < 0 && o && o.w >= 45) { const bail = Math.round(Math.min(-bal * 0.4, o.w * 5)); L.inc['老板注资'] = (L.inc['老板注资'] || 0) + bail; L.ti += bail; L.net += bail; }
   return L; }
 function finState() {
