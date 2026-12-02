@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = 'dd09b266a9';
+const VES_BUILD = 'b3cd563a2b';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -8425,9 +8425,13 @@ let LAST_PROF = null; /* 最近打开的球员资料：球探报告里的「返�
 /* 这名球员现在（本季）在哪支球队：威超名单 → 外赛区档案；都没有就是 null */
 function curClubOfPid(pid) { try { const us = new Set(Object.entries(UIDPID).filter(([, p]) => p === pid).map(([u]) => u).concat(PID_UID[pid] || [], 'H|' + pid)); for (const [t, L] of Object.entries(PDB)) if (TD[t] && (L || []).some(q => us.has(q.uid))) return t; const SQ = extSquadsAt(SEASON); for (const [c, L] of Object.entries(SQ)) if (L.some(q => us.has(q.uid))) return c; } catch (e) { } return null; }
 /* 效力过的球队（威超 + 次级 + 外赛区），连续同队的赛季并成一段：[[球队, 起, 迄, 出场, 进球, 助攻]] */
-function clubSpans(pid) { let rows = []; try { const PS = personSeasons(pid); rows = PS.concat(otherSeasons(pid, new Set(PS.map(x => x[0])))).filter(x => x[1] && x[1].team).sort((a, b) => a[0] - b[0]); } catch (e) { } const out = [];
-  rows.forEach(([q, r]) => { const L = out[out.length - 1]; if (L && L[0] === r.team && q <= L[2] + 1) { L[2] = q; L[3] += r.apps || 0; L[4] += r.g || 0; L[5] += r.a || 0; } else out.push([r.team, q, q, r.apps || 0, r.g || 0, r.a || 0]); }); return out; }
-function clubSpansHTML(pid) { const CS = clubSpans(pid); if (!CS.length) return ''; return `<div class="eyebrow" style="margin-bottom:6px">效力球队 · ${CS.length} 段</div><div class="tw" style="margin-bottom:14px"><table><thead><tr><th class="l">赛季</th><th class="l">球队</th><th class="l">联赛</th><th>联赛出场</th><th>进球</th><th>助攻</th></tr></thead><tbody>${CS.map(([t, a1, b1, ap, g, a]) => `<tr><td class="l mono">${SN(a1)}${b1 !== a1 ? '–' + SN(b1) : ''}</td><td class="l">${TD[t] ? `<span class="tname">${crest(t, 16)}<span>${esc(t)}</span></span>` : clubCell(t, 16)}</td><td class="l muted">${TD[t] ? (PYR_SET && PYR_SET.has && PYR_SET.has(t) ? '威伊士次级' : '威超') : esc(extTag(t) || '外赛区')}</td><td>${ap}</td><td>${g}</td><td>${a}</td></tr>`).join('')}</tbody></table></div>`; }
+function clubSpans(pid, pp) { let rows = []; try { if (pid != null) { const PS = personSeasons(pid); rows = PS.concat(otherSeasons(pid, new Set(PS.map(x => x[0])))).filter(x => x[1] && x[1].team).sort((a, b) => a[0] - b[0]); } } catch (e) { } const out = [];
+  /* 青训时期（2026-12-03）：在梯队的那几季，以及青训期间被卖到别队、还没在一线队踢联赛的那几季，都列出来并注明青训 */
+  try { const k = (pid != null && kidOfPid(pid)) || (pp && pp.acad && typeof ACAD_ID !== 'undefined' && ACAD_ID[pp.acad]) || null; if (k) { const have = new Set(rows.map(x => x[0])), s0 = Math.max(1, k.born + 15), Y = [];
+      for (let q = s0; q <= SEASON; q++) { if (have.has(q)) break; let st = null; try { st = kidWhere(k, q); } catch (e) { } if (!st || !st.team) break; if (st.at === 'acad' || ((st.at === 'first' || st.at === 'loan') && kAge(k, q) <= 20)) Y.push([q, { team: st.team, apps: 0, g: 0, a: 0, youth: st.at === 'loan' ? 2 : 1 }]); else break; }
+      rows = Y.concat(rows).sort((a, b) => a[0] - b[0]); } } catch (e) { }
+  rows.forEach(([q, r]) => { const L = out[out.length - 1], y = r.youth || 0; if (L && L[0] === r.team && L[6] === y && q <= L[2] + 1) { L[2] = q; L[3] += r.apps || 0; L[4] += r.g || 0; L[5] += r.a || 0; } else out.push([r.team, q, q, r.apps || 0, r.g || 0, r.a || 0, y]); }); return out; }
+function clubSpansHTML(pid, pp) { const CS = clubSpans(pid, pp); if (!CS.length) return ''; return `<div class="eyebrow" style="margin-bottom:6px">效力球队 · ${CS.length} 段</div><div class="tw" style="margin-bottom:14px"><table><thead><tr><th class="l">赛季</th><th class="l">球队</th><th class="l">联赛</th><th>联赛出场</th><th>进球</th><th>助攻</th></tr></thead><tbody>${CS.map(([t, a1, b1, ap, g, a, y]) => `<tr><td class="l mono">${SN(a1)}${b1 !== a1 ? '–' + SN(b1) : ''}</td><td class="l">${TD[t] ? `<span class="tname">${crest(t, 16)}<span>${esc(t)}</span></span>` : clubCell(t, 16)}${y ? ` <span class="chip" style="font-size:10px;padding:0 6px">${y === 2 ? '青训 · 租借' : '青训'}</span>` : ''}</td><td class="l muted">${y ? (y === 2 ? '租借（青训期）' : '青训梯队 / U21') : TD[t] ? (PYR_SET && PYR_SET.has && PYR_SET.has(t) ? '威伊士次级' : '威超') : esc(extTag(t) || '外赛区')}</td><td>${y ? '<span class="dim">–</span>' : ap}</td><td>${y ? '<span class="dim">–</span>' : g}</td><td>${y ? '<span class="dim">–</span>' : a}</td></tr>`).join('')}</tbody></table></div>`; }
 function openPlayer(team, name) { LAST_PROF = () => openPlayer(team, name);
   let p = (PDB[team] || []).find(x => x.name === name) || (FDB[team] || []).find(x => x.name === name) || ALL_PLAYERS.find(x => x.name === name && x.team === team) || loPeek(team).find(x => x.name === name);
   let xq = null; if (!p && !TD[team]) { try { xq = (extSquadsAt(SEASON)[team] || []).find(x => x.name === name); } catch (e) { } } /* 外赛区名单里有、球员库里没有的（梯队补位、历史外援、转出去的球员）：直接用名单上的资料（2026-12-01） */
@@ -8486,7 +8490,7 @@ function openPlayer(team, name) { LAST_PROF = () => openPlayer(team, name);
     })()); } catch (e) { return ''; } })()}${pid != null ? careerTotalHTML(pid) : ''}${TD[team] ? careerCompsHTML(pid) : ''}${intlCareerHTML(pid, p.uid)}${(() => { const car = careerAny(pid != null ? { uid: PID_UID[pid], pid } : p).row, club = careerAny(pid != null ? { uid: PID_UID[pid], pid } : p, team).row;
       const cell = (v, l) => `<div><b>${v}</b><span>${l}</span></div>`;
       return `<div><div class="eyebrow" style="margin-bottom:8px">生涯总计（所有联赛、杯赛 / 洲际赛和国家队）</div><div class="stats3">${cell(car.apps, '生涯出场')}${cell(car.g, '生涯进球')}${cell(car.a, '生涯助攻')}${cell(Math.max(p.tGP || 0, club.apps), '本队出场')}${cell(Math.max(p.tG || 0, club.g), '本队进球')}${cell(Math.max(p.tA || 0, club.a), '本队助攻')}</div></div>`; })()}` },
-      { label: '生涯', html: `${pid != null ? clubSpansHTML(pid) + transferHTML(pid) : ''}${scrTimelineHTML(p, team)}${wlCareerForPid(pid)}${preCareerHTML(pid)}` || '<div class="empty">还没有生涯纪录</div>' },
+      { label: '生涯', html: `${pid != null ? clubSpansHTML(pid, p) + transferHTML(pid) : clubSpansHTML(null, p)}${scrTimelineHTML(p, team)}${wlCareerForPid(pid)}${preCareerHTML(pid)}` || '<div class="empty">还没有生涯纪录</div>' },
       { label: '荣誉与故事', html: honours || '<div class="empty">还没有个人荣誉</div>' },
     ])}
   </div>`;
