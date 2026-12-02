@@ -3393,7 +3393,7 @@ function extZone(sh, i) { const n = k => ((CUPS.find(c => c.k === k) || {}).seat
   if (lgxOn(SEASON + 1)) return i < c1 ? 'z1' : i < c1 + c2 ? 'z2' : i < c1 + c2 + c3 ? 'z3' : ''; /* 新制：世联赛按外战积分不看名次，颜色只标全联赛事 */
   return i < Math.min(w, c1) ? 'z1' : i < c1 ? 'z1b' : i < c1 + c2 ? 'z2' : i < c1 + c2 + c3 ? 'z3' : ''; }
 function zone(i, n = 20) { return i < 4 ? 'z1' : i < 6 ? 'z2' : i < 7 ? 'z3' : i >= n - 3 ? 'zr' : ''; }
-const WL_MK = `<sup class="mono" style="margin-left:4px;font-size:10px;color:var(--accent)" title="按外战积分，目前在下季世联赛名额内">世</sup>`, WL_NOTE = `<p class="note" style="margin:6px 0 0">下季世联赛按各联赛名额，选外战积分（近 5 季）最高的球队，不看名次；标「世」的是目前排在名额内的球队，季末按最终外战积分确定。全联冠、全联杯、全协联仍按联赛名次。</p>`;
+const WL_MK = `<sup class="mono" style="margin-left:4px;font-size:10px;color:var(--accent)" title="按外战积分，目前在下季世联赛名额内">世</sup>`, WL_NOTE = `<p class="note" style="margin:6px 0 0">下季世联赛按各联赛名额，选本季外战积分最高的球队（只算这一季的洲际赛成绩），不看名次；同分看联赛名次。洲际赛季末才踢完，标「世」的是目前的预估，季末按本季外战积分确定。全联冠、全联杯、全协联仍按联赛名次。</p>`;
 const ZONE_LEGEND = `<div class="legend"><span style="--c:var(--z1)">全联冠</span><span style="--c:var(--z2)">全联杯</span><span style="--c:var(--z3)">全协联</span><span style="--c:var(--zr)">降级</span></div>`;
 
 /* ---------- Router ---------- */
@@ -5082,17 +5082,19 @@ function extTable(L, s) { if (s < 1) return clubsAt(L, 1).slice().sort((a, b) =>
    新进度从 S01、旧进度从下一个没开踢的赛季起（S.lgx），踢完的赛季不受影响 */
 /* 截至第 sl 季（含）近 5 季的外战积分（跟俱乐部排行榜的「外战积分」同一套算法） */
 const COEF_C = new Map();
+/* 某一季的外战积分（世联赛选队只看上一季，避免同几支球队长期霸占名额） */
+const coef1 = sl => { const A = rkArch(sl); return coefOfSeason(A && A.cups); };
 function coefThru(sl) { const key = sl + '|' + (sl >= SEASON ? playedRounds() + '|' + extDone() : '') + '|' + (S.archive || []).length + '|' + (S.reset || ''); if (COEF_C.has(key)) return COEF_C.get(key);
   const o = {}; for (let q = Math.max(1, sl - 4); q <= sl; q++) { const A = rkArch(q); const c = coefOfSeason(A && A.cups); for (const t in c) o[t] = (o[t] || 0) + c[t]; }
   if (COEF_C.size > 24) COEF_C.clear(); COEF_C.set(key, o); return o; }
 /* 第 s 季在这个联赛顶级踢球的球队（降级的不算） */
 function lgSetAt(sh, s) { try { let L; if (sh === '威超') L = s === SEASON ? S.teams : HS[s] ? HS[s].teams : null; else { const X = EXT_LEAGUES.find(x => x.short === sh); L = X ? clubsAt(X, s) : null; } return L && L.length ? new Set(L) : null; } catch (e) { return null; } }
-/* 世联赛：每个联赛按名额，选上季外战积分（近 5 季）最高的几队；同分看上季联赛名次 */
-function wlPick(order, n, s, inLg) { const co = coefThru(s - 1); let L = order.map((t, i) => ({ t, i, v: co[t] || 0 })); if (inLg && L.some(x => inLg.has(x.t))) L = L.filter(x => inLg.has(x.t)); return L.sort((a, b) => b.v - a.v || a.i - b.i).slice(0, n).map(x => x.t); }
+/* 世联赛：每个联赛按名额，选上季外战积分（只算上一季）最高的几队；同分看上季联赛名次 */
+function wlPick(order, n, s, inLg) { const co = coef1(s - 1); let L = order.map((t, i) => ({ t, i, v: co[t] || 0 })); if (inLg && L.some(x => inLg.has(x.t))) L = L.filter(x => inLg.has(x.t)); return L.sort((a, b) => b.v - a.v || a.i - b.i).slice(0, n).map(x => x.t); }
 /* 下季世联赛名单的预估（积分榜标色用）：按目前名次和截至本季的外战积分 */
 const WLP_C = new Map();
 function wlProj(sh, order) { const key = sh + '|' + SEASON + '|' + playedRounds() + '|' + extDone() + '|' + order.join(','); if (WLP_C.has(key)) return WLP_C.get(key); if (WLP_C.size > 30) WLP_C.clear();
-  const n = seatN(sh, '世联赛'), co = coefThru(SEASON), R = new Set(order.map((t, i) => ({ t, i, v: co[t] || 0 })).sort((a, b) => b.v - a.v || a.i - b.i).slice(0, n).map(x => x.t)); WLP_C.set(key, R); return R; }
+  const n = seatN(sh, '世联赛'), co = coef1(SEASON), R = new Set(order.map((t, i) => ({ t, i, v: co[t] || 0 })).sort((a, b) => b.v - a.v || a.i - b.i).slice(0, n).map(x => x.t)); WLP_C.set(key, R); return R; }
 function cupEntrants(s) {
   const prev = HS[s - 1] ? ranking(s - 1) : HS[s] ? HS[s].teams.slice().sort((a, b) => clubStrAt(b, s) - clubStrAt(a, s)) : S.teams.slice();
   const ext = {}; EXT_LEAGUES.forEach(L => ext[L.short] = L.name === LG_NAME && (extB() <= 1 || s > extB()) ? lgCupPool(s - 1) : extTable(L, s - 1));
@@ -6217,7 +6219,7 @@ function vCups() {
     <div class="tw"><table><thead><tr><th class="l">赛事</th><th>级别</th><th>球队数</th><th class="l">赛制</th><th class="l">席位</th></tr></thead><tbody>
     ${CUPS.map(c => `<tr><td class="l"><b>${esc(c.k)}</b></td><td><span class="chip ${TIER_CLS[c.tier]}">${c.tier} 级</span></td><td>${c.n}</td><td class="l muted" style="font-size:12px">${esc(c.note)}</td><td class="l muted" style="font-size:12px">${seats(c)}</td></tr>`).join('')}
     </tbody></table></div>
-    <p class="note" style="margin:10px 0 0">${lgxOn(SEASON) ? '世联赛：每个联赛按名额，选上季结束时外战积分（近 5 季）最高的球队，同分看联赛名次，降级球队不能参加。全联冠、全联杯、全协联按各联赛上季名次：威超第 1–4 名进全联冠，第 5–6 名进全联杯，第 7 名进全协联。' : '威超球队按上季名次取得席位：第 1–4 名进世联赛和全联冠，第 5–6 名进全联杯，第 7 名进全协联。外赛区球队按各自联赛上季名次分配。'}</p></div>
+    <p class="note" style="margin:10px 0 0">${lgxOn(SEASON) ? '世联赛：每个联赛按名额，选上季外战积分（只算上一季的洲际赛成绩）最高的球队，同分看联赛名次，降级球队不能参加。全联冠、全联杯、全协联按各联赛上季名次：威超第 1–4 名进全联冠，第 5–6 名进全联杯，第 7 名进全协联。' : '威超球队按上季名次取得席位：第 1–4 名进世联赛和全联冠，第 5–6 名进全联杯，第 7 名进全协联。外赛区球队按各自联赛上季名次分配。'}</p></div>
   <div class="panel"><div class="ph"><div><div class="eyebrow">This season</div><h2>${SN(SEASON)} 威超参赛球队</h2></div><span class="note">${lgxOn(SEASON) ? "世联赛看外战积分，其余看上季名次" : "按上季名次取得席位"}</span></div>
     <div class="grid g-2">${['世联赛', '全联冠', '全联杯', '全协联'].map(k => `<div><div class="eyebrow" style="margin-bottom:6px">${k} · 共 ${E[k].length} 队</div><div class="btns" style="gap:8px">${repr(k).map(t => tlink(t, 20)).join('')}</div><details style="margin-top:6px"><summary class="note" style="cursor:pointer">全部参赛队</summary><div class="btns" style="gap:6px;margin-top:6px">${E[k].map(t => `<span class="chip" style="font-size:11px">${esc(t)}${TD[t] ? '' : ' · ' + esc(LEAGUE_SHORT_OF(t))}</span>`).join('')}</div></details></div>`).join('')}</div></div>
   </section>`;
@@ -6371,7 +6373,7 @@ function extLeagueHTML(L) { const o = extSeason(L, SEASON), p = cupP(), md = ext
   return `<div class="panel"><div class="ph"><div><div class="eyebrow">${SN(SEASON)} · 第 ${md} / ${o.days.length} 轮</div><h2>${esc(L.name)}</h2></div><span class="note">${T.length} 队 · ${po ? '单循环 + 前 8 名季后赛' : o.split ? `双循环 ${o.split.at} 轮 + 分组（前 ${o.split.top.length} 名争冠、后 ${o.split.bot.length} 名保级，各再打双循环）` : '双循环'}${seatTxt ? ' · 下季名额：' + seatTxt : ''}</span></div>
     ${now}${prev}
     <div style="margin-top:10px">${homeExtFx(L, true)}</div>
-    <div class="grid g-main" style="margin-top:10px;align-items:start"><div><div class="eyebrow" style="margin-bottom:6px">积分榜</div><div class="tw" style="max-height:${T.length > 20 ? 520 : 9999}px;overflow:auto"><table><thead><tr><th>#</th><th class="l">球队</th><th>赛</th><th>胜</th><th>平</th><th>负</th><th>进</th><th>失</th><th>积分</th></tr></thead><tbody>${rows}</tbody></table></div><p class="note" style="margin:6px 0 0">${WPx ? `${po ? '蓝色：季后赛区' : '绿色：全联冠名额'}${kRel ? `；红色：降级区（最后 ${kRel} 名降到${esc(F.lo.name)}）` : ''}。下季世联赛 ${zA} 个名额选外战积分（近 5 季）最高的球队，不看名次，标「世」的目前在名额内；全联冠、全联杯、全协联按最终排名分配。` : `${po ? '蓝色：季后赛区' : `绿色：下季世联赛名额（${zA} 个）`}${kRel ? `；红色：降级区（最后 ${kRel} 名降到${esc(F.lo.name)}）` : ''}；按最终排名依次分配世联赛、全联冠、全联杯、全协联名额。`}</p>${bk}</div>
+    <div class="grid g-main" style="margin-top:10px;align-items:start"><div><div class="eyebrow" style="margin-bottom:6px">积分榜</div><div class="tw" style="max-height:${T.length > 20 ? 520 : 9999}px;overflow:auto"><table><thead><tr><th>#</th><th class="l">球队</th><th>赛</th><th>胜</th><th>平</th><th>负</th><th>进</th><th>失</th><th>积分</th></tr></thead><tbody>${rows}</tbody></table></div><p class="note" style="margin:6px 0 0">${WPx ? `${po ? '蓝色：季后赛区' : '绿色：全联冠名额'}${kRel ? `；红色：降级区（最后 ${kRel} 名降到${esc(F.lo.name)}）` : ''}。下季世联赛 ${zA} 个名额选本季外战积分（只算这一季）最高的球队，不看名次，标「世」的是目前的预估；全联冠、全联杯、全协联按最终排名分配。` : `${po ? '蓝色：季后赛区' : `绿色：下季世联赛名额（${zA} 个）`}${kRel ? `；红色：降级区（最后 ${kRel} 名降到${esc(F.lo.name)}）` : ''}；按最终排名依次分配世联赛、全联冠、全联杯、全协联名额。`}</p>${bk}</div>
       <div style="display:grid;gap:14px;align-content:start"><div><div class="eyebrow" style="margin-bottom:6px">射手榜</div>${board('g', '进球')}</div><div><div class="eyebrow" style="margin-bottom:6px">助攻榜</div>${board('a', '助攻')}</div></div></div></div>`; }
 /* 外赛区国内杯赛：本季各轮赛果（按周揭晓）+ 历届冠军 */
 function extDcHTML(L) { const D = EXT_DC[L.short]; if (!D) return ''; const p = cupP(), all = extDcAll(L, SEASON), ks = [D.sup, D.cup, D.lc].filter(Boolean);
