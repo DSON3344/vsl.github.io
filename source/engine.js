@@ -86,7 +86,7 @@ const ENGINE = (() => {
     const best = base.xi.reduce((m, x) => Math.max(m, x.rating), 0);
     const repl = (slot, minR) => {
       let bp = null, bv = -1e9;
-      pool.forEach(p => { if (usedB.has(p)) return; const v = p.rating + (p.yb || 0) * 1.5 - subCost(slot, p); if (v > bv) { bv = v; bp = p; } });
+      pool.forEach(p => { if (usedB.has(p)) return; const id = ctx.idle && ctx.idle[p.name]; const v = p.rating + (p.yb || 0) * 1.5 - subCost(slot, p) + (id >= 3 ? Math.min(3.5, (id - 2) * 0.7) : 0); if (v > bv) { bv = v; bp = p; } }); /* idle：很久没首发的轮换球员优先补上，保证基本上场时间 */
       if (!bp || (minR != null && bp.rating - fitCost(slot, bp) < minR)) return null;
       usedB.add(bp); return bp;
     };
@@ -98,6 +98,7 @@ const ENGINE = (() => {
         let pr = EN != null ? (EN < 62 ? 0.5 : EN < 68 ? 0.18 : EN < 74 ? 0.04 : 0.005) : st >= 4 ? 0.04 + 0.035 * (st - 4) : 0.012;
         if (x.line === 'GK') pr *= 0.12;
         if (x.rating >= best - 1) pr *= 0.7;
+        if (ctx.cong && x.line !== 'GK') pr = pr * (1 + 0.5 * Math.min(2, ctx.cong)) + (EN != null && EN < 80 ? 0.06 * Math.min(2, ctx.cong) : 0); /* 赛程密集（前后一周有杯赛）：主力轮换多一些 */
         if (EN != null && EN < 56 && x.line !== 'GK') why = 'tired'; /* 精力见底的主力一定轮换（有人可替时） */
         else if (rnd() < Math.min(0.5, pr)) why = 'rest';
       }
