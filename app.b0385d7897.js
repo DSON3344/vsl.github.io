@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '3073b4f347';
+const VES_BUILD = '62fcde5eab';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -1301,7 +1301,14 @@ const isProspect = k => k.age >= 15 && k.age <= 20 && k.rating < 88 && k.pot >= 
 // 外赛区之间的转会（S18 起由系统推算）：能力明显高过球队的年轻球员被强队买走，老将去实力较弱的球队
 /* 转会用的球队实力：照外赛区目标强度排强弱（五大联赛已按现实排序），再扣掉该联赛的平均差，数值尺度跟球员能力一致 */
 let XW_OFF = null; const xwStr = c => { const X = EXT_CLUB[c]; if (!X) return 70; try { if (XW_OFF == null) { const v = EXT_LEAGUES.flatMap(L => L.clubs.map(([k]) => EXT_CLUB[k] ? extShift(k) : 0)); XW_OFF = v.reduce((a, b) => a + b, 0) / Math.max(1, v.length); } return X.str + extShift(c) - XW_OFF; } catch (e) { return X.str; } };
-function extWindow(s, log) {
+/* 外赛区之间的转会一旦发生就记下来（S.xwin[季] = 每笔「m/b + 球员 ID > 去向」）：之后重开网站照记录重放，不再重新推算。
+   以前每次开网站都从 S18 重新推算一遍，前面的赛季只要有一点点不同（多一个青训球员、少一个人），后面整串转会都会变，已经踢完的赛季外赛区名单跟着变 */
+function extWindow(s, log) { const W = S && S.xwin && S.xwin[s]; if (W && s < SEASON) return extWindowReplay(s, log, W); const rec = []; extWindow0(s, log, rec); if (S && s < SEASON) { S.xwin = S.xwin || {}; S.xwin[s] = rec; } }
+function extWindowReplay(s, log, W) { const ns = s + 1, idx = new Map(); Object.keys(FDB).forEach(c => (FDB[c] || []).forEach(p => { if (p && p.uid) idx.set(p.uid, c); }));
+  W.forEach(e => { const k = e.charAt(0), i = e.lastIndexOf('>'), uid = e.slice(1, i), to = e.slice(i + 1), c = idx.get(uid); if (!c || c === to || !FDB[to]) return; const L = FDB[c], j = L.findIndex(q => q.uid === uid); if (j < 0) return;
+    const p = L.splice(j, 1)[0]; FDB[to].push(p); p.team = to; (p.stints = p.stints || [[c, -99]]).push([to, ns]); idx.set(uid, to);
+    if (k === 'm') { const a = pAge(p, s); let r = p.rating; try { r = growthOf(p).at(a); } catch (x) { } log.push({ uid, name: p.name, pos: p.pos, age: a, rating: r, from: c, to, fee: valueM(r, a), free: false, ext: 1, xx: 1 }); } }); }
+function extWindow0(s, log, rec) {
   const ns = s + 1, rnd = seeded('xw|' + s), clubs = Object.keys(EXT_CLUB).filter(c => FDB[c]);
   const moved = new Set(), OUT = {}, INN = {};
   clubs.forEach(c => (FDB[c] || []).slice().forEach(p => {
@@ -1316,9 +1323,9 @@ function extWindow(s, log) {
     if (!to || (FDB[to] || []).some(q => q.name === p.name)) return; OUT[c] = (OUT[c] || 0) + 1; INN[to] = (INN[to] || 0) + 1;
     /* 换回来的人要配得上原队（2026-11-27 修）：之前固定换回对方同位置最弱的人，豪门卖一个老将给弱队，就换回一个 58 分的弱队新秀，几季下来豪门名单全是这种人 */
     const line = ENGINE.LINE(p.pos), rNow = q => { try { return growthOf(q).at(pAge(q, s)); } catch (e) { return q.rating || 0; } }, back = (FDB[to] || []).filter(q => ENGINE.LINE(q.pos) === line && !moved.has(q) && typeof q.age0 === 'number' && pAge(q, s) <= 33).map(q => [q, rNow(q)]).filter(([, v]) => v >= str - 7 && v <= str + 3).sort((u, v) => Math.abs(u[1] - (str - 3)) - Math.abs(v[1] - (str - 3)))[0]?.[0];
-    FDB[c].splice(FDB[c].indexOf(p), 1); FDB[to].push(p); p.team = to; (p.stints = p.stints || [[c, -99]]).push([to, ns]); moved.add(p);
+    FDB[c].splice(FDB[c].indexOf(p), 1); FDB[to].push(p); p.team = to; (p.stints = p.stints || [[c, -99]]).push([to, ns]); moved.add(p); if (rec && p.uid) rec.push('m' + p.uid + '>' + to);
     log.push({ uid: p.uid, name: p.name, pos: p.pos, age: a, rating: r, from: c, to, fee: valueM(r, a), free: false, ext: 1, xx: 1 });
-    if (back && !(FDB[c] || []).some(q => q.name === back.name)) { FDB[to].splice(FDB[to].indexOf(back), 1); FDB[c].push(back); back.team = c; (back.stints = back.stints || [[to, -99]]).push([c, ns]); moved.add(back); }
+    if (back && !(FDB[c] || []).some(q => q.name === back.name)) { FDB[to].splice(FDB[to].indexOf(back), 1); FDB[c].push(back); back.team = c; (back.stints = back.stints || [[to, -99]]).push([c, ns]); moved.add(back); if (rec && back.uid) rec.push('b' + back.uid + '>' + c); }
   }));
 }
 // 转会窗（第 s 季结束后）：合同到期的球员多数续约、部分自由转会；比球队强很多的球星也可能被买走
@@ -10682,7 +10689,7 @@ function rewindTo(s) {
   Object.entries(S.pfLog || {}).forEach(([k, L]) => { if (num(k) < s || (S.pfD && S.pfD[k])) return; (L || []).forEach(x => { if (T.pf && T.pf[x[0]] != null) { T.pf[x[0]] -= x[3]; if (!T.pf[x[0]]) delete T.pf[x[0]]; } }); }); /* 旧进度没有完整记录，只能按记下来的部分扣 */
   Object.keys(T.kpf || {}).forEach(id => { T.kpf[id] = (T.kpf[id] || []).filter(e => e[0] <= s); if (!T.kpf[id].length) delete T.kpf[id]; });
   Object.keys(T.acadDec || {}).forEach(id => { T.acadDec[id] = (T.acadDec[id] || []).filter(e => !(e.s >= s)); });
-  ['released', 'demoted'].forEach(k => Object.keys(T[k] || {}).forEach(id => { if (T[k][id] && T[k][id].s >= s) delete T[k][id]; })); Object.keys(T.fa || {}).forEach(id => { if (T.fa[id].s > s) delete T.fa[id]; }); Object.keys(T.xlStr || {}).forEach(k => { if (+k >= s) delete T.xlStr[k]; }); if (T.chb && T.chb.s > s) delete T.chb; Object.keys(T.cdev || {}).forEach(k => { if (+k >= s) delete T.cdev[k]; }); /* 自由球员记录：回到的赛季之后才出现的删掉 */
+  ['released', 'demoted'].forEach(k => Object.keys(T[k] || {}).forEach(id => { if (T[k][id] && T[k][id].s >= s) delete T[k][id]; })); Object.keys(T.fa || {}).forEach(id => { if (T.fa[id].s > s) delete T.fa[id]; }); Object.keys(T.xlStr || {}).forEach(k => { if (+k >= s) delete T.xlStr[k]; }); Object.keys(T.xwin || {}).forEach(k => { if (+k >= s) delete T.xwin[k]; }); if (T.chb && T.chb.s > s) delete T.chb; Object.keys(T.cdev || {}).forEach(k => { if (+k >= s) delete T.cdev[k]; }); /* 自由球员记录：回到的赛季之后才出现的删掉 */
   Object.keys(T.bids || {}).forEach(k => { const m = /[ws](\d+)$/.exec(k); if (m && +m[1] >= s) delete T.bids[k]; });
   ['relFee', 'yup', 'pre1', 'mkInbox'].forEach(k => { if (Array.isArray(T[k])) T[k] = T[k].filter(x => !(x && typeof x === 'object' && x.s >= s)); });
   ['lgp', 'u21', 'u21x', 'cstr', 'sqLog'].forEach(k => { if (T[k] && T[k].s != null && T[k].s >= s) delete T[k]; });
