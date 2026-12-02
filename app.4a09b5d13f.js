@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '1ddd219fc5';
+const VES_BUILD = '27fdad27cb';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -8934,6 +8934,7 @@ function mktBuyers(p, t, C, relax) { MKP_NAT = p && p.nat; /* 记下正在找下
 let MKP_NAT = null;
 function mktPick(list, rnd, C) { if (!list.length) return null; const nat = MKP_NAT; const w = list.map(t2 => (TD[t2] ? Math.pow(Math.max(1, C.str[t2] - 68), 2) * (S.teams.includes(t2) ? 2 : 1) : 60) * (tid(t2).asia && nat ? (EAST_ASIA.has(nat) ? 5 : ASIA_NATS.has(nat) ? 3 : 0.35) : 1) * (nat && WA_NAT_SET.has(nat) && waClubAt(t2, SEASON) ? 6 : 1)); let x = rnd() * w.reduce((a, b) => a + b, 0), k = 0; for (; k < list.length - 1; k++) { x -= w[k]; if (x <= 0) break; } return list[k]; }
 // 球员对买方的转会意愿：球队实力、能不能踢上主力、球队成绩、外赛区、在原队的年数
+let WG_LAST = null; /* willOf 最后一次的号召力门槛结果（high / low），报价上记成 o.wg */
 function willOf(p, from, to, C) {
   const r = C.ratN(p), a = C.ageN(p); let w = 0.5;
   const sf = TD[from] ? (C.str[from] != null ? C.str[from] : 80) : ((EXT_CLUB[from] || {}).str || 80), st = TD[to] ? (C.str[to] != null ? C.str[to] : 80) : ((EXT_CLUB[to] || {}).str || 80);
@@ -8948,13 +8949,17 @@ function willOf(p, from, to, C) {
   if (a <= 23 && st >= sf + 3) w += 0.12; // 年轻球员想去豪门发展
   { const rl = relOf(from, to, C.str); if (rl === 'rival') w -= 0.3; else if (rl === 'comp') w -= 0.06; } // 去死敌 / 竞争对手，球员也有顾虑
   if (p.youth || p.acad) w -= 0.08;
-  if (TD[to] && cattrOn(SEASON)) { const X = cAttr(coachOf(to)); if (X) w += (X.app - 75) * 0.006; } /* 主帅号召力 */
+  WG_LAST = null; if (TD[to] && cattrOn(SEASON)) { const X = cAttr(coachOf(to)); if (X) { const star = r >= Math.max(84, st + 5) && st < sf; /* 大牌球星往下走：买方比原队弱，球员又明显比买方强 */
+      if (!star) w += (X.app - 75) * 0.006; /* 一般球员：号召力小幅加减 */
+      else if (X.app >= 88) { w += 0.3; WG_LAST = 'high'; } /* 号召力高：球星愿意追随，往弱队走的顾虑大部分抵消（报价还是要合理） */
+      else if (X.app < 78) { w = Math.min(w, 0.15); WG_LAST = 'low'; } /* 号召力低：球星不来，报价再高也没用 */ } }
   w += (ghash('will|' + p.uid + '|' + to) - 0.5) * 0.16;
+  if (WG_LAST === 'low') w = Math.min(w, 0.15);
   return Math.max(0.05, Math.min(0.95, Math.round(w * 100) / 100));
 }
 const WILL_MIN = 0.45;
 // 当前意愿：买方每加一次价、报价高出身价越多（意味着薪资更高），球员越愿意去
-const willNow = o => o.will == null ? null : Math.max(0.05, Math.min(0.95, o.will + Math.max(0, (o.round || 1) - 1) * 0.05 + Math.max(0, Math.min(0.25, (o.fee / Math.max(1, o.v) - 1) * 0.6))));
+const willNow = o => o.will == null ? null : o.wg === 'low' ? Math.min(0.15, o.will) : Math.max(0.05, Math.min(0.95, o.will + Math.max(0, (o.round || 1) - 1) * 0.05 + Math.max(0, Math.min(0.25, (o.fee / Math.max(1, o.v) - 1) * 0.6)))); /* 主帅号召力低、球星不来：加价、再谈都没用 */
 // 球员对某支球队的重要性（卖方：在队里的地位；买方：来了能不能当主力、补不补到高优先级位置）
 function importanceOf(p, t, side) {
   if (!p || !TD[t]) return '';
@@ -8986,7 +8991,7 @@ function nfsToggle(t, key) { S.nfs = S.nfs || {}; const M = S.nfs[t] = S.nfs[t] 
   MOD_VER++; save(); render(); }
 function mktOffer(MK, p, t, to, C, rnd, lo, hi) {
   const a = C.ageN(p), r = C.ratN(p), v = valueM(r, a), fee = Math.max(1, Math.round(v * (lo + rnd() * (hi - lo)))), max = Math.max(fee, Math.round(v * (1.08 + rnd() * 0.42)));
-  const o = { id: 'o' + (MK.seq = (MK.seq || 0) + 1), uid: p.uid, pid: UIDPID[p.uid] ?? (String(p.uid).startsWith('H|') ? +String(p.uid).slice(2) : null), name: p.name, pos: p.pos, a, r, v, from: t, to, fee, max, round: 1, st: 'p', log: [], will: willOf(p, t, to, C) };
+  const o = { id: 'o' + (MK.seq = (MK.seq || 0) + 1), uid: p.uid, pid: UIDPID[p.uid] ?? (String(p.uid).startsWith('H|') ? +String(p.uid).slice(2) : null), name: p.name, pos: p.pos, a, r, v, from: t, to, fee, max, round: 1, st: 'p', log: [], will: willOf(p, t, to, C), wg: WG_LAST || undefined };
   nfsApply(o); if (scrLockedUid(p.uid) || keepUid(p.uid) || t === to) { o.st = 'x'; return o; } /* 买自己队的人（租借中的青训球员常见）不成立 */ MK.offers.push(o); return o;
 }
 // 从外赛区买人：引援计划里有高优先级位置的球队，去外赛区找合适的球员（豪门只要 27 岁以下的）。S01–S17 也有
@@ -9545,7 +9550,7 @@ function winGen() {
       const v = valueM(pick.p.rating, pick.p.age || 26), fee = Math.round(v * (1.15 + rnd() * 0.25));
       if (TD[e.t] && !canAfford(e.t, fee)) return;
       const o = { id: 'w' + (++MK.seq), uid: pick.p.uid, pid: UIDPID[pick.p.uid] ?? (String(pick.p.uid).startsWith('H|') ? +String(pick.p.uid).slice(2) : null), name: pick.p.name, pos: pick.p.pos, a: pick.p.age, r: pick.p.rating, v, from: pick.t2, to: e.t, fee, max: Math.round(fee * (1.1 + rnd() * 0.3)), round: 1, st: 'p', log: [], need: g.name, ext: pick.ext ? 1 : 0 };
-      o.will = willOf(pick.p, pick.t2, e.t, C); o.sys = (pick.ext ? rnd() < 0.7 : !pick.key && fee >= v * 1.1 && rnd() < 0.75) && willNow(o) >= WILL_MIN; nfsApply(o); MK.offers.push(o);
+      o.will = willOf(pick.p, pick.t2, e.t, C); if (WG_LAST) o.wg = WG_LAST; o.sys = (pick.ext ? rnd() < 0.7 : !pick.key && fee >= v * 1.1 && rnd() < 0.75) && willNow(o) >= WILL_MIN; nfsApply(o); MK.offers.push(o);
     });
   });
   save(); return MK;
