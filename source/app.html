@@ -4948,11 +4948,13 @@ function xsqSnap(M) { const out = {}; Object.keys(M).sort().forEach(c => { const
 function xsqApply(M, snap) { Object.entries(M).forEach(([c, L0]) => { const e = snap[c]; if (!e) return; const L = xsqSort(L0); if (xsqSig(L) !== e[0] || e[1].length !== L.length * 2) return; L.forEach((q, i) => { q.r = e[1].charCodeAt(i * 2) - 48; const pc = e[1].charCodeAt(i * 2 + 1) - 48; if (pc < 40 && XSQ_POS[pc]) { q.pos = XSQ_POS[pc]; q.line = ENGINE.LINE(q.pos); } }); }); }
 function extSquadsAt(s) { const key = s + '|' + saltOf(s) + '|' + (S && S.reset || '') + '|' + TRANSFERS.length + '|' + (S.archive || []).length; if (EXT_SQ_C && EXT_SQ_C.key === key) return EXT_SQ_C.M; const M = {}, TDU = tdUidsAt(s);
   let VA = []; try { VA = vesAbroad(); } catch (e) { console.error(e); }
-  const SEEN = new Set(); EXTP.concat(synthExt(), synthActive(s), VA).forEach(p => { if (typeof p.age0 !== 'number' && p.sa == null) return; if (p.uid) { if (SEEN.has(p.uid)) return; SEEN.add(p.uid); } /* 同一名球员只列一次 */ if (TDU.has(p.uid) || (!p.synth && !p.vesOut && tdJoined(p.uid, s))) return; /* 从威超出去的（vesOut）照他的 stints 判断这季在哪：在威超的那几季 clubAt 会是威超球队，下面就排除 */ /* 历史外援被威超球队买走的那季，不再同时出现在外赛区名单 */ const c = p.synth ? (p.stints && p.stints[0] ? (p.stints[0][1] <= s ? p.stints[0][0] : null) : p.team) : clubAt(p, s); if (!c || TD[c] || !EXT_CLUB[c]) return; if (RET_S[p.uid] != null && s > RET_S[p.uid]) return; const a = pAge(p, s); if (a < 17 || (p.synth && a > 34)) return;
-    if (!p.kid && lgxOn(s) && typeof ACAD_ID !== 'undefined' && String(p.uid || '').startsWith('K|')) { const k0 = ACAD_ID[String(p.uid).slice(2)]; if (k0 && kidRetired(k0, s)) return; } /* 2026-12-02 起：青训 / 剧本球员到龄退役后，外赛区名单也不再有他 */
-    let r; if (p.kid) { if (kidRetired(p.kid, s)) return; try { r = kidRating(p.kid, s); } catch (e) { r = p.rating; } } else { try { r = s >= p.s0 ? growthOf(p).at(a) : growthOf(p).past(a); } catch (e) { r = p.rating; } if (p.vesOut && s > ((p.stints[1] || [])[1] || 0) && retiresAt(p, a, r)) return; } /* 刚转去的那季至少踢一季再退役 */ (M[c] = M[c] || []).push({ uid: p.uid, name: p.name, pos: p.pos, line: ENGINE.LINE(p.pos), r, p }); });
+  const SEEN = new Set(), KRM = {}; EXTP.concat(synthExt(), synthActive(s), VA).forEach(p => { if (typeof p.age0 !== 'number' && p.sa == null) return; if (p.uid) { if (SEEN.has(p.uid)) return; SEEN.add(p.uid); } /* 同一名球员只列一次 */ if (TDU.has(p.uid) || (!p.synth && !p.vesOut && tdJoined(p.uid, s))) return; /* 从威超出去的（vesOut）照他的 stints 判断这季在哪：在威超的那几季 clubAt 会是威超球队，下面就排除 */ /* 历史外援被威超球队买走的那季，不再同时出现在外赛区名单 */ const c = p.synth ? (p.stints && p.stints[0] ? (p.stints[0][1] <= s ? p.stints[0][0] : null) : p.team) : clubAt(p, s); if (!c || TD[c] || !EXT_CLUB[c]) return; if (RET_S[p.uid] != null && s > RET_S[p.uid]) return; const a = pAge(p, s); if (a < 17 || (p.synth && a > 34)) return;
+    let kr = false; if (!p.kid && lgxOn(s) && typeof ACAD_ID !== 'undefined' && String(p.uid || '').startsWith('K|')) { const k0 = ACAD_ID[String(p.uid).slice(2)]; if (k0 && kidRetired(k0, s)) kr = true; } /* 2026-12-02 起：青训 / 剧本球员到龄退役后，外赛区名单也不再有他（已经踢完的赛季照当季存下的名单快照，见下面） */
+    let r; if (p.kid) { if (kidRetired(p.kid, s)) return; try { r = kidRating(p.kid, s); } catch (e) { r = p.rating; } } else { try { r = s >= p.s0 ? growthOf(p).at(a) : growthOf(p).past(a); } catch (e) { r = p.rating; } if (p.vesOut && s > ((p.stints[1] || [])[1] || 0) && retiresAt(p, a, r)) return; } /* 刚转去的那季至少踢一季再退役 */ (kr ? (KRM[c] = KRM[c] || []) : (M[c] = M[c] || [])).push({ uid: p.uid, name: p.name, pos: p.pos, line: ENGINE.LINE(p.pos), r, p }); });
+  const A0 = s < SEASON ? (S.archive || []).find(x => x.s === s) : null, pre = {}; if (A0 && A0.xsq) Object.keys(KRM).forEach(c => { pre[c] = (M[c] || []).slice(); });
   try { extFill(M, s); } catch (e) { console.error(e); }
-  if (s < SEASON) { const A = (S.archive || []).find(x => x.s === s); if (A && A.xsq) try { xsqApply(M, A.xsq); } catch (e) { console.error(e); } } /* 已经踢完的赛季：能力、位置照当季的快照 */
+  if (A0 && A0.xsq) Object.keys(KRM).forEach(c => { const e = A0.xsq[c]; if (!e || xsqSig(xsqSort(M[c] || [])) === e[0]) return; try { const M2 = { [c]: pre[c].concat(KRM[c]) }; extFill(M2, s); if (M2[c] && xsqSig(xsqSort(M2[c])) === e[0]) M[c] = M2[c]; } catch (x) { console.error(x); } }); /* 这季是用旧规则踢的（存下的名单里还有他）：照当时的名单 */
+  if (s < SEASON) { const A = A0; if (A && A.xsq) try { xsqApply(M, A.xsq); } catch (e) { console.error(e); } } /* 已经踢完的赛季：能力、位置照当季的快照 */
   EXT_SQ_C = { key, M }; return M; }
 /* 外赛区顶级联赛球队名单补到 26 人（2026-11-29）：门将 3、后卫 8、中场 9、前锋 6，哪一线不够就用梯队球员补上。
    每个补位的人是固定的一个人（固定编号），18 岁进一线队、踢 14 季到 31 岁，之后由下一个梯队球员接替；能力按球队实力和年龄走 */
@@ -8929,7 +8931,10 @@ function otherSeasons(pid, have) {
 function careerHTML(pid, pp) {
   let rows0 = [], oth = [];
   if (pid != null) { rows0 = personSeasons(pid); const have = new Set(rows0.map(x => x[0])); oth = otherSeasons(pid, have); }
-  else if (pp && pp.stints) { for (let q = 1; q <= SEASON; q++) { let row = null; try { row = extRealRow(pp, q); } catch (e) { } if (row && row.apps) oth.push([q, row]); } }
+  else if (pp) { /* 还没有档案编号的球员（例如本季刚从外赛区买来）：本季威超数据按 ID 找，外赛区的照他的经历 */
+    try { const lv = pp.uid && liveStats().find(x => x.uid === pp.uid); if (lv && lv.apps) rows0.push([SEASON, lv]); else if (pp.team && TD[pp.team] && !S.teams.includes(pp.team)) { const w = t2Row(SEASON, pp.team, pp.name); if (w && w.apps) { w.lg = '威冠联赛'; oth.push([SEASON, w]); } } } catch (e) { }
+    if (pp.stints) { const have = new Set(rows0.concat(oth).map(x => x[0])); for (let q = 1; q <= SEASON; q++) { if (have.has(q)) continue; let row = null; try { row = extRealRow(pp, q); } catch (e) { } if (row && row.apps) oth.push([q, row]); } }
+    if (!rows0.length && !oth.length) return ''; }
   else return '';
   const rows = rows0.concat(oth).sort((x, y) => x[0] - y[0]);
   if (!rows.length) return `<div><div class="eyebrow" style="margin-bottom:8px">逐季记录</div><div class="empty">还没有出场记录</div></div>`;
