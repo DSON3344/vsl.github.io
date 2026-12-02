@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '56b5d32ceb';
+const VES_BUILD = 'c3555354a7';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -10773,7 +10773,11 @@ function autoStep(now) { const C = AUTO_C(); if (!C.on || WEB.ro) return false; 
   if (C.sqK !== 'sum' + SEASON && mktActive() && !mktLate()) { C.sqK = 'sum' + SEASON; AUTO_SUM = true; return true; } /* 夏窗：交给 autoRun 分段做（夏窗转会要算十几二十秒，一口气做会卡住网页） */
   const end = autoEnd(); if (now < end + C.Sm) { return false; }
   QUIET_END = true; try { maybeEndSeason(true); } finally { QUIET_END = false; } C.an = { s: SEASON, base: 0, t: end + C.Sm }; return true; }
-async function autoRun(force) { if (AUTO_BUSY || REST_RUN || AUTO || !S || !S.auto || !S.auto.on) return 0; if (!force && !autoCan()) return 0; if (M && (M.phase === 'live' || M.phase === 'rolling')) return 0; /* 正在看直播时先不打扰，看完再补 */
+/* 关掉全自动时，已经开球的比赛照样按时间踢完（终场后计入积分榜），之后才停；还没开球的场次改回手动 */
+function autoDrain() { if (!S || !S.auto || S.auto.on || AUTO || AUTO_BUSY || (M && (M.phase === 'live' || M.phase === 'rolling')) || (WEB.on && WEB.ro) || !autoCan()) return 0; const nr = nextRound(); if (nr < 0) return 0; const Rr = S.fx[nr], now = Date.now(), rv = [];
+  Rr.forEach(m => { if (!m.r && m.pr && m.ko + m.du <= now) { simFx(m, nr); rv.push(m); } }); if (!rv.length) return 0;
+  DIRTY.add(nr); MOD_VER++; if (Rr.every(m => m.r)) postRound(nr); save(); try { render(); } catch (e) { } toast(rv.length === 1 ? `终场：${rv[0].h} ${rv[0].r.hg}:${rv[0].r.ag} ${rv[0].a}` : `${rv.length} 场比赛已经踢完，赛果已计入积分榜`); return rv.length; }
+async function autoRun(force) { if (S && S.auto && !S.auto.on) { try { autoDrain(); } catch (e) { console.error(e); } return 0; } if (AUTO_BUSY || REST_RUN || AUTO || !S || !S.auto || !S.auto.on) return 0; if (!force && !autoCan()) return 0; if (M && (M.phase === 'live' || M.phase === 'rolling')) return 0; /* 正在看直播时先不打扰，看完再补 */
   if (!force && WEB.on && nextDue()) { try { const r = await webFetch(WEB.etag ? { 'If-None-Match': WEB.etag } : {}); if (r && !r.same && r.state && r.state.s && (r.state.s.updated || 0) > (S.updated || 0)) return 0; } catch (e) { } } /* 先看云端是不是已经被别的设备（或后台任务）推进了，免得两边各踢一次 */
   AUTO_BUSY = true; AUTO_REV = []; let n = 0; try { for (let k = 0; k < 600; k++) { if (!autoStep(Date.now())) break; n++; if (AUTO_SUM) { AUTO_SUM = false; await uiYield(); try { autoSquad('sum'); } catch (e) { console.error(e); } try { await autoMarketA(false); } catch (e) { console.error(e); } } if (n % 3 === 0) await uiYield(); } } finally { AUTO_BUSY = false; AUTO_SUM = false; }
   if (n) { save(); try { render(); } catch (e) { } const rv = AUTO_REV.slice(); toast(n <= 2 && rv.length === 1 ? `终场：${rv[0].h} ${rv[0].r.hg}:${rv[0].r.ag} ${rv[0].a}` : n <= 2 && rv.length > 1 ? `${rv.length} 场比赛已经踢完，赛果已计入积分榜` : n <= 2 && !rv.length ? '新一轮比赛开始了，按开球时间一场一场踢' : `全自动模拟：补上了 ${n} 步（比赛 / 转会窗）`); }
@@ -11011,7 +11015,7 @@ document.addEventListener('click', e => {
     const nr = nextRound(); if (!was || !C.an || C.an.s !== SEASON) C.an = { s: SEASON, base: nr < 0 ? 38 : nr, t: Date.now() + 60000 }; else if (nr >= 0) C.an = { s: SEASON, base: nr, t: Math.max(Date.now() + 60000, Math.min(autoT(nr), Date.now() + C.R)) };
     if (nr < 0) C.an = { s: SEASON, base: 38, t: Date.now() - 37 * C.R - C.R + 60000 - C.Sm }; /* 赛季已经踢完：夏窗 1 分钟后结束 */
     save(); $('#dlg').close(); render(); toast(was ? '已套用新设定' : '全自动模拟已开启'); return; }
-  if (act === 'autoOff') { const C = AUTO_C(); C.on = false; if (C.prevMkt) { const c = mktCfg(); c.auto = C.prevMkt.auto; C.prevMkt = null; } save(); $('#dlg').close(); render(); toast('全自动模拟已关闭，恢复手动'); return; }
+  if (act === 'autoOff') { const C = AUTO_C(); C.on = false; let nLive = 0; { const nr = nextRound(), now = Date.now(); if (nr >= 0) S.fx[nr].forEach(m => { if (m.r || !m.pr) return; if (now < m.ko) { delete m.pr; delete m.ko; delete m.du; } else nLive++; }); DIRTY.add(Math.max(0, nr)); MOD_VER++; } /* 还没开球的改回手动；已经开球的踢完才停 */ if (C.prevMkt) { const c = mktCfg(); c.auto = C.prevMkt.auto; C.prevMkt = null; } save(); $('#dlg').close(); render(); toast(nLive ? `全自动模拟已关闭：正在踢的 ${nLive} 场会踢完、计入积分榜，其余比赛恢复手动` : '全自动模拟已关闭，恢复手动'); return; }
   if (act === 'autoGo') { $('#dlg').close(); return autoSimTo(SEASON + (+el.dataset.n)); }
   if (act === 'calendar') return openCalendar();
   if (act === 'newsAll') { newsAll = !newsAll; return render(); }
