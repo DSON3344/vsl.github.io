@@ -179,7 +179,7 @@ select,input[type=search]{background:var(--bg-2);border:1px solid var(--line-2);
 .crest{object-fit:contain;flex-shrink:0;display:block}
 .tname{display:flex;align-items:center;gap:9px;min-width:0}
 .tname span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-a.lnk,button.lnk{background:none;border:0;padding:0;color:inherit;text-align:left;cursor:pointer}
+a.lnk,button.lnk{background:none;border:0;padding:0;color:inherit;text-align:left;cursor:pointer}.alink{cursor:pointer;text-decoration:underline dotted rgba(var(--tint),.28);text-underline-offset:3px}.alink:hover{color:var(--accent-2);text-decoration-color:currentColor}
 button.lnk:hover span,a.lnk:hover{color:var(--accent-2)}
 
 /* tables */
@@ -615,7 +615,7 @@ body.busy-sim .ovhero .btns .btn{pointer-events:none;opacity:.5}
 </style>
 <link rel="preload" as="script" href="lib.f79ba5f694.js">
 <link rel="preload" as="script" href="lib.95b0006ed9.js">
-<link rel="preload" as="script" href="app.5bfba5c4eb.js">
+<link rel="preload" as="script" href="app.bc5d948393.js">
 </head>
 <body>
 
@@ -655,7 +655,7 @@ body.busy-sim .ovhero .btns .btn{pointer-events:none;opacity:.5}
 
 <script src="lib.f79ba5f694.js" defer></script>
 <script src="lib.95b0006ed9.js" defer></script>
-<script id="vesMain" type="text/ves" data-src="app.5bfba5c4eb.js"></script>
+<script id="vesMain" type="text/ves" data-src="app.bc5d948393.js"></script>
 <script>
 /* 先读 IndexedDB 里的往季存档，再执行主程序（主程序开场就要同步读存档） */
 (function () { let done = false, early = false;

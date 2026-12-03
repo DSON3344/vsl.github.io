@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '4cc1e3d77a';
+const VES_BUILD = 'fa60cd1dfb';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -2911,7 +2911,29 @@ function plFill() { if (typeof ACAD_ID === 'undefined' || PLF_N === EXTP.length)
     if (!p[2]) { const u = PID_UID[pid] || '', c = u.startsWith('X|') ? u.split('|')[1] : null, st = (c && EXT_CLUB[c] && EXT_CLUB[c].style) || 'en', L = STYLE_NATS[st] || STYLE_NATS.en; p[2] = L[Math.floor(h('nat') * L.length)]; } }); }
 /* 保险：表格里万一漏了某项数据，不要显示 undefined / NaN（数字格显示 0，百分比和小数显示 –） */
 const UNDEF_RE = /^\s*(undefined|NaN|null)(%|\s*分钟|')?\s*$/;
-function scrubUndef(root) { if (!root) return; const W = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), L = []; let n; while ((n = W.nextNode())) { const v = n.nodeValue; if (v && v.length < 20 && UNDEF_RE.test(v)) L.push(n); } L.forEach(t => { const m = t.nodeValue.match(UNDEF_RE); t.nodeValue = m[1] === 'NaN' || m[2] === '%' ? '–' : '0'; }); }
+function scrubUndef(root) { if (!root) return; const W = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), L = [], LK = []; let n; let M = null; try { M = linkMaps(); } catch (e) { M = null; }
+  while ((n = W.nextNode())) { const v = n.nodeValue; if (!v) continue; if (v.length < 20 && UNDEF_RE.test(v)) { L.push(n); continue; } if (M && v.length <= 24) { const t = v.trim(); if (t.length >= 2 && (M.club.has(t) || M.pl.has(t))) LK.push([n, t]); } }
+  L.forEach(t => { const m = t.nodeValue.match(UNDEF_RE); t.nodeValue = m[1] === 'NaN' || m[2] === '%' ? '–' : '0'; });
+  LK.forEach(([node, t]) => { const P = node.parentElement; if (!P || P.closest(LINK_SKIP)) return; const sp = document.createElement('span'); sp.className = 'alink'; sp.textContent = node.nodeValue;
+    if (M.club.has(t)) sp.dataset.ac = t; else { sp.dataset.ap = t; const row = P.closest('tr,.rk,.pfact,li'); if (row) { const c = row.querySelector('[data-team],[data-ext],[data-ac]'); const ct = c && (c.dataset.team || c.dataset.ext || c.dataset.ac); if (ct) sp.dataset.at = ct; else { const tx = [...row.querySelectorAll('span,td,b')].map(x => x.textContent.trim()).find(x => M.club.has(x)); if (tx) sp.dataset.at = tx; } } }
+    node.parentNode.replaceChild(sp, node); }); }
+/* 网站上的球员名字、球队名字都可以点（2026-12-03）：没有链接的纯文字，只要正好是球队名或球员名，就自动变成链接；没有收录资料的弹出提示 */
+const LINK_SKIP = 'a,button,input,select,option,textarea,label,svg,script,style,thead,h1,.phero-name,.ovr,.alink,[data-player],[data-pid],[data-kidp],[data-scout],[data-scoutk],[data-ext],[data-team],[data-act],[data-go],[data-fx],.nolink,#lv,canvas';
+let LINK_M = null;
+function linkMaps() { if (typeof S === 'undefined' || !S || typeof TD === 'undefined') return null; const key = SEASON + '|' + (typeof MOD_VER !== 'undefined' ? MOD_VER : 0) + '|' + (S.archive || []).length; if (LINK_M && LINK_M.key === key) return LINK_M;
+  const club = new Map(), pl = new Map(), addP = (n, t) => { if (!n || n.length < 2) return; const L = pl.get(n) || []; if (t && !L.includes(t)) L.push(t); pl.set(n, L); };
+  Object.keys(TD).forEach(t => club.set(t, 'team')); Object.keys(EXT_CLUB).forEach(c => club.set(c, 'ext')); try { PYR_SET.forEach(c => { if (!club.has(c)) club.set(c, 'pyr'); }); } catch (e) { }
+  Object.entries(PDB).forEach(([t, L]) => (L || []).forEach(p => addP(p.name, t))); Object.entries(FDB).forEach(([t, L]) => (L || []).forEach(p => addP(p.name, t)));
+  try { Object.values(ACAD_ID).forEach(k => addP(k.name, null)); } catch (e) { } try { PL.forEach(q => { if (q && q[0]) addP(q[0], null); }); } catch (e) { }
+  club.forEach((v, k) => pl.delete(k)); return (LINK_M = { key, club, pl }); }
+function openClubName(t) { const k = (TD[t] && 'team') || (EXT_CLUB[t] && 'ext') || (typeof PYR_SET !== 'undefined' && PYR_SET.has(t) && 'pyr'); const d = $('#dlg');
+  if (k === 'team') { teamSel = t; if (d && d.open) d.close(); return go('teams'); } if (k === 'pyr') return pyrTeamDlg(t); if (k === 'ext') return openExtClub(t); toast('该网站未收录该球队资料'); }
+function openPlayerName(n, t) { if (t && ((PDB[t] || []).some(p => p.name === n) || (FDB[t] || []).some(p => p.name === n))) return openPlayer(t, n);
+  for (const [c, L] of Object.entries(PDB)) if ((L || []).some(p => p.name === n)) return openPlayer(c, n); for (const [c, L] of Object.entries(FDB)) if ((L || []).some(p => p.name === n)) return openPlayer(c, n);
+  try { const k = Object.values(ACAD_ID).find(x => x.name === n); if (k) return openKid(k.id); } catch (e) { }
+  let id = null, best = -1; try { PL.forEach((q, i) => { if (q && q[0] === n) { const L = (PSEASONS[i] || []).length + ((t && (PSEASONS[i] || []).some(([, x]) => x.team === t)) ? 1000 : 0); if (L > best) { best = L; id = i; } } }); } catch (e) { } if (id != null) return openPerson(id);
+  toast('该网站未收录该球员资料'); }
+document.addEventListener('click', e => { const a = e.target.closest('[data-ac],[data-ap]'); if (!a) return; e.preventDefault(); e.stopPropagation(); if (a.dataset.ac != null) return openClubName(a.dataset.ac || a.textContent.trim()); openPlayerName(a.dataset.ap, a.dataset.at); }, true);
 (() => { const q = new Set(); let pend = false; const flush = () => { pend = false; const L = [...q]; q.clear(); L.forEach(r => { try { if (r.isConnected) scrubUndef(r); } catch (e) { } }); };
   const mo = new MutationObserver(R => { R.forEach(r => r.addedNodes.forEach(x => { if (x.nodeType === 1) q.add(x); else if (x.nodeType === 3 && x.parentNode) q.add(x.parentNode); })); if (q.size && !pend) { pend = true; setTimeout(flush, 0); } });
   const go = () => { try { mo.observe(document.body, { childList: true, subtree: true }); scrubUndef(document.body); } catch (e) { } }; if (document.body) go(); else document.addEventListener('DOMContentLoaded', go); })();
@@ -4967,7 +4989,7 @@ function extSquadRows(club) { let SQ = {}; try { SQ = extSquadsAt(SEASON); } cat
   return extFixNos(L.length ? L.sort((a, b) => b.rating - a.rating) : F.slice().sort((a, b) => b.rating - a.rating).map(p => ({ no: p.no, name: p.name, pos: p.pos, nat: p.nat, age: p.age, rating: p.rating, pot: potentialOf(p), value: p.value, _src: [p] })), club); }
 /* 外赛区球队：跟威超球队一样开成整页（阵容 / 战绩与荣誉 / 转会） */
 let XTAB = 'squad';
-function openExtClub(club) { if (!EXT_CLUB[club]) return; const d = $('#dlg'); if (d && d.open) d.close(); if (view === 'xclub' && viewArg === club) return render(); go('xclub', club); }
+function openExtClub(club) { if (!EXT_CLUB[club]) return toast('该网站未收录该球队资料'); const d = $('#dlg'); if (d && d.open) d.close(); if (view === 'xclub' && viewArg === club) return render(); go('xclub', club); }
 /* 外赛区顶级联赛球队资料（对标威超球队页）：本季赛程 / 积分榜、阵容本季数据、逐季战绩、队史榜单和纪录。
    历史赛季每季要整季重算一次（约 10ms），所以放进空闲时间一季一季算，算完存在内存里，不写存档 */
 const XC_C = new Map(), XC_BUSY = new Set();
@@ -8600,7 +8622,7 @@ function openPlayer(team, name, pO, keepLast) { if (!keepLast) LAST_PROF = () =>
     let id = typeof scrPidAlias === 'function' && nm4() ? scrPidAlias(name) : null; if (id == null) { let n = -1; PL.forEach((q, i) => { if (q && q[0] === name && (PSEASONS[i] || []).length > n) { n = (PSEASONS[i] || []).length; id = i; } }); }
     if (id != null) return openPerson(id);
     const k = typeof ACAD_ID !== 'undefined' ? Object.values(ACAD_ID).find(x => x.name === name) : null; if (k) { const at = scoutBtn(k), m = /data-(scout|pid|player)="([^"]*)"/.exec(at); if (m) { const v = m[2].replace(/&amp;/g, '&').replace(/&quot;/g, '"'); if (m[1] === 'scout') return openScout(v); if (m[1] === 'pid') return openPerson(+v); const [t3, n3] = v.split('|'); if (t3 !== team) return openPlayer(t3, n3); } }
-    toast('找不到这名球员的资料'); return; }
+    toast('该网站未收录该球员资料'); return; }
   if (!p) { let id = null, n = -1; PL.forEach((q, i) => { if (!q || q[0] !== name) return; const L = PSEASONS[i] || [], k = L.some(([, x]) => x.team === team) ? 1000 + L.length : L.length; if (k > n) { n = k; id = i; } }); if (id != null && n > 0) return openPerson(id); } /* 已经不在这队（离队、名单照文档换掉）：按名字找他的生涯资料 */
   if (!p || p.extra) {
     const xi = ENGINE.lineup(team).xi.find(x => x.name === name);
@@ -8848,7 +8870,7 @@ const feeTxt = (f, free) => free ? '自由转会' : 'ⰵ' + f + 'M';
 const isExt = t => !TD[t];
 const ecrest = (t, n = 18) => !tImg(t) && LOGO[t] ? `<img class="crest" src="${LOGO[t]}" width="${n}" height="${n}" alt="" style="flex:none">` /* 网站内建的队徽（外赛区 / 下级联赛，2026-12-01） */ : PYR_SET.has(t) && !tImg(t) ? pcrest(t, n) : tImg(t) ? `<img class="crest" src="${tImg(t)}" width="${n}" height="${n}" alt="" style="flex:none">` : isExt(t) ? `<span title="外赛区" style="width:${n}px;height:${n}px;flex:none;display:inline-grid;place-items:center;border:1px dashed var(--line-2);border-radius:50%;font-size:${Math.round(n * .5)}px;color:var(--fg-3)">外</span>` : crest(t, n);
 const extTag = t => EXT_CLUB[t] ? (() => { try { const x = extLeagueAt(t, SEASON); if (x) return x.name; } catch (e) { } return EXT_CLUB[t].league; })() : PYR_SET.has(t) ? (pyrTierOf(t) || '') + '联赛' : '外赛区';
-const clubCell = (t, n = 18) => isExt(t) ? (EXT_CLUB[t] ? `<button class="lnk tname" data-ext="${esc(t)}">${ecrest(t, n)}<span class="muted">${esc(t)} <span class="dim" style="font-size:11px">${esc(extTag(t))}</span></span></button>` : `<span class="tname">${ecrest(t, n)}<span class="muted">${esc(t)} <span class="dim" style="font-size:11px">外赛区</span></span></span>`) : tlink(t, n);
+const clubCell = (t, n = 18) => isExt(t) ? (EXT_CLUB[t] ? `<button class="lnk tname" data-ext="${esc(t)}">${ecrest(t, n)}<span class="muted">${esc(t)} <span class="dim" style="font-size:11px">${esc(extTag(t))}</span></span></button>` : `<button class="lnk tname" data-ac="${esc(t)}">${ecrest(t, n)}<span class="muted">${esc(t)} <span class="dim" style="font-size:11px">外赛区</span></span></button>`) : tlink(t, n);
 // 母队：第一笔转会的出发球队，没转会过就是第一次出场的球队
 const homeClub = pid => { const l = TR_BY_PID[pid]; if (l && l.length) return l.slice().sort((a, b) => a.s - b.s)[0].from; const r = (PSEASONS[pid] || [])[0]; return r ? r[1].team : null; };
 function transferRow(t, showName = true) {
