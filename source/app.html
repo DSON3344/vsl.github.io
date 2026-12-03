@@ -168,7 +168,7 @@ select,input[type=search]{background:var(--bg-2);border:1px solid var(--line-2);
 .crest{object-fit:contain;flex-shrink:0;display:block}
 .tname{display:flex;align-items:center;gap:9px;min-width:0}
 .tname span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-a.lnk,button.lnk{background:none;border:0;padding:0;color:inherit;text-align:left;cursor:pointer}.alink{cursor:pointer;text-decoration:underline dotted rgba(var(--tint),.28);text-underline-offset:3px}.alink:hover{color:var(--accent-2);text-decoration-color:currentColor}
+a.lnk,button.lnk{background:none;border:0;padding:0;color:inherit;text-align:left;cursor:pointer}.alink{cursor:pointer}.alink:hover{color:var(--accent-2)}
 button.lnk:hover span,a.lnk:hover{color:var(--accent-2)}
 
 /* tables */
@@ -8196,7 +8196,7 @@ function agencyDlg(name) { const D = agencyData(), o = D[name]; if (!o) return t
     <div class="eyebrow" style="margin:14px 0 6px">各经纪公司排名</div><div class="tw"><table><thead><tr><th>#</th><th class="l">公司</th><th>佣金</th><th>威超旗下</th><th>外赛区旗下</th><th>总身价</th><th>${SN(last)} 佣金收入</th></tr></thead><tbody>${rank.map((x, i) => `<tr${x === o ? ' style="background:rgba(var(--acc-rgb),.12)"' : ''}><td>${i + 1}</td><td class="l"><button class="lnk" data-agency="${esc(x.name)}">${esc(x.name)}</button>${x.sup ? ' <span class="chip gold" style="font-size:10px;padding:0 5px">超级</span>' : ''}</td><td>${x.pct}%</td><td>${x.ves.length}</td><td>${x.ext}</td><td class="mono">${money(x.val)}</td><td class="mono">${money(x.inc[last] || 0)}</td></tr>`).join('')}</tbody></table></div></div>`;
   if (!d.open) d.showModal(); }
 document.addEventListener('click', e => { const b = e.target.closest('[data-agency]'); if (!b) return; e.preventDefault(); e.stopPropagation(); agencyDlg(b.dataset.agency); }, true);
-function agentClauseHTML(p, club) { if (!p || !p.uid || !ownOn(SEASON)) return ''; const a = agentOf(p.uid, p.rating), cl = clauseOf(p, club); return `<div class="rank-list" style="margin-top:8px"><div class="rk" style="grid-template-columns:80px minmax(0,1fr)"><span class="muted">经纪公司</span><span><button class="lnk" data-agency="${esc(a.name)}" style="text-decoration:underline dotted;text-underline-offset:3px">${esc(a.name)}</button>${a.sup ? ' <span class="chip gold">超级经纪人</span>' : ''} <span class="dim" style="font-size:11px">转会时向买方收 ${a.pct}% 佣金</span></span></div><div class="rk" style="grid-template-columns:80px minmax(0,1fr)"><span class="muted">解约金</span><span>${cl ? `${money(cl)} <span class="dim" style="font-size:11px">有人付这个价，球队不能拒绝</span>` : '<span class="dim">合同没有解约金条款</span>'}</span></div></div>`; }
+function agentClauseHTML(p, club) { if (!p || !p.uid || !ownOn(SEASON)) return ''; const a = agentOf(p.uid, p.rating), cl = clauseOf(p, club); return `<div class="rank-list" style="margin-top:8px"><div class="rk" style="grid-template-columns:80px minmax(0,1fr)"><span class="muted">经纪公司</span><span><button class="lnk" data-agency="${esc(a.name)}">${esc(a.name)}</button>${a.sup ? ' <span class="chip gold">超级经纪人</span>' : ''} <span class="dim" style="font-size:11px">转会时向买方收 ${a.pct}% 佣金</span></span></div><div class="rk" style="grid-template-columns:80px minmax(0,1fr)"><span class="muted">解约金</span><span>${cl ? `${money(cl)} <span class="dim" style="font-size:11px">有人付这个价，球队不能拒绝</span>` : '<span class="dim">合同没有解约金条款</span>'}</span></div></div>`; }
 
 /* ---------- 伤病太多，高层换人：半季（第 19 轮）和季末各检查一次 ----------
    本季伤病人次是全联赛最多的三队之一、而且明显高于平均：董事会解雇队医主管另请高明；特别严重时连体能教练一起换。 */

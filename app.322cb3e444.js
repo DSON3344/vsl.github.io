@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '3af1d3b5d1';
+const VES_BUILD = 'cb8db707bd';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -7556,7 +7556,7 @@ function agencyDlg(name) { const D = agencyData(), o = D[name]; if (!o) return t
     <div class="eyebrow" style="margin:14px 0 6px">各经纪公司排名</div><div class="tw"><table><thead><tr><th>#</th><th class="l">公司</th><th>佣金</th><th>威超旗下</th><th>外赛区旗下</th><th>总身价</th><th>${SN(last)} 佣金收入</th></tr></thead><tbody>${rank.map((x, i) => `<tr${x === o ? ' style="background:rgba(var(--acc-rgb),.12)"' : ''}><td>${i + 1}</td><td class="l"><button class="lnk" data-agency="${esc(x.name)}">${esc(x.name)}</button>${x.sup ? ' <span class="chip gold" style="font-size:10px;padding:0 5px">超级</span>' : ''}</td><td>${x.pct}%</td><td>${x.ves.length}</td><td>${x.ext}</td><td class="mono">${money(x.val)}</td><td class="mono">${money(x.inc[last] || 0)}</td></tr>`).join('')}</tbody></table></div></div>`;
   if (!d.open) d.showModal(); }
 document.addEventListener('click', e => { const b = e.target.closest('[data-agency]'); if (!b) return; e.preventDefault(); e.stopPropagation(); agencyDlg(b.dataset.agency); }, true);
-function agentClauseHTML(p, club) { if (!p || !p.uid || !ownOn(SEASON)) return ''; const a = agentOf(p.uid, p.rating), cl = clauseOf(p, club); return `<div class="rank-list" style="margin-top:8px"><div class="rk" style="grid-template-columns:80px minmax(0,1fr)"><span class="muted">经纪公司</span><span><button class="lnk" data-agency="${esc(a.name)}" style="text-decoration:underline dotted;text-underline-offset:3px">${esc(a.name)}</button>${a.sup ? ' <span class="chip gold">超级经纪人</span>' : ''} <span class="dim" style="font-size:11px">转会时向买方收 ${a.pct}% 佣金</span></span></div><div class="rk" style="grid-template-columns:80px minmax(0,1fr)"><span class="muted">解约金</span><span>${cl ? `${money(cl)} <span class="dim" style="font-size:11px">有人付这个价，球队不能拒绝</span>` : '<span class="dim">合同没有解约金条款</span>'}</span></div></div>`; }
+function agentClauseHTML(p, club) { if (!p || !p.uid || !ownOn(SEASON)) return ''; const a = agentOf(p.uid, p.rating), cl = clauseOf(p, club); return `<div class="rank-list" style="margin-top:8px"><div class="rk" style="grid-template-columns:80px minmax(0,1fr)"><span class="muted">经纪公司</span><span><button class="lnk" data-agency="${esc(a.name)}">${esc(a.name)}</button>${a.sup ? ' <span class="chip gold">超级经纪人</span>' : ''} <span class="dim" style="font-size:11px">转会时向买方收 ${a.pct}% 佣金</span></span></div><div class="rk" style="grid-template-columns:80px minmax(0,1fr)"><span class="muted">解约金</span><span>${cl ? `${money(cl)} <span class="dim" style="font-size:11px">有人付这个价，球队不能拒绝</span>` : '<span class="dim">合同没有解约金条款</span>'}</span></div></div>`; }
 
 /* ---------- 伤病太多，高层换人：半季（第 19 轮）和季末各检查一次 ----------
    本季伤病人次是全联赛最多的三队之一、而且明显高于平均：董事会解雇队医主管另请高明；特别严重时连体能教练一起换。 */
