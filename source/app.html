@@ -8184,7 +8184,7 @@ function youthReview() { if (!S || SEASON < 2) return; S.yrev = S.yrev || {}; if
     Object.entries(S.demoted || {}).forEach(([k, d]) => { if (d.t !== t || !d.auto || d.s >= SEASON) return; const p = (DEMOTED[t] || []).find(x => roleKey(x) === k); if (p && p.rating >= rot - 1) { delete S.demoted[k]; ch++; LOG.push({ t, name: d.name, kind: 'up', why: `在 U21 历练后能力升到 ${p.rating}，回到一线队` }); } });
     if (!U) return; let K = []; try { K = academyOf(t); } catch (e) { return; }
     K.filter(k => k.kind === 'acad' && k.kid && !k.kid.lock && k.age >= 17 && (!grdOn(SEASON) || k.age >= 19 || kidStar(k)) && U[k.kid.id] && U[k.kid.id][0] >= 6 && kidEvents(k.kid.id).every(e => e.s < SEASON)).map(k => { const q = U[k.kid.id]; return { k, apps: q[0], g: q[1], avg: q[3] / 10 / q[0] }; })
-      .filter(x => x.avg >= 6.8 && x.k.rating >= rot - 3).sort((a, b) => b.avg - a.avg).forEach(x => {
+      .filter(x => x.avg >= 6.8 && x.k.rating >= rot - (grdOn(SEASON) ? 0 : 3)).sort((a, b) => b.avg - a.avg).forEach(x => {
         (S.acadDec = S.acadDec || {})[x.k.kid.id] = (S.acadDec[x.k.kid.id] || []).concat([{ s: SEASON, act: 'promote', to: null, fee: 0, auto: 1 }]); ch++; LOG.push({ t, name: x.k.name, kind: 'up', why: `上季 U21 ${x.apps} 场 ${x.g} 球、场均 ${x.avg.toFixed(1)}，能力 ${x.k.rating}` }); }); });
   if (ch) { GROWN = 0; applyGrowth(); try { ENGINE.clearCache(); } catch (e) { } TAC_KEY = null; } }
 /* ---------- 全自动 / 快速推演的合同与报价决策：看球员的留队意愿 ----------
@@ -9215,6 +9215,7 @@ function kidFate(k) { if (!k) return null; let st = null; try { st = kidWhere(k,
   else { const e = kidEvents(k.id).filter(x => x.act === 'release').pop(); if (e) { s0 = e.s; why = e.auto ? '青训营评估后放走（能力离一线队太远）' : '被青训营放走'; } else { s0 = k.born + 21; why = '21 岁仍没拿到一线队合同，青训合约期满离队'; } }
   const a = kAge(k, s0), h = seeded('fate|' + k.id)(), club = k.team; let job;
   if (a < 16) job = h < 0.4 ? '转去业余球队继续踢球' : h < 0.75 ? '回到学校专心读书' : '不再踢足球';
+  else if (a >= 19 && grdOn(s0) && h < (kidRating(k, s0) >= 58 ? 0.5 : 0.25)) job = '签约低级别联赛球队，继续当职业球员';
   else if (a < 20) job = h < 0.35 ? '转去低级别 / 业余联赛踢球' : h < 0.55 ? '回到学校读书' : h < 0.75 ? `留在 ${club} 当一线队陪练员` : '离开足坛，转行做其他工作';
   else job = h < 0.3 ? '转去低级别 / 业余联赛踢球' : h < 0.55 ? `考了教练证，回到 ${club} 当青训助教（${SN(s0 + 2)} 起）` : h < 0.7 ? `留在 ${club} 当一线队陪练员` : h < 0.8 ? `成为 ${club} 的青训球探` : '离开足坛，转行做其他工作';
   return { s: s0, age: a, why, job }; }
@@ -10542,7 +10543,7 @@ function batchPlan(win, team) {
     academyOf(t).filter(k => k.kind === 'acad' && k.kid && k.age >= 17 && (!grdOn(SEASON) || k.age >= 19 || kidStar(k)) && !kidEvents(k.kid.id).some(e => e.s >= SEASON)).sort((a, b) => b.rating - a.rating).forEach(k => { if (size >= SQUAD_MAX) return; /* 成材率制度：17、18 岁只有天才会被提拔 */
       if (kids.filter(x => x.t === t).length >= 3) return;
       const g = R2[posGroup(k.pos)], bar = g.st.length ? g.st[g.st.length - 1].rating : 60, why = k.rating >= bar - 2 ? `能力 ${k.rating}，接近主力（${bar}）` : k.pot >= 88 && k.age >= 18 ? `潜力 ${k.pot}，进一线队历练` : SEASON >= 18 && size < SQUAD_MIN && k.age >= 18 ? `一线队只有 ${size} 人` : ''; if (!why) return;
-      kids.push({ t, k, d: k.rating >= bar - 2 || ((SEASON >= HIST_END || S.auto && S.auto.on) && size < SQUAD_MIN) ? 'promote' : 'skip', why }); size++; }); });
+      kids.push({ t, k, d: (grdOn(SEASON) ? k.rating >= bar : k.rating >= bar - 2) || (!grdOn(SEASON) && (SEASON >= HIST_END || S.auto && S.auto.on) && size < SQUAD_MIN) ? 'promote' : 'skip', why }); size++; }); });
   // 不到 28 人的球队：按能力、潜力和战术适配从青训补满
   teams.forEach(t => { const have = new Set(kids.filter(x => x.t === t && x.d === 'promote').map(x => x.k.key)); const P = fillPlan(t, SQUAD_MIN + have.size); P.picks.filter(x => !have.has(x.k.key)).slice(0, Math.max(0, SQUAD_MIN - P.size - have.size)).forEach(x => { kids.forEach(y => { if (y.t === t && y.k.key === x.k.key) y.d = 'promote'; }); if (!kids.some(y => y.t === t && y.k.key === x.k.key)) kids.push({ t, k: x.k, d: 'promote', why: `补到 ${SQUAD_MIN} 人 · ${x.why}` }); }); });
   return { offers, exp, buys, kids };
@@ -11553,7 +11554,7 @@ function autoSquad(phase) {
     Object.keys(TD).forEach(t => { /* 包括不在威超、踢威冠联赛的球队 */
       /* 开季：青训里已经够得上一线队轮换水平的（≥ 一线队第 14 好的能力），不管人数够不够都提拔上来（每队每季最多 2 人），多出来的人下面会清掉 */
       if (phase === 'start' && t === Object.keys(TD)[0]) { try { if (preseasonGen()) { GROWN = 0; applyGrowth(); rebuildTransfers(); } } catch (e) { console.error(e); } try { youthReview(); } catch (e) { console.error(e); } }
-      if (phase === 'start') { const top = (PDB[t] || []).map(q => q.rating).sort((a, b) => b - a), bar = top[Math.min(13, top.length - 1)] || 0; const yc = (() => { try { return ((coachOf(t) || {}).kind === 'U21 提拔' ? 3 : 0) + youthBoost(t); } catch (e) { return 0; } })(); /* 梯队出身的主帅更敢用年轻人 */ const up = academyOf(t).filter(k => k.kind === 'acad' && k.kid && k.age >= 17 && (!grdOn(SEASON) || k.age >= 19 || kidStar(k)) && k.rating >= bar - yc && !kidEvents(k.kid.id).some(e => e.s >= SEASON)).sort((a, b) => b.rating - a.rating);
+      if (phase === 'start') { const top = (PDB[t] || []).map(q => q.rating).sort((a, b) => b - a), bar = top[Math.min(grdOn(SEASON) ? 10 : 13, top.length - 1)] || 0; /* 成材率制度：能力要排进一线队前 11 人才提拔 */ const yc = (() => { try { return ((coachOf(t) || {}).kind === 'U21 提拔' ? 3 : 0) + youthBoost(t); } catch (e) { return 0; } })(); /* 梯队出身的主帅更敢用年轻人 */ const up = academyOf(t).filter(k => k.kind === 'acad' && k.kid && k.age >= 17 && (!grdOn(SEASON) || k.age >= 19 || kidStar(k)) && k.rating >= bar - yc && !kidEvents(k.kid.id).some(e => e.s >= SEASON)).sort((a, b) => b.rating - a.rating);
         up.forEach(k => kidDecide(k.kid.id, 'promote')); if (up.length) { GROWN = 0; applyGrowth(); log.push(`${t} 从青训提拔 ${up.map(k => k.name + '（' + k.pos + ' ' + k.rating + '/' + k.pot + '，已达一线队轮换水平）').join('、')}`); } }
       let size = phase === 'sum' ? projSize(t) : (PDB[t] || []).length;
       const relOne = ({ p, why }, sold, rel) => { const pay = relPayOf(p, t), rec = { t, s: SEASON, fee: pay, name: p.name }; S.relFee = S.relFee || [];
