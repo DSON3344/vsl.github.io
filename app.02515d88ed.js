@@ -219,7 +219,7 @@ const DEF_NATDIR = () => { const RG = { 东亚: ['韩国', '日本', '中国'], 
 function newSeason() {
   const teams = HIST.s1.slice();
   const fx = ENGINE.fixtures(teams.slice().sort(() => Math.random() - .5)).map(r => r.map(m => ({ ...m, c: null, r: null })));
-  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, t2rot: 1, xeng: 1, s00: 1, eliteFrom: 1, cattrFrom: 1, lgx: 1, finx: 1, yth: 1, grd: 1, cfx: 1, bal: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
+  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, t2rot: 1, xeng: 1, s00: 1, eliteFrom: 1, cattrFrom: 1, lgx: 1, finx: 1, yth: 1, grd: 1, cfx: 1, bal: 1, lgp2: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
 }
 const DIRTY = new Set();
 // 本机存档：先按原样存；空间不够时改存压缩版（约原大小的 1/5），读档时自动解压
@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '52e3fe859d';
+const VES_BUILD = '898ea1b5db';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -1124,23 +1124,24 @@ function fixLg() { const F = fixOf(SEASON); if (!F || !S || !S.fx || !S.fx.lengt
   const diff = (nm, k) => { if (!nm) return null; const me = tally[nm] ? tally[nm][k] : 0; let best = 0; Object.entries(tally).forEach(([n, o]) => { if (n !== nm && o[k] > best) best = o[k]; }); return me - best; };
   return (FIXC = { key, F, rem, pts, gap, rivals, tally, stars, myG: F.boot && tally[F.boot] ? tally[F.boot].g : 0, myA: F.assist && tally[F.assist] ? tally[F.assist].a : 0, dg: diff(F.boot, 'g'), da: diff(F.assist, 'a'), bootTeam: F.boot && tally[F.boot] ? tally[F.boot].team : null, astTeam: F.assist && tally[F.assist] ? tally[F.assist].team : null }); }
 let LGP_IT = 0;
-function lgPlan() { const s = SEASON; if (!nm4() || s > 16 || !S.fx || !S.fx.length) return null; if (S.lgp && S.lgp.s === s && S.lgp.v === 5) return S.lgp;
+function lgPlan() { const s = SEASON; if (!nm4() || s > 16 || !S.fx || !S.fx.length) return null; const N2 = !!S.lgp2, LV = N2 ? 6 : 5; /* 新存档（2026-12-04 起）：剧本赛季冠军不再被压在 80 分以下 */ if (S.lgp && S.lgp.s === s && S.lgp.v === LV) return S.lgp;
   const nx = SCRIPT.rt[s + 1] ? new Set(SCRIPT.rt[s + 1]) : null, down = nx ? S.teams.filter(t => !nx.has(t)) : []; /* 剧本：下季名单里没有的球队排在最后（降级） */
   const teams = S.teams.slice(), forced = (SCRIPT.order[s] ? SCRIPT.order[s].slice(0, 17) : [SCRIPT.champ[s]]).filter(t => teams.includes(t) && !down.includes(t)), free = teams.filter(t => !forced.includes(t)), rnd = seeded('lgp|' + s + '|' + (S.reset || '') + saltOf(s));
-  const fx = [], lk = []; S.fx.forEach(r => r.forEach(m => { fx.push([m.h, m.a]); lk.push(m.r ? [m.r.hg, m.r.ag] : null); })); const str = {}; /* 已经踢完的比赛照实际比分，只排还没踢的 */ teams.forEach(t => { let v = 75; try { v = ENGINE.strength(t).ovr; } catch (e) { } const i = forced.indexOf(t); str[t] = v + (i >= 0 ? (forced.length - i) * 0.35 : -2); });
+  const fx = [], lk = []; S.fx.forEach(r => r.forEach(m => { fx.push([m.h, m.a]); lk.push(m.r ? [m.r.hg, m.r.ag] : null); })); const str = {}; /* 已经踢完的比赛照实际比分，只排还没踢的 */ teams.forEach(t => { let v = 75; try { v = ENGINE.strength(t).ovr; } catch (e) { } const i = forced.indexOf(t); str[t] = v + (i >= 0 ? (forced.length - i) * (N2 ? 0.7 : 0.35) : (N2 ? -3 : -2)); }); const tgt = N2 ? 80 + Math.floor(seeded('lgpt|' + s + '|' + (S.reset || '') + saltOf(s))() * 12) : 0;
   const pois = l => { const L = Math.exp(-l); let k = 0, q = 1; do { k++; q *= rnd(); } while (q > L); return k - 1; };
-  const res = fx.map(([h, a], i) => { if (lk[i]) return lk[i].slice(); const d = str[h] - str[a]; const c = v => Math.max(0.55, Math.min(2.8, v)); let r; for (let k = 0; k < 12; k++) { r = [pois(c(1.8 * Math.exp(0.045 * d))), pois(c(1.42 * Math.exp(-0.045 * d)))]; if (r[0] + r[1] <= 7 || rnd() < 0.05) break; } if (rnd() < 0.004) { const w = 5 + pois(1.8), l = pois(0.4); r = d >= 0 ? [w, l] : [l, w]; } /* 极小概率出现大比分惨案 */ return r; }); /* 比分控制在正常范围 */
+  const res = fx.map(([h, a], i) => { if (lk[i]) return lk[i].slice(); const d = str[h] - str[a]; const c = v => Math.max(0.55, Math.min(2.8, v)); let r; for (let k = 0; k < 12; k++) { r = [pois(c(1.8 * Math.exp((N2 ? 0.055 : 0.045) * d))), pois(c(1.42 * Math.exp(-(N2 ? 0.055 : 0.045) * d)))]; if (r[0] + r[1] <= 7 || rnd() < 0.05) break; } if (rnd() < 0.004) { const w = 5 + pois(1.8), l = pois(0.4); r = d >= 0 ? [w, l] : [l, w]; } /* 极小概率出现大比分惨案 */ return r; }); /* 比分控制在正常范围 */
   /* 改赛果时重新抽一个正常的比分（主队赢 / 平 / 输），不是在原比分上一直加球 */
   const score = o => { for (let k = 0; k < 60; k++) { const x = pois(1.8), y = pois(1.42); if (Math.sign(x - y) === o && (x + y <= 7 || rnd() < 0.05)) return [x, y]; } return o > 0 ? [1, 0] : o < 0 ? [0, 1] : [1, 1]; };
   let it = 0; for (; it < 400000; it++) { const P = {}; teams.forEach(t => P[t] = 0); fx.forEach(([h, a], i) => { const [x, y] = res[i]; if (x > y) P[h] += 3; else if (x < y) P[a] += 3; else { P[h]++; P[a]++; } });
     let bad = null; for (let i = 0; i + 1 < forced.length && !bad; i++) if (!(P[forced[i]] > P[forced[i + 1]])) bad = [forced[i], forced[i + 1]];
     if (!bad && forced.length) { const last = forced[forced.length - 1], f = free.find(t => !(P[last] > P[t])); if (f) bad = [last, f]; }
     if (!bad && down.length) { const up = teams.filter(t => !down.includes(t)); let lo = null, hi = null; up.forEach(t => { if (!lo || P[t] < P[lo]) lo = t; }); down.forEach(t => { if (!hi || P[t] > P[hi]) hi = t; }); if (lo && hi && !(P[lo] > P[hi])) bad = [lo, hi]; }
+    if (!bad && tgt && forced.length && P[forced[0]] < tgt) bad = [forced[0], null];
     if (!bad) break; const [A, B] = bad, opts = [];
     fx.forEach(([h, a], i) => { if (lk[i]) return; const [x, y] = res[i]; if ((h === A && x <= y) || (a === A && y <= x)) opts.push([i, 1]); if ((h === B && x >= y) || (a === B && y >= x)) opts.push([i, 0]); });
     if (!opts.length) break; const [i, up] = opts[Math.floor(rnd() * opts.length)], [h, a] = fx[i]; let [x, y] = res[i];
     const o = Math.sign(x - y), side = up ? (h === A ? 1 : -1) : (h === B ? -1 : 1); res[i] = score(Math.max(-1, Math.min(1, o + side))); }
-  LGP_IT = it; S.lgp = { s, v: 5, res: Object.fromEntries(fx.map(([h, a], i) => [h + '|' + a, res[i]])) }; return S.lgp; }
+  LGP_IT = it; S.lgp = { s, v: LV, res: Object.fromEntries(fx.map(([h, a], i) => [h + '|' + a, res[i]])) }; return S.lgp; }
 ENGINE.setScoreHook((h, a, hg, ag, opt) => { if (!opt || !opt.ctx || !S || !S.teams || !S.teams.includes(h) || !S.teams.includes(a)) return null;
   if (nm4() && SEASON <= 16) { const LP = lgPlan(), r = LP && LP.res[h + '|' + a]; if (r) return r.slice(); } /* 剧本：照排好的赛果 */ const X = fixLg(); if (!X) return null; const F = X.F; let x = hg, y = ag;
   /* 先帮内定金靴 / 助攻王的球队多进球，再套联赛冠军的规则（冠军优先） */
