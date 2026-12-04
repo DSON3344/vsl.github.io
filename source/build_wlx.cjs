@@ -25,7 +25,7 @@ W.s.forEach(s => { if (s.c['世联赛']) { s.c['全联冠'] = s.c['世联赛']; 
 const ves = W.clubs, NW = W.s.length;
 const vesStr = (t, w) => { const o = W.s[w - 1].o.map(i => ves[i]); const p = o.indexOf(t); return p < 0 ? null : 84 - 0.65 * p; };
 const XS = {}; /* 海外球队每季实力：基础评分 + 慢慢漂移（王朝起落） */
-EXT.forEach(L => L.clubs.forEach(([n, r0]) => { const r = r0 + (L.short === '东海职联' ? 2.5 : 0); let d = 0; XS[n] = []; for (let w = 1; w <= NW; w++) { d = Math.max(-4, Math.min(4, d * 0.92 + gauss() * 0.9)); XS[n][w] = r + d; } }));
+EXT.forEach(L => { const mean = L.clubs.reduce((a, c) => a + c[1], 0) / L.clubs.length; L.clubs.forEach(([n, r0]) => { const r = mean + (r0 - mean) * 0.55 + (L.short === '东海职联' ? 2.5 : 0); let d = gauss() * 2; XS[n] = []; for (let w = 1; w <= NW; w++) { d = Math.max(-5, Math.min(5, d * 0.9 + gauss() * 1.2)); XS[n][w] = r + d; } }); }); /* 50 年里豪门也有起落：实力往联赛平均拉近一点，漂移大一点 */
 const str = (t, w) => XS[t] ? XS[t][w] : (vesStr(t, w) ?? 76);
 const lgOf = {}; EXT.forEach(L => L.clubs.forEach(([n]) => lgOf[n] = L.short)); ves.forEach(t => lgOf[t] = '威联赛');
 
@@ -39,7 +39,7 @@ const seedDraw = (teams, w) => { const T = teams.slice().sort((a, b) => str(b, w
 const X = {};
 EXT.forEach(L => { const clubs = L.clubs.map(c => c[0]); const o = [], cup = [], sup = [], lc = [];
   for (let w = 1; w <= NW; w++) {
-    const perf = clubs.map(t => [t, str(t, w) + gauss() * 2.2]).sort((a, b) => b[1] - a[1]).map(x => x[0]); o.push(perf.map(t => clubs.indexOf(t)));
+    const perf = clubs.map(t => [t, str(t, w) + gauss() * 2.5]).sort((a, b) => b[1] - a[1]).map(x => x[0]); o.push(perf.map(t => clubs.indexOf(t)));
     const n16 = Math.min(16, clubs.length); cup.push(bracket(seedDraw(perf.slice(0, n16), w), w));
     if (EXT_DC[L.short] && EXT_DC[L.short].lc) lc.push(bracket(seedDraw(perf.slice(0, 8), w), w));
     if (w > 1) { const ch = clubs[o[w - 2][0]], cw = cup[w - 2][0], opp = cw === ch ? cup[w - 2][1] : cw; sup.push(tie(ch, opp, w)); } else sup.push(null);

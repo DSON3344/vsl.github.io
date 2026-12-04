@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = 'f563b567dd';
+const VES_BUILD = '8706d947ac';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -6086,7 +6086,7 @@ function coefOfSeason(C) { const o = {}, add = (t, v) => { if (t) o[t] = (o[t] |
     a(r.winner, 2); });
   return o; }
 function rankData() {
-  const key = SEASON + '|' + playedRounds() + '|' + (S.reset || '') + '|' + extDone() + '|' + (S.archive || []).length; if (RK_C.has(key)) return RK_C.get(key); RK_C.clear();
+  const key = SEASON + '|' + playedRounds() + '|' + (S.reset || '') + '|' + extDone() + '|' + (S.archive || []).length + '|' + (WL ? 1 : 0); if (!WL) { try { loadWL().then(() => { if (view === 'rank') render(); }).catch(() => { }); } catch (e) { } } if (RK_C.has(key)) return RK_C.get(key); RK_C.clear();
   const lgs = []; S.teams.forEach(t => lgs.push(t)); EXT_LEAGUES.forEach(L => { try { clubsAt(L, SEASON).forEach(t => { if (!lgs.includes(t)) lgs.push(t); }); } catch (e) { } });
   const str = lgs.map(t => { let v = 0; try { v = clubStrAt(t, SEASON); } catch (e) { } return { t, v }; }).sort((a, b) => b.v - a.v);
   const done = extDone(), win = []; for (let q = Math.max(1, done - 4); q <= done; q++) win.push(q);
@@ -6097,6 +6097,9 @@ function rankData() {
     if (A.table && A.table[0]) add(A.table[0].team, '威超冠军', 'A+', q);
     Object.entries(A.cups || {}).forEach(([k, r]) => { if (r && r.winner && CUP_TIER[k]) add(r.winner, CUP_TROPHY[k] || k, CUP_TIER[k], q); });
     Object.entries(A.extl || {}).forEach(([sh, x]) => { if (x && x.champ) add(x.champ, ((LEAGUE_OF_SHORT[sh] || {}).name || (sh === '其他' ? '其他赛区' : sh)) + '冠军', XL_TIER[sh] || 'A-', q); if (x && x.dc) Object.entries(x.dc).forEach(([k, r]) => { if (r && r[0] && DC_TIER[k]) add(r[0], k, DC_TIER[k], q); }); }); }
+  /* S01 接着 W50：威联赛时代（W01–W50）的冠军也算进来 */
+  if (WL) WL.S.forEach(S2 => { const q = WN(S2.w); add(S2.order[0], '威联赛冠军', 'A+', q); WL_CUPS.forEach(k => { const c = S2.cups[k]; if (c && c.w && CUP_TIER[k]) add(c.w, CUP_TROPHY[k] || k, CUP_TIER[k], q); });
+    EXT_LEAGUES.forEach(L => { const X = WL.x && WL.x[L.short], i = S2.w - 1, D = EXT_DC[L.short]; if (!X || !X.o[i]) return; add(X.c[X.o[i][0]], L.name + '冠军', XL_TIER[L.short] || 'A-', q); if (D) { if (X.cup[i]) add(X.cup[i][0], D.cup, DC_TIER[D.cup], q); if (X.sup[i]) add(X.sup[i][0], D.sup, DC_TIER[D.sup], q); if (D.lc && X.lc && X.lc[i]) add(X.lc[i][0], D.lc, DC_TIER[D.lc], q); } }); });
   const hon = Object.values(H).sort((a, b) => b.w - a.w || b.n - a.n);
   const R = { str, coef, win, hon }; RK_C.set(key, R); return R; }
 function vRank() {
@@ -6112,9 +6115,9 @@ function vRank() {
     <p class="muted" style="margin:0 0 10px;font-size:13px">参照欧足联俱乐部系数：联赛阶段和小组赛胜 2 分、平 1 分（世联赛按一半计）；淘汰赛每赢一轮 +2，打进 16 强、8 强、4 强、决赛各 +1，夺冠再 +2。按赛事级别加权：世联赛、全联冠、世俱杯 ×1，全联杯 ×0.6，全协联、亚联冠 ×0.4。国内杯赛和超级杯不计。</p>
     ${L.length ? `<div class="tw"><table><thead><tr><th>#</th><th class="l">球队</th><th class="l">联赛</th>${R.win.map(q => `<th>${SN(q)}</th>`).join('')}<th>总分</th></tr></thead><tbody>${L.map((x, i) => `<tr>${pos(i)}${club(x.t)}${lg(x.t)}${x.by.map(v => `<td class="${v ? '' : 'dim'}">${v ? v.toFixed(1) : '–'}</td>`).join('')}<td class="pts">${x.tot.toFixed(1)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="empty">还没有踢完的赛季</div>'}</div>`; }
   if (RKTAB === 'hon') { const L = R.hon.filter(x => F(x.t)), TS = ['S', 'A+', 'A', 'A-', 'B', 'B-'];
-    body = `<div class="panel"><div class="ph"><div><div class="eyebrow">Honours ranking · S01 起</div><h2>荣誉排行 · ${L.length} 队</h2></div><span class="note">按冠军的含金量排，同分再比冠军数</span></div>
-    <p class="muted" style="margin:0 0 10px;font-size:13px">含金量按赛事级别计分：S 级 10 分（世联赛、全联冠）· A+ 6.5（威超、星煌、外赛区五大联赛、世俱杯）· A 4（全联杯、亚联冠）· A- 2.5（全协联、东海职联、列国、西亚）· B 1.2（威联赛杯、威冠联赛）· B- 0.6（社区杯、超级杯）。只算 S01 起的网站模拟赛季。</p>
-    ${L.length ? `<div class="tw"><table><thead><tr><th>#</th><th class="l">球队</th><th class="l">联赛</th>${TS.map(k => `<th>${k}</th>`).join('')}<th>冠军数</th><th>含金量</th></tr></thead><tbody>${L.map((x, i) => `<tr title="${esc(Object.entries(x.list).map(([k, v]) => k + ' ' + v.map(SN).join('、')).join('\n'))}">${pos(i)}${club(x.t)}${lg(x.t)}${TS.map(k => `<td class="${x.tiers[k] ? '' : 'dim'}">${x.tiers[k] || '–'}</td>`).join('')}<td>${x.n}</td><td class="pts">${x.w.toFixed(1)}</td></tr>`).join('')}</tbody></table></div><p class="note" style="margin:8px 0 0">鼠标停在一行上可以看是哪些冠军、哪几季拿的</p>` : '<div class="empty">还没有踢完的赛季</div>'}</div>`; }
+    body = `<div class="panel"><div class="ph"><div><div class="eyebrow">Honours ranking · W01 起</div><h2>荣誉排行 · ${L.length} 队</h2></div><span class="note">按冠军的含金量排，同分再比冠军数</span></div>
+    <p class="muted" style="margin:0 0 10px;font-size:13px">含金量按赛事级别计分：S 级 10 分（世联赛、全联冠）· A+ 6.5（威超、星煌、外赛区五大联赛、世俱杯）· A 4（全联杯、亚联冠）· A- 2.5（全协联、东海职联、列国、西亚）· B 1.2（威联赛杯、威冠联赛）· B- 0.6（社区杯、超级杯）。威联赛时代（W01–W50）和 S01 起的赛季都算，S01 接着 W50。</p>
+    ${L.length ? `<div class="tw"><table><thead><tr><th>#</th><th class="l">球队</th><th class="l">联赛</th>${TS.map(k => `<th>${k}</th>`).join('')}<th>冠军数</th><th>含金量</th></tr></thead><tbody>${L.map((x, i) => `<tr title="${esc(Object.entries(x.list).map(([k, v]) => k + ' ' + v.map(SNW).join('、')).join('\n'))}">${pos(i)}${club(x.t)}${lg(x.t)}${TS.map(k => `<td class="${x.tiers[k] ? '' : 'dim'}">${x.tiers[k] || '–'}</td>`).join('')}<td>${x.n}</td><td class="pts">${x.w.toFixed(1)}</td></tr>`).join('')}</tbody></table></div><p class="note" style="margin:8px 0 0">鼠标停在一行上可以看是哪些冠军、哪几季拿的</p>` : `<div class="empty">${WL ? '还没有冠军纪录' : '正在载入威联赛时代的纪录…'}</div>`}</div>`; }
   return `<section class="view"><div><div class="eyebrow">Club rankings</div><h1>俱乐部排行榜</h1><p class="muted" style="margin:6px 0 0;font-size:13px">威伊士和各外赛区的俱乐部放在一起比：战力看本季实力，外战积分看近几季的洲际赛事表现，荣誉看拿过的冠军和含金量。</p></div>
   <div class="split" style="flex-wrap:wrap;gap:8px"><div class="seg" role="tablist" aria-label="排行类别">${T.map(([k, l]) => `<button data-act="rkTab" data-tab="${k}" aria-pressed="${RKTAB === k}">${l}</button>`).join('')}</div>
   <div class="seg" role="group" aria-label="范围">${FF.map(([k, l]) => `<button data-act="rkF" data-tab="${k}" aria-pressed="${RKF === k}">${l}</button>`).join('')}</div></div>
