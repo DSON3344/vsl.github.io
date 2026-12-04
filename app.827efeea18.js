@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '0a4527af17';
+const VES_BUILD = 'aad7ce8b1b';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -6538,6 +6538,19 @@ function movesOf(t, s) {
 }
 let tmvSeason = null;
 function movesPanel(t) { return transHistPanel(t); }
+/* 战绩与荣誉：青训荣誉 + 球员在本队效力时拿的个人奖（2026-12-04） */
+function youthHonPanel(t) { let H = []; try { H = u21HonOf(t); } catch (e) { }
+  const body = H.length ? `<div class="troph">${H.map(([k, v]) => `<div class="on" title="${esc(v.slice().sort((a, b) => a - b).map(SN).join('、'))}"><b>${v.length}</b><span>${esc(k)}</span></div>`).join('')}</div><p class="note" style="margin:8px 0 0">鼠标停在奖杯上可看是哪几季。</p>` : `<p class="note" style="margin:0">U21、U18 梯队还没拿过冠军。</p>`;
+  return `<div class="panel"><div class="ph"><div><div class="eyebrow">Academy honours</div><h2>青训荣誉</h2></div><span class="note">U21 · U18 联赛与杯赛</span></div>${body}</div>`; }
+function playerAwardsPanel(t) {
+  const KS = [['ballon', '金球奖'], ['world', '世界足球先生'], ['mvp', '威超最佳球员'], ['boot', '威超金靴'], ['assist', '威超助攻王'], ['def', '铁卫奖'], ['glove', '威超金手套'], ['young', '金童奖'], ['goal', '最佳进球']];
+  const G = {}; const seasons = (typeof SEASONS !== 'undefined' ? SEASONS : []).concat(isPending(SEASON) ? [SEASON] : []);
+  seasons.forEach(s => { let A = null; try { A = awardsOf(s); } catch (e) { } if (!A) return;
+    KS.forEach(([k, lab]) => { const q = k === 'ballon' ? (A.ballon || [])[0] : A[k]; if (!q || typeof q !== 'object' || q.team !== t || !q.name) return; (G[lab] = G[lab] || []).push([q.name, s, q.pid]); }); });
+  const rows = KS.map(([, lab]) => [lab, G[lab] || []]).filter(([, L]) => L.length);
+  const body = rows.length ? `<div class="tblwrap"><table><thead><tr><th class="l">奖项</th><th>次数</th><th class="l">得主（赛季）</th></tr></thead><tbody>${rows.map(([lab, L]) => { const by = {}; L.forEach(([n, s, pid]) => { (by[n] = by[n] || { pid, s: [] }).s.push(s); }); return `<tr><td class="l"><b>${esc(lab)}</b></td><td>${L.length}</td><td class="l">${Object.entries(by).map(([n, o]) => `${o.pid != null ? `<button class="tlink" data-pid="${o.pid}">${esc(n)}</button>` : `<b>${esc(n)}</b>`}（${o.s.map(SN).join('、')}）`).join('，')}</td></tr>`; }).join('')}</tbody></table></div>` : `<p class="note" style="margin:0">还没有球员在效力本队期间拿过个人大奖。</p>`;
+  return `<div class="panel"><div class="ph"><div><div class="eyebrow">Individual awards</div><h2>球员个人荣誉</h2></div><span class="note">只算球员效力本队那一季拿到的奖，在别队拿的不算</span></div>${body}</div>`; }
+
 function movesPanel_old(t) {
   const seasons = [...Array(SEASON)].map((_, i) => i + 1).filter(x => x >= 2 && (x <= 18 || x <= SEASON)).reverse();
   if (!seasons.length) return `<div class="panel"><div class="ph"><div><div class="eyebrow">Ins & outs</div><h2>人员变动</h2></div></div><div class="empty">S01 是威超第一季，下一季开始前会出现转入、转出和退役的球员。</div></div>`;
@@ -8279,12 +8292,13 @@ function teamDetail(t) {
   ${TEAM_TAB === 'trans' ? teamTransferPanel(t) : ''}
   ${TEAM_TAB === 'record' ? `${teamCupPanel(t)}
   <div class="panel"><div class="ph"><div><div class="eyebrow">Honours</div><h2>荣誉</h2></div></div>
-    ${(() => { const W = wlHonOf(t), keys = ['威超冠军', '威联赛冠军', '世联赛冠军', '全联冠', '世俱杯', '全联杯', '全协联', '亚联冠', '威联赛杯', '社区杯', '超级杯', '威冠联赛冠军', '最佳球队']; const tot = k => (hon[k] || 0) + (W[k] || 0);
-      const NA = { 亚联冠: '威超球队不参加亚联冠（只限东海职联、西亚联赛）' }; return `<div class="troph">${keys.map(k => NA[k] && !tot(k) ? `<div class="zero" title="${NA[k]}"><b>–</b><span>${k}</span></div>` : `<div class="${tot(k) ? (k === '威超冠军' || k === '威联赛冠军' || k === '世联赛冠军' ? 'on' : '') : 'zero'}" title="${k === '最佳球队' ? bestTeamSeasons(t).map(SN).join('、') : W[k] && k !== '威联赛冠军' ? `威超时期 ${hon[k] || 0} · 威联赛时期 ${W[k]}` : ''}"><b>${tot(k)}</b><span>${k}</span></div>`).join('')}</div>${Object.values(W).some(Boolean) ? `<p class="note" style="margin:8px 0 0">已含威联赛时代（W01–W50）的荣誉：${Object.entries(W).filter(([, v]) => v).map(([k, v]) => `${k} ${v}`).join('、')}。鼠标停在杯赛上可看两个时期各几座。</p>` : ''}`; })()}</div>
+    ${(() => { const W = wlHonOf(t), keys = ['威超冠军', '威联赛冠军', '世联赛冠军', '全联冠', '世俱杯', '全联杯', '全协联', '亚联冠', '威联赛杯', '社区杯', '超级杯', '最佳球队']; const tot = k => (hon[k] || 0) + (W[k] || 0); const LOWK = ['威冠联赛冠军', '威甲冠军', '威乙冠军', '威丙冠军', '业余冠军'].filter(k => tot(k));
+      const NA = { 亚联冠: '威超球队不参加亚联冠（只限东海职联、西亚联赛）' }; return `<div class="troph">${keys.map(k => NA[k] && !tot(k) ? `<div class="zero" title="${NA[k]}"><b>–</b><span>${k}</span></div>` : `<div class="${tot(k) ? (k === '威超冠军' || k === '威联赛冠军' || k === '世联赛冠军' ? 'on' : '') : 'zero'}" title="${k === '最佳球队' ? bestTeamSeasons(t).map(SN).join('、') : W[k] && k !== '威联赛冠军' ? `威超时期 ${hon[k] || 0} · 威联赛时期 ${W[k]}` : ''}"><b>${tot(k)}</b><span>${k}</span></div>`).join('')}</div>${LOWK.length ? `<div class="eyebrow" style="margin:12px 0 6px">次级联赛</div><div class="troph" style="opacity:.85">${LOWK.map(k => `<div><b>${tot(k)}</b><span>${k}</span></div>`).join('')}</div>` : ''}${Object.values(W).some(Boolean) ? `<p class="note" style="margin:8px 0 0">已含威联赛时代（W01–W50）的荣誉：${Object.entries(W).filter(([, v]) => v).map(([k, v]) => `${k} ${v}`).join('、')}。鼠标停在杯赛上可看两个时期各几座。</p>` : ''}`; })()}</div>
   <div class="grid g-2" style="align-items:start">
     <div class="panel"><div class="ph"><div><div class="eyebrow">League position</div><h2>历年威超排名</h2></div><span class="note">金点为夺冠 · — 为未参加威超</span></div>${rankChart(t)}</div>
-    ${movesPanel(t) || '<div></div>'}
+    ${youthHonPanel(t)}
   </div>
+  ${playerAwardsPanel(t)}
   ${tierPanel(t)}
   ${teamSeasons(t)}
   ${clubLeaders(t)}
