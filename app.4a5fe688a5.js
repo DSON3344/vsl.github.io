@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = 'f541cf9659';
+const VES_BUILD = '894290e0da';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -1293,8 +1293,8 @@ function saveKidEditor(id) { const k = ACAD_ID[id]; if (!k) return; const uid = 
   S.edits = S.edits || {}; S.edits[uid] = e; KID_MEMO.clear(); refreshAfterEdit(); toast('已保存青训球员资料'); }
 /* 2026-12-03 青训扩编（S.yth：新进度从 S01、旧进度从下一个没开踢的赛季起）：9 岁起招进少年梯队（U11 / U13 / U15），15 岁升青训梯队；另设 U18 联赛 */
 function gyFrom() { return (typeof S !== 'undefined' && S && S.gy) || 1e9; } /* 金童奖一人只能拿一次（跟现实一样），从这个赛季起 */
-function asiaFrom() { return (typeof S !== 'undefined' && S && S.asia) || 1e9; } /* 东海职联、西亚联赛的球队只踢亚联冠（2026-12-04 起，下个未开踢赛季生效） */
-const ASIA_RED = { 世联赛: { 犀甲: 1 }, 全联冠: { 鹰超: 1, 犀甲: 1, 壹甲: 1 }, 全联杯: { 列国: 4 }, 全协联: { 鹰超: 1, 犀甲: 1, 壹甲: 1, 得甲: 1 } };
+function asiaFrom() { return (typeof S !== 'undefined' && S && S.asia) || 1e9; } /* 东海职联、西亚联赛的球队：全联系列（全联冠 / 全联杯 / 全协联）改踢亚联冠，世联赛名额照旧（2026-12-04 起，下个未开踢赛季生效） */
+const ASIA_RED = { 全联冠: { 鹰超: 1, 犀甲: 1, 壹甲: 1 }, 全联杯: { 列国: 4 }, 全协联: { 鹰超: 1, 犀甲: 1, 壹甲: 1, 得甲: 1 } };
 function seatsOf(c, s) { if (!c || !c.seats || s < asiaFrom() || !ASIA_RED[c.k]) return (c && c.seats) || {}; const o = { ...c.seats }; delete o['东海职联']; delete o['西亚']; Object.entries(ASIA_RED[c.k]).forEach(([k, n]) => o[k] = (o[k] || 0) + n); return o; }
 function balFrom() { return (typeof S !== 'undefined' && S && S.bal) || 1e9; } function balOn(s) { return s >= balFrom(); } /* 平衡调整（2026-12-04）：转会费顶端压缩、中游球队也会有低迷赛季、新帅多给几轮时间 */
 function cfxFrom() { return (typeof S !== 'undefined' && S && S.cfx) || 1e9; } function cfxOn(s) { return s >= cfxFrom(); } /* 主帅聘用修正（2026-12-04）：挖来的名帅一定到任、刚下课的主帅本季不再接新队 */
@@ -5126,7 +5126,7 @@ function vXClub() {
   const T = [['squad', '阵容']].concat(topNow ? [['fx', '赛程']] : [], [['record', '战绩与荣誉']], topNow ? [['data', '队史数据']] : [], [['trans', `转会 · ${tr.length}`]]);
   const lvT = lv && lv.t ? lv.t : null, XP = topNow ? xcPast(club) : null;
   const cnt = k => (hon.find(([n]) => n === k) || [0, []])[1];
-  const cab = [[(cur.tier === 1 && L ? L.name : (EXT_FAM[x.league] ? x.league : (x.nat ? LG_NAME : x.league))) + '冠军', 'on'], ['世联赛冠军', 'on', /东海|西亚/.test(x.league)], ['全联冠冠军', '', /东海|西亚/.test(x.league)], ['世俱杯冠军', ''], ['全联杯冠军', '', /东海|西亚/.test(x.league)], ['全协联冠军', '', /东海|西亚/.test(x.league)], ['亚联冠冠军', '', !/东海|西亚/.test(x.league)], ['超级杯冠军', ''], ['年度最佳球队', '']].concat((() => { const D = L && EXT_DC[L.short]; return D ? [D.cup, D.lc, D.sup].filter(Boolean).map(k => [k + '冠军', '']) : []; })()).concat(EXT_FAM[x.league] ? [[EXT_FAM[x.league].lo.name + '冠军', '']] : []).concat(x.nat ? [[x.nat + '联赛冠军', '']] : []);
+  const cab = [[(cur.tier === 1 && L ? L.name : (EXT_FAM[x.league] ? x.league : (x.nat ? LG_NAME : x.league))) + '冠军', 'on'], ['世联赛冠军', 'on'], ['全联冠冠军', '', /东海|西亚/.test(x.league)], ['世俱杯冠军', ''], ['全联杯冠军', '', /东海|西亚/.test(x.league)], ['全协联冠军', '', /东海|西亚/.test(x.league)], ['亚联冠冠军', '', !/东海|西亚/.test(x.league)], ['超级杯冠军', ''], ['年度最佳球队', '']].concat((() => { const D = L && EXT_DC[L.short]; return D ? [D.cup, D.lc, D.sup].filter(Boolean).map(k => [k + '冠军', '']) : []; })()).concat(EXT_FAM[x.league] ? [[EXT_FAM[x.league].lo.name + '冠军', '']] : []).concat(x.nat ? [[x.nat + '联赛冠军', '']] : []);
   const pl = (t, other) => t.pid != null ? `data-pid="${t.pid}"` : `data-player="${esc(t.to === club ? club : other)}|${esc(t.name || '')}"`;
   if (H.miss) setTimeout(() => extBackfill(club), 0);
   return `<section class="view">
