@@ -84,9 +84,10 @@ const ENGINE = (() => {
     const pool = base.bench.filter(p => !out[p.name]);
     const usedB = new Set();
     const best = base.xi.reduce((m, x) => Math.max(m, x.rating), 0);
+    const RV = !!ctx.rv, AG = ctx.ages || {}, core = RV ? new Set(base.xi.filter(x => x.line !== 'GK').sort((a, b) => b.rating - a.rating).slice(0, 3).map(x => x.name)) : null; /* rv：老将多休息、年轻人多上场，核心三人照常 */
     const repl = (slot, minR) => {
       let bp = null, bv = -1e9;
-      pool.forEach(p => { if (usedB.has(p)) return; const id = ctx.idle && ctx.idle[p.name]; const v = p.rating + (p.yb || 0) * 1.5 - subCost(slot, p) + (id >= 3 ? Math.min(3.5, (id - 2) * 0.7) : 0); if (v > bv) { bv = v; bp = p; } }); /* idle：很久没首发的轮换球员优先补上，保证基本上场时间 */
+      pool.forEach(p => { if (usedB.has(p)) return; const id = ctx.idle && ctx.idle[p.name]; const ag = RV ? AG[p.name] : null; const v = p.rating + (p.yb || 0) * 1.5 - subCost(slot, p) + (id >= 3 ? Math.min(RV ? 5 : 3.5, (id - 2) * (RV ? 0.9 : 0.7)) : 0) + (ag != null ? (ag <= 21 ? 2 : ag <= 23 ? 1 : ag >= 33 ? -1.5 : 0) : 0); if (v > bv) { bv = v; bp = p; } }); /* idle：很久没首发的轮换球员优先补上，保证基本上场时间 */
       if (!bp || (minR != null && bp.rating - fitCost(slot, bp) < minR)) return null;
       usedB.add(bp); return bp;
     };
@@ -98,12 +99,13 @@ const ENGINE = (() => {
         let pr = EN != null ? (EN < 62 ? 0.5 : EN < 68 ? 0.18 : EN < 74 ? 0.04 : 0.005) : st >= 4 ? 0.04 + 0.035 * (st - 4) : 0.012;
         if (x.line === 'GK') pr *= 0.12;
         if (x.rating >= best - 1) pr *= 0.7;
+        if (RV && x.line !== 'GK') { const ag = AG[x.name]; pr += core.has(x.name) ? 0.015 : 0.05; if (ag >= 34) pr += 0.16; else if (ag >= 32) pr += 0.09; else if (ag >= 30) pr += 0.03; }
         if (ctx.cong && x.line !== 'GK') pr = pr * (1 + 0.5 * Math.min(2, ctx.cong)) + (EN != null && EN < 80 ? 0.06 * Math.min(2, ctx.cong) : 0); /* 赛程密集（前后一周有杯赛）：主力轮换多一些 */
         if (EN != null && EN < 56 && x.line !== 'GK') why = 'tired'; /* 精力见底的主力一定轮换（有人可替时） */
         else if (rnd() < Math.min(0.5, pr)) why = 'rest';
       }
       if (!why) return { ...x, start: 1 };
-      const p = repl(x.slot, why === 'rest' ? x.rating - 7 : why === 'tired' ? x.rating - 10 : null);
+      const p = repl(x.slot, why === 'rest' ? x.rating - (RV ? (AG[x.name] >= 32 ? 10 : 8) : 7) : why === 'tired' ? x.rating - 10 : null);
       if (!p) return { ...x, start: 1 };
       if (why === 'rest' || why === 'tired') rested.push(x.name); else missing.push({ name: x.name, why });
       const cost = fitCost(x.slot, p);
@@ -164,7 +166,7 @@ const ENGINE = (() => {
   let teamAdj = null; let homeBoost = null; const setHomeBoost = f => { homeBoost = f; }; let derbyFn = null; const setDerby = f => { derbyFn = f; }; const isDerby = (h, a) => !!(derbyFn && derbyFn(h, a));
   const setTeamAdj = f => { teamAdj = f; };
   const shiftS = (X, d) => d ? { ...X, atk: X.atk + d, def: X.def + d, ctl: X.ctl + d, xiAvg: X.xiAvg + d, ovr: X.ovr + d, adj: d } : X;
-  let GAP_SOFT = 15, LAM_MAX = 3.4, Y2_AVOID = 0.65, HOME_H = 1.15, HOME_A = 0.91; const tune = o => { if (o.hh) HOME_H = o.hh; if (o.ha) HOME_A = o.ha; if (o.gap) GAP_SOFT = o.gap; if (o.lam) LAM_MAX = o.lam; if (o.y2 != null) Y2_AVOID = o.y2; };
+  let GAP_SOFT = 15, LAM_MAX = 3.4, Y2_AVOID = 0.65, HOME_H = 1.15, HOME_A = 0.91, RED_K = 1; const tune = o => { if (o.rk != null) RED_K = o.rk; if (o.hh) HOME_H = o.hh; if (o.ha) HOME_A = o.ha; if (o.gap) GAP_SOFT = o.gap; if (o.lam) LAM_MAX = o.lam; if (o.y2 != null) Y2_AVOID = o.y2; };
   function expected(home, away, opt = {}) {
     let H = opt.L ? strengthOf(opt.L.h) : strength(home), A = opt.L ? strengthOf(opt.L.a) : strength(away);
     if (teamAdj) { H = shiftS(H, (teamAdj(home) || 0) * 0.86); A = shiftS(A, (teamAdj(away) || 0) * 0.86); }
@@ -380,7 +382,7 @@ const ENGINE = (() => {
       const RF = refHook ? refHook(T.h, T.a) : null, rc = RF ? RF.c : 1; /* 裁判尺度 */
       const dby = isDerby(T.h, T.a), yc = poisson((1.6 + (/逼抢|压制|对抗|绞杀/.test(st) ? 0.6 : 0) + (dby ? 0.8 : 0)) * rc); /* 德比火药味重：黄牌多、直接红牌机会翻倍 */
       const ms = []; for (let i = 0; i < yc; i++) ms.push(5 + Math.floor(rnd() * 88));
-      if (rnd() < (dby ? 0.06 : 0.035) * rc) ms.push(-(10 + Math.floor(rnd() * 80)));
+      if (rnd() < (dby ? 0.06 : 0.035) * rc * RED_K) ms.push(-(10 + Math.floor(rnd() * 80)));
       ms.sort((x, y) => Math.abs(x) - Math.abs(y));
       const used = {};
       ms.forEach(mm => {
