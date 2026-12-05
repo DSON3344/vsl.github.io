@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '8706d947ac';
+const VES_BUILD = '788577176e';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -4953,10 +4953,13 @@ function histAge(pid, s) { const c = curveAge(pid, s); return c == null ? null :
 /* 改过年龄的球员：改的那季以前的能力照旧；之后每季的升降按新年龄的能力曲线走（现在的能力不变） */
 function rateEd(pid, a, s, raw) { const r = rateAtR(pid, a, raw), e = histAgeE(pid); if (!e || r == null) return r; const sE = e.ageS || 1; if (s <= sE) return r; const aE = curveAge(pid, sE); if (aE == null) return r;
   const d = +e.dAge, x = rateAtR(pid, aE, raw), y1 = rateAtR(pid, a + d, raw), y0 = rateAtR(pid, aE + d, raw); return x == null || y1 == null || y0 == null ? r : Math.max(40, Math.min(RMAX, Math.round(x + y1 - y0))); }
+let PAN_C = null; function pidAgeNow(pid) { if (pid == null || typeof PDB === 'undefined') return null; let n = 0; for (const t in PDB) n += (PDB[t] || []).length; const k = SEASON + '|' + n; if (!PAN_C || PAN_C.k !== k) { const m = new Map(); for (const t in PDB) (PDB[t] || []).forEach(p => { if (p && p.pid != null && typeof p.age === 'number') m.set(p.pid, p.age); }); PAN_C = { k, m }; } const v = PAN_C.m.get(pid); return v == null ? null : v; }
 function ageAtSeason(pid, s) {
   const uid = PID_UID[pid];
   { const v = histAge(pid, s); if (v != null) return v; }
   const o = uidPlayer(uid); if (o && typeof o.age0 === 'number') return pAge(o, s);
+  if (o && typeof o.age === 'number' && o.youth) return o.age - (SEASON - s);
+  { const v = pidAgeNow(pid); if (v != null) return v - (SEASON - s); } /* 后来才进来的球员（青训、外援）：用现在的年龄往回推，金童奖才找得到 21 岁以下的人 */
   return null;
 }
 /* uid → 球员：建一次索引，BY_TN 变了才重建（原本每次都把全部球员扫一遍，手机上启动要多花半秒以上） */
