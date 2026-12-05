@@ -26,7 +26,9 @@ const ves = W.clubs, NW = W.s.length;
 const vesStr = (t, w) => { const o = W.s[w - 1].o.map(i => ves[i]); const p = o.indexOf(t); return p < 0 ? null : 84 - 0.65 * p; };
 const XS = {}; /* 海外球队每季实力：基础评分 + 慢慢漂移（王朝起落） */
 const XCONT = eval('(' + grab('const XCONT = {', ';\n').replace('const XCONT = ', '') + ')');
-EXT.forEach(L => { const mean = L.clubs.reduce((a, c) => a + c[1], 0) / L.clubs.length, CT = XCONT[L.short] || [], top = Math.max(...L.clubs.map(c => c[1])); L.clubs.forEach(([n, r0]) => { const ci = CT.indexOf(n), rr = ci >= 0 ? top - 1 - Math.min(1.8, ci * 0.4) : Math.min(r0, top - 4); const r = mean + (rr - mean) * 0.85 + (L.short === '东海职联' ? 2.5 : 0); /* 争冠球队实力拉近（依 DSON 设定的名单） */ let d = gauss() * 1.2; XS[n] = []; for (let w = 1; w <= NW; w++) { d = Math.max(-3, Math.min(3, d * 0.85 + gauss() * 0.8)); XS[n][w] = r + d; } }); }); /* 50 年里豪门也有起落：实力往联赛平均拉近一点，漂移大一点 */
+EXT.forEach(L => { const mean = L.clubs.reduce((a, c) => a + c[1], 0) / L.clubs.length, CT = XCONT[L.short] || [], top = Math.max(...L.clubs.map(c => c[1])); L.clubs.forEach(([n, r0]) => { const ci = CT.indexOf(n), rr = ci >= 0 ? top - 1 - Math.min(1.8, ci * 0.4) : Math.min(r0, top - 4); const r = mean + (rr - mean) * 0.85 + (L.short === '东海职联' ? 2.5 : 0); /* 争冠球队实力拉近（依 DSON 设定的名单） */ let d = gauss() * 1.2; XS[n] = []; for (let w = 1; w <= NW; w++) { d = Math.max(-3, Math.min(3, d * 0.85 + gauss() * 0.8)); XS[n][w] = r + d; } });
+  /* 祖上阔过：每个联赛挑 2–3 支不在争冠名单里的球队，在 W 时代有一段 5–9 季的黄金期（实力接近争冠球队），留下几座冠军 */
+  const others = L.clubs.map(c => c[0]).filter(n => !CT.includes(n)).sort((a, b) => rnd() - 0.5), nG = 2 + (rnd() < 0.5 ? 1 : 0); others.slice(0, nG).forEach(n => { const w0 = 1 + Math.floor(rnd() * (NW - 8)), len = 5 + Math.floor(rnd() * 5), lift = (top - 1.5) - XS[n][w0]; for (let w = w0; w < Math.min(NW + 1, w0 + len); w++) { const f = Math.min(1, (w - w0 + 1) / 2, (w0 + len - w) / 2); XS[n][w] += Math.max(0, lift * 0.85) * f; } }); }); /* 50 年里豪门也有起落：实力往联赛平均拉近一点，漂移大一点 */
 const str = (t, w) => XS[t] ? XS[t][w] : (vesStr(t, w) ?? 76);
 const lgOf = {}; EXT.forEach(L => L.clubs.forEach(([n]) => lgOf[n] = L.short)); ves.forEach(t => lgOf[t] = '威联赛');
 
