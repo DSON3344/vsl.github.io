@@ -859,7 +859,7 @@ const DEF_NATDIR = () => { const RG = { 东亚: ['韩国', '日本', '中国'], 
 function newSeason() {
   const teams = HIST.s1.slice();
   const fx = ENGINE.fixtures(teams.slice().sort(() => Math.random() - .5)).map(r => r.map(m => ({ ...m, c: null, r: null })));
-  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, t2rot: 1, xeng: 1, s00: 1, eliteFrom: 1, cattrFrom: 1, lgx: 1, finx: 1, yth: 1, grd: 1, cfx: 1, bal: 1, lgp2: 1, gy: 1, asia: 1, rv: 1, cf2: 1, kg: -99, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
+  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, t2rot: 1, xeng: 1, s00: 1, eliteFrom: 1, cattrFrom: 1, lgx: 1, finx: 1, yth: 1, grd: 1, cfx: 1, bal: 1, lgp2: 1, gy: 1, asia: 1, rv: 1, cf2: 1, kg: -99, ps2: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
 }
 const DIRTY = new Set();
 // 本机存档：先按原样存；空间不够时改存压缩版（约原大小的 1/5），读档时自动解压
@@ -983,9 +983,10 @@ const luOf = (m, i) => m.r.lu ? m.r.lu[i].map(([n, sl, u], k) => ({ name: n, slo
 // 精力（0–100）：赛季开始满格；每场按上场分钟消耗（耐力属性高、年轻的消耗少），每轮之间恢复，没上场的恢复更多；冬歇期额外恢复
 const EN_COST = 20.5, EN_REC = 0.32, EN_REST = 10, EN_ALL = 4; // 每轮所有人先回 3 点，再恢复与满格差距的 30%；一直踢满全场的主力大约稳定在 59（会被轮换）
 /* 球员性格（放在最前面：开场算成长曲线时就要用） */
-var PERS = { 职业: ['自律，训练一丝不苟', '潜力上限 +2；赛季成长多 1 分，下滑少三成；33 岁才开始掉速度和体能'], 散漫: ['天赋够但不够用功', '潜力上限 −3；赛季成长打七折，下滑多掉 1 分；30 岁就开始掉速度和体能'], 忠诚: ['以球队为家', '续约意愿更高，坐板凳的怨气减半'], 野心: ['想去更大的舞台', '潜力上限 +1；坐板凳的怨气翻倍；在非豪门踢出名堂后更想走'], 领袖: ['更衣室的主心骨', '他在首发名单里时，队友士气 +3'], 暴躁: ['脾气火爆', '潜力上限 −1；球队输球时士气掉得更多，德比里更容易吃牌'], 大心脏: ['越是大场面越兴奋', '潜力上限 +1；球队打进联赛前 4 或夺冠的赛季，成长 +1'], 平和: ['情绪稳定', '没有特别的加成或短板'] };
+var PERS = { 职业: ['自律，训练一丝不苟', '潜力上限 +2；赛季成长多 1 分，下滑少三成；33 岁才开始掉速度和体能'], 散漫: ['天赋够但不够用功', '潜力上限 −3；赛季成长打七折，下滑多掉 1 分；30 岁就开始掉速度和体能'], 忠诚: ['以球队为家', '续约意愿更高，坐板凳的怨气减半'], 野心: ['想去更大的舞台', '潜力上限 +1；坐板凳的怨气翻倍；在非豪门踢出名堂后更想走'], 领袖: ['更衣室的主心骨', '他在首发名单里时，队友士气 +3'], 暴躁: ['脾气火爆', '潜力上限 −1；球队输球时士气掉得更多，德比里更容易吃牌'], 大心脏: ['越是大场面越兴奋', '潜力上限 +1；球队打进联赛前 4 或夺冠的赛季，成长 +1'], 好胜: ['极度渴望冠军和个人荣誉', '潜力上限 +1；赛季成长多 1 分，衰退晚 1 年；最有机会二次爆发；待在没机会夺冠的球队会想走，转会看重能不能赢而不是钱'], 平和: ['情绪稳定', '没有特别的加成或短板'] };
 var PERS_W = [['平和', 0.3], ['职业', 0.14], ['野心', 0.12], ['忠诚', 0.1], ['散漫', 0.09], ['暴躁', 0.09], ['大心脏', 0.08], ['领袖', 0.08]];
-var PERS_C = new Map(), PERS_POT = { 职业: 2, 野心: 1, 大心脏: 1, 暴躁: -1, 散漫: -3 }, PERS_AGE = { 职业: 2, 散漫: -1 };
+var PERS_W2 = [['平和', 0.22], ['职业', 0.14], ['野心', 0.12], ['忠诚', 0.1], ['散漫', 0.09], ['暴躁', 0.09], ['大心脏', 0.08], ['领袖', 0.08], ['好胜', 0.08]]; /* 新存档（2026-12-06 起）多了「好胜」，从平和分出 8%；旧存档沿用原来的 8 种，免得性格整个洗牌 */
+var PERS_C = new Map(), PERS_POT = { 职业: 2, 野心: 1, 大心脏: 1, 好胜: 1, 暴躁: -1, 散漫: -3 }, PERS_AGE = { 职业: 2, 好胜: 1, 散漫: -1 };
 function enProfile(team) { const M = {}; (PDB[team] || []).forEach(p => { const a = p.age || 26, sta = (p.attributes && p.attributes.sta) || 78; M[p.name] = { cost: (String(p.pos) === 'GK' ? 0.35 : 1.3 - sta / 200) * (a >= 32 ? 1.2 : a >= 30 ? 1.1 : a <= 21 ? 0.95 : 1), rec: a >= 32 ? 0.85 : a <= 23 ? 1.1 : 1 }; }); return M; }
 function enStep(E, P, played) { Object.keys(P).forEach(n => { if (E[n] == null) E[n] = 100; }); Object.keys(played).forEach(n => { if (E[n] == null) E[n] = 100; });
   Object.keys(E).forEach(n => { const pr = P[n] || { cost: 1, rec: 1 }, mn = played[n] || 0; if (mn > 0) E[n] -= EN_COST * Math.min(1, mn / 90) * pr.cost; else E[n] += EN_REST * pr.rec; E[n] += EN_ALL * pr.rec; E[n] = Math.max(30, Math.min(100, E[n] + (100 - E[n]) * EN_REC * pr.rec)); }); }
@@ -1745,7 +1746,16 @@ const kidPot0 = (k, s) => { const a = kAge(k, s); if (k.bg && a >= k.bga) return
 const kidRating = (k, s) => { if (k.rs && s <= SCR_END && k.rs[s - 1] > 0) return k.rs[s - 1]; /* 剧本里定好的能力 */ let v = kidRating0(k, s);
   /* 剧本球员还在青训（剧本的能力还没开始）：能力一路爬升到剧本里他第一季的能力，不会在青训时就超过升上一线队后的水平 */
   if (k.rs && s <= SCR_END) { const d = k.rs.findIndex(x => x > 0); if (d >= 0 && s - 1 < d) v = Math.min(v, k.rs[d] - (d - (s - 1)) * 2); } if (k.rs && s > SCR_END && k.rs[SCR_END - 1] > 0) v = Math.max(40, Math.min(RMAX, k.rs[SCR_END - 1] + v - kidRating0(k, SCR_END))); if (k.scr) { const c = scrCapOf({ uid: 'K|' + k.id }); return c ? Math.min(c, v) : v; } return Math.round(RZ(v)); };
-const kidRating0 = (k, s) => { const NEW = k.born + 15 >= kgFrom(), ag = kAge(k, s), pt = kidPotR(k, s), base = pt - Math.max(0, (NEW ? 24 : 22) - ag) * (NEW ? 2.2 : 2.6) + (ghash(k.id + 'r' + s) - 0.5) * 2 - (k.dec && ag > k.dec ? (ag - k.dec) * 2 : 0), f = k.lock ? 0 : kpfOf(k.id, s), cap = NEW ? pt + 1 - Math.max(0, 23 - ag) * 1.2 : pt + 1; /* U21 表现带来的提升最多只到潜力值，不会越过天花板；新入营的孩子（2026-12-06 起）成长更慢：24 岁才长满，23 岁前表现再好也碰不到天花板 */ return Math.round(Math.max(40, Math.min(RMAX, f > 0 ? Math.max(base, Math.min(cap, base + f)) : base + f))); };
+/* 成长类型（新入营的孩子，2026-12-06）：早熟 20–22 岁长满、正常 23–25、大器晚成 26–28、极晚爆发 29–31；晚熟的人衰退也晚 2–3 年。
+   二次爆发：第一次到顶、平稳几季后（25–31 岁）再涨 3–6 分，可以超过潜力；机率看性格（好胜、职业最高，散漫不会），整体约 20 人 1 个 */
+const GT_NAME = ['早熟', '正常', '大器晚成', '极晚爆发'], SB_P = { 好胜: 0.15, 职业: 0.125, 大心脏: 0.075, 领袖: 0.06, 野心: 0.04, 平和: 0.025, 忠诚: 0.025, 暴躁: 0.0125, 散漫: 0 };
+function kidGT(k) { if (k._gt) return k._gt; const h = ghash('gt|' + k.id), h2 = ghash('gt2|' + k.id), ty = h < 0.2 ? 0 : h < 0.8 ? 1 : h < 0.95 ? 2 : 3, F = [20, 23, 26, 29][ty] + Math.floor(h2 * 3), sh = [0, 0, 2, 3][ty];
+  let sb = null; try { const ps = persOf('K|' + k.id); if (ghash('sb|' + k.id) < (SB_P[ps] || 0)) { const a = Math.min(31, Math.max(F + 2, 25) + Math.floor(ghash('sba|' + k.id) * 4)); sb = { age: a, amt: 3 + Math.floor(ghash('sbn|' + k.id) * 4), why: BLOOM_TXT[Math.floor(ghash('sbw|' + k.id) * BLOOM_TXT.length)], ps }; } } catch (e) { }
+  return (k._gt = { ty, name: GT_NAME[ty], F, sh: sh + (sb ? 1 : 0), sb }); }
+const kidSB = (k, ag) => { const G = kidGT(k); if (!G.sb || ag < G.sb.age) return 0; return ag === G.sb.age ? Math.ceil(G.sb.amt / 2) : G.sb.amt; };
+const kidRating0 = (k, s) => { const NEW = k.born + 15 >= kgFrom(), ag = kAge(k, s), pt = kidPotR(k, s), G = NEW ? kidGT(k) : null, F = G ? G.F : 22, sl = G ? Math.min(2.2, 14 / Math.max(1, F - 16)) : 2.6, dec = k.dec ? k.dec + (G ? G.sh : 0) : 0,
+  base = pt - Math.max(0, F - ag) * sl + (ghash(k.id + 'r' + s) - 0.5) * 2 - (dec && ag > dec ? (ag - dec) * 2 : 0), f = k.lock ? 0 : kpfOf(k.id, s), cap = G ? pt + 1 - Math.max(0, F - 1 - ag) * 1.2 : pt + 1; /* U21 表现带来的提升最多只到潜力值，不会越过天花板；新入营的孩子长满前碰不到天花板 */
+  const v = f > 0 ? Math.max(base, Math.min(cap, base + f)) : base + f; return Math.round(Math.max(40, Math.min(RMAX, v + (G ? kidSB(k, ag) : 0)))); };
 function kidAttrs(k, s) { const r = kidRating(k, s), o = {}; Object.entries(ATTR_TPL[k.line]).forEach(([a, d]) => o[a] = Math.max(20, Math.min(99, Math.round(r + d + (k.prof[a] || 0))))); return o; }
 /* 青训球员的自定义资料（存在 S.edits['K|' + 青训编号]，升上一线队后同一份资料继续沿用）：名字、位置、国籍、身高体重、惯用脚、潜力 */
 /* 你手动改名用掉的旧资料名字（「德 / 得」视为同一个字）：系统就不再把这个名字发给别的青训孩子，免得出现两位 */
@@ -3031,8 +3041,8 @@ function ageCut(p) { const on = 31 + (PERS_AGE[persOf(p)] || 0), y = (p.age || 0
 var AC_DONE = new WeakMap();
 function applyAgeCuts() { Object.values(PDB).forEach(L => L.forEach(p => { const A = p.attributes; if (!A || typeof p.age !== 'number') return; if (!AC_DONE) AC_DONE = new WeakMap(); const prev = AC_DONE.get(A); if (p.rating > RMAX) { p.rating = RMAX; p.value = 'ⰵ' + valueM(p.rating, p.age || 25) + 'M'; } /* 能力上限 95 */ if (prev) { if (A.spd != null) A.spd += prev.spd; if (A.sta != null) A.sta += prev.sta; }
   const c = ageCut(p) || { spd: 0, sta: 0 }, got = { spd: 0, sta: 0 }; ['spd', 'sta'].forEach(k => { if (A[k] != null && c[k]) { const nv = Math.max(30, A[k] - c[k]); got[k] = A[k] - nv; A[k] = nv; } }); AC_DONE.set(A, got); p.ageCut = got.spd || got.sta ? got : null; })); }
-function persOf(x) { const ov = persEd(x); if (ov) return ov; const k = persKey(x); const hit = PERS_C.get(k); if (hit) return hit; const v = persOf0(k); PERS_C.set(k, v); return v; }
-function persOf0(k) { let h = ghash('pers|' + k); for (const [n, w] of PERS_W) { if (h < w) return n; h -= w; } return '平和'; }
+function persOf(x) { const ov = persEd(x); if (ov) return ov; const k = persKey(x), ck = (typeof S !== 'undefined' && S && S.ps2 ? '2|' : '') + k; const hit = PERS_C.get(ck); if (hit) return hit; const v = persOf0(k); PERS_C.set(ck, v); return v; }
+function persOf0(k) { const P2 = typeof S !== 'undefined' && S && S.ps2; let h = P2 ? seeded(k + '|pers2')() : ghash('pers|' + k); /* 新存档改用分布均匀的种子（ghash 对尾巴不同的键分得不匀） */ for (const [n, w] of (P2 ? PERS_W2 : PERS_W)) { if (h < w) return n; h -= w; } return '平和'; }
 const persChip = x => { const n = persOf(x), d = PERS[n]; return `<span class="chip" title="${esc(d[0] + '：' + d[1])}" style="font-size:11px">性格 · ${n}</span>`; };
 function pfSeason(s) {
   S.pf = S.pf || {}; S.pfS = S.pfS || []; S.pfLog = S.pfLog || {}; if (S.pfS.includes(s)) return false;
@@ -3101,6 +3111,7 @@ function pfSeason(s) {
     if (ps === '职业') { if (o.d > 0) { o.d += 1; o.why.push('职业素养'); } else if (o.d < 0) o.d = Math.round(o.d * 0.7); }
     else if (ps === '散漫') { if (o.d > 0) o.d = Math.round(o.d * 0.7); else if (o.d < 0) { o.d -= 1; o.why.push('训练散漫'); } }
     else if (ps === '大心脏' && top4.has(o.team) && o.d >= 0) { o.d += 1; o.why.push('大场面球员'); }
+    else if (ps === '好胜' && o.d > 0) { o.d += 1; o.why.push('好胜心强，拼命想变得更强'); }
     if (o.d > 0) { const cap = o.i.age >= 33 ? 1 : o.i.age >= 31 ? 2 : o.i.age >= 29 ? 3 : o.i.age >= 26 ? 5 : 99; if (o.d > cap) { o.d = cap; o.why.push('年纪大了，涨幅有限'); } } });
   /* 状态回升（2026-11-27）：29 岁以下、累积表现分是负的球员，这季踢得不差（加减 ≥ 0）就慢慢补回来（每季补欠分的三分之一、最多 2 分，不会补过 0）。
      之前扣分照扣、加分却有年龄折扣和潜力上限，负分又永远不消，巅峰期球员只会一路往下掉，越往后联赛整体越弱 */
@@ -8594,6 +8605,7 @@ function playerMorale(p, t) {
   const pf = payFactor(t); if (pf != null) { if (pf < 0.82) add(-Math.min(10, (0.82 - pf) * 30 + 3), `球队薪资比同档次球队低 ${Math.round((1 - pf) * 100)}%`); else if (pf > 1.25) add(Math.min(6, (pf - 1.25) * 8 + 2), `球队薪资比同档次球队高 ${Math.round((pf - 1) * 100)}%`); }
   { const ps = persOf(p), bench = R.filter(([d, x]) => d < 0 && /首发|板凳|机会|边缘|不在首发/.test(x)).reduce((a, [d]) => a + d, 0);
     if (ps === '野心') { if (bench < 0) add(bench * 0.8, '性格野心勃勃，受不了坐板凳'); if (p.rating >= 84 && !TC.big) add(-4, '性格野心勃勃，想去更大的舞台'); }
+    if (ps === '好胜') { if (bench < 0) add(bench * 0.5, '好胜的他想上场证明自己'); if (p.rating >= 82 && !TC.big) add(-4, '好胜心强，渴望去能争冠的球队'); }
     else if (ps === '忠诚') { if (bench < 0) add(-bench * 0.5, '性格忠诚，坐板凳也不抱怨'); add(2, '性格忠诚，以球队为家'); }
     else if (ps === '暴躁') { if (last.length >= 3) { const pts = last.reduce((a, x) => a + x.p, 0); if (pts / last.length < TC.exp - 0.3) add(-4, '脾气火爆，输球后情绪更差'); } }
     if (ps !== '领袖') { const LD = TC._ld || (TC._ld = (PDB[t] || []).filter(q => TC.xi.has(q.name) && persOf(q) === '领袖').map(q => q.name)), ld = LD.find(n => n !== p.name); if (ld) add(3, `更衣室领袖 ${ld} 稳住军心`); } }
@@ -9097,7 +9109,7 @@ function vPlayers() {
   <p class="note" style="margin:12px 0 4px">${pfActive() || PF.q || PF.team || PF.line ? '符合条件的' : '共 '}${total} 名现役球员${pfActive() ? ' · 已套用筛选' : ''}</p>
   <div class="tw"><table><thead><tr><th class="l">球员</th><th class="l">球队</th><th class="l">位置</th><th class="l">国籍</th><th>年龄</th><th>评分</th><th>潜力</th><th>身价</th><th>威超出场</th><th>威超进球</th><th>威超助攻</th><th>S${SEASON} 出场</th><th>S${SEASON} 进球</th><th>S${SEASON} 助攻</th><th>S${SEASON} 评分</th></tr></thead><tbody>
   ${list.map(p => { const s = p.kidRow ? null : pm[p.team + '|' + p.name], a = p.kidRow ? {} : A(p); return `<tr><td class="l"><button class="lnk" ${p.kidRow ? scoutBtn(p.kid) : plink(p.team, p.name)}><span>${esc(p.name)}</span></button>${!p.kidRow && FATHER_OF[pidOf(p.team, p.name)] ? ' <span class="chip" style="font-size:10px;padding:0 5px">二代</span>' : ''}${PF.src === 'youth' ? (p.kidRow ? ` <span class="chip" style="font-size:10px;padding:0 5px">${p.dem ? 'U21' : '梯队'}</span>` : ' <span class="chip good" style="font-size:10px;padding:0 5px">一线队</span>') : ''}</td><td class="l"><span class="tname">${crest(p.team, 18)}<span class="muted">${esc(p.team)}</span></span></td><td class="l mono" style="font-size:12px">${p.pos}</td><td class="l muted">${esc(p.nat)}</td><td>${p.age}</td><td><span class="rt-pill" style="background:${rtColor(p.rating)}">${p.rating}</span></td><td>${(() => { if (p.kidRow) { let v = p.rating; try { v = Math.max(p.rating, potentialOf(p)); } catch (e) { } return `<span class="mono" style="color:${POT_COL.grow}" title="成长中（青训）">${v}</span>`; } const PS = potStatus(p); if (!PS) { let v = p.rating; try { v = Math.max(p.rating, potentialOf(p)); } catch (e) { } return `<span class="mono" style="color:${POT_COL.grow}">${v}</span>`; } return `<span class="mono" style="color:${POT_COL[PS.kind]}" title="${esc(PS.txt + '｜' + PS.tip)}">${PS.pot}</span>`; })()}</td><td class="muted">${esc(p.value)}</td><td class="muted">${a.apps ? a.apps : '<span class="dim">–</span>'}</td><td class="muted">${a.apps ? a.g : '<span class="dim">–</span>'}</td><td class="muted">${a.apps ? a.a : '<span class="dim">–</span>'}</td><td>${s ? s.apps : '<span class="dim">–</span>'}</td><td>${s ? s.g : '<span class="dim">–</span>'}</td><td>${s ? s.a : '<span class="dim">–</span>'}</td><td>${s ? s.avg.toFixed(2) : '<span class="dim">–</span>'}</td></tr>`; }).join('')}
-  </tbody></table></div><p class="note" style="margin:8px 0 0">潜力是球探原本估计的最高能力：${[['reached', '已达潜力'], ['reachedDecl', '已达潜力、年龄下滑'], ['over', '超出潜力'], ['overDecl', '超出潜力、年龄下滑'], ['under', '未达潜力'], ['underDecl', '未达潜力、年龄下滑'], ['grow', '成长中']].map(([k, t]) => `<span style="color:${POT_COL[k]}">● ${t}</span>`).join(' · ')}。鼠标停在数字上看原因。</p>
+  </tbody></table></div><p class="note" style="margin:8px 0 0">潜力是球探原本估计的最高能力：${[['reached', '已达潜力'], ['reachedDecl', '已达潜力、年龄下滑'], ['over', '超出潜力'], ['overDecl', '超出潜力、年龄下滑'], ['below', '现役 · 目前低于潜力'], ['belowDecl', '现役 · 低于潜力、年龄下滑'], ['under', '退役 · 未兑现天赋'], ['grow', '成长中']].map(([k, t]) => `<span style="color:${POT_COL[k]}">● ${t}</span>`).join(' · ')}。鼠标停在数字上看原因。</p>
   ${total > PF.limit ? `<div style="text-align:center;margin-top:14px"><button class="btn" data-act="more">再显示 60 名</button></div>` : ''}</div></section>`;
 }
 const _peak = {}; const peakCache = pid => { if (pid in _peak) return _peak[pid]; const EA = edAll(), E = EA[PID_UID[pid] || ''] || EA['H|' + pid]; return (_peak[pid] = E && E.ret && E.peak ? E.peak : peakRating(pid)); };
@@ -9682,7 +9694,7 @@ const ageNow = p => typeof p.age === 'number' ? p.age : null;
 const UNREACH_TXT = ['成长期上场时间不足，错过发展关键期', '伤病反复，状态一直没能稳定', '训练投入不够，职业态度欠佳', '频繁转会、换队，始终没能站稳', '位置被改来改去，没能专精', '心理压力大，大赛表现起伏'];
 function potStatus(p) { try {
   const g = growthOf(p), a = typeof p.age === 'number' ? p.age : (typeof p.age0 === 'number' ? p.age0 : 25), cur = p.rating;
-  const E = potEdOf(p); let P0 = g.pot, B = null, BL = null;
+  const E = potEdOf(p); let P0 = g.pot, B = null, BL = null, GTN = null;
   if (p.cv != null && rrOf(p.cv)) { const X = rrOf(p.cv), adj = typeof p.cv === 'number' ? padjOf(p.cv) : 0; P0 = g.pot + (X[3] ? Math.round(X[5] * RC_K) : 0) - (X[6] ? Math.round(X[6] * RC_K) : 0); void adj; /* 成长曲线的巅峰，加回伤病 / 个人因素扣掉的、减去开窍多出来的 = 球探原本的估计 */
     if (X[3]) B = { ...bustInfo(p.cv) }; if (X[6]) BL = bloomInfo(p.cv); }
   else if (p.kidBust || p.kidBloom) { const k = p.kidBust || p.kidBloom; P0 = Math.max(k.pot, 40); if (p.kidBust) { const L = BUST_TXT[p.kidBust.type][1]; B = { type: BUST_TXT[p.kidBust.type][0], why: L[Math.floor(ghash('bw|' + p.kidBust.key) * L.length)], age: p.kidBust.age }; } if (p.kidBloom) BL = { age: p.kidBloom.age, why: BLOOM_TXT[Math.floor(seeded('bw2|' + p.kidBloom.key)() * BLOOM_TXT.length)] }; }
@@ -9691,24 +9703,29 @@ function potStatus(p) { try {
   const K = p.acad && typeof ACAD_ID !== 'undefined' && ACAD_ID[p.acad]; /* 青训出身（含剧本时期的青训球员）：按青训资料逐季的能力 */
   if (K && (typeof p.age0 !== 'number' || !(g.pot > 0))) { P0 = E ? E.pot : (() => { let v = K.pot + (K.lock ? 0 : Math.max(0, Math.min(6, Math.round(kpfOf(K.id, SEASON) * 0.35)))); if (K.rs) for (let i = 0; i < Math.min(SEASON, SCR_END); i++) if (K.rs[i] > v) v = K.rs[i]; return (K.scr ? v : Math.round(RZ(v))) + 1; })(); /* 青训球员每季比赛表现还会带来小幅成长，球探估计调高 1 分 */ /* 青训资料的原始潜力（含 U21 表现上调、剧本里达到过的能力，不含伤病下修 / 开窍上修） */ const s0 = K.born; rAt = x => { const q = s0 + x; if (q < 1) return null; try { return q === SEASON ? cur : kidRating(K, q); } catch (e) { return null; } };
     if (K.bt) { const L = BUST_TXT[K.bt][1]; B = { type: BUST_TXT[K.bt][0], why: L[Math.floor(ghash('bw|' + K.id) * L.length)], age: K.ba }; } else B = null;
-    BL = K.bg ? { age: K.bga, why: BLOOM_TXT[Math.floor(seeded('bw2|' + K.id)() * BLOOM_TXT.length)] } : null; }
+    BL = K.bg ? { age: K.bga, why: BLOOM_TXT[Math.floor(seeded('bw2|' + K.id)() * BLOOM_TXT.length)] } : null;
+    if (K.born + 15 >= kgFrom()) { const G = kidGT(K); GTN = G.name; if (!BL && G.sb) BL = { age: G.sb.age, why: G.sb.why + '，二次爆发' }; } }
   if (!K && p.cv == null && !p.kidBust && !p.kidBloom && !E && typeof p.age0 === 'number') { let m = Math.max(g.pot || 0, p.rating0 || 0); for (let x = 16; x <= 40; x++) { const v = rAt(x); if (v != null && v > m) m = v; } const AI = archInfo(p.uid); m = Math.max(m, AI ? AI.first : cur); P0 = m; } /* 一般球员：潜力 = 成长曲线的巅峰（含加入时的能力） */
   if (!(P0 > 0)) P0 = (() => { try { return potentialOf(p); } catch (e) { return cur; } })(); P0 = Math.max(40, Math.min(RMAX, Math.round(P0))); if (!Number.isFinite(P0)) P0 = Number.isFinite(cur) ? cur : null; if (P0 == null) return null;
   let pk = Number.isFinite(cur) ? cur : 0; const ah = archPeak(p.uid); if (Number.isFinite(ah)) pk = Math.max(pk, ah); for (let x = 16; x < a; x++) { const v = rAt(x); if (Number.isFinite(v)) pk = Math.max(pk, v); } if (!pk) return null; /* 有存档就用存档里真实达到过的能力 */
   let fut = pk && Number.isFinite(cur) ? cur : pk; for (let x = a + 1; x <= a + 8; x++) { const v = rAt(x); if (Number.isFinite(v)) fut = Math.max(fut, v); }
-  const growing = fut > cur && a <= 27, decl = a >= 29 && cur <= pk - 2, dTxt = decl ? ` · 年龄增长下滑（巅峰 ${pk}）` : '';
+  const growing = fut > cur && a <= 31, decl = a >= 29 && cur <= pk - 2, dTxt = decl ? ` · 年龄增长下滑（巅峰 ${pk}）` : '';
   const bustNow = B && a >= B.age;
   if (pk >= P0 + 2) return { pot: pk, est: P0, kind: decl ? 'overDecl' : 'over', pk, txt: '超出潜力' + dTxt, tip: `球探原本估计最高 ${P0}，生涯最高达到 ${pk}${BL && a >= BL.age ? `（${BL.age} 岁${BL.why}）` : ''}${decl ? `；现在 ${a} 岁，能力随年龄下滑到 ${cur}` : ''}` };
   if (pk >= P0 - 1) return { pot: Math.max(pk, P0), est: P0, kind: decl ? 'reachedDecl' : 'reached', pk, txt: '已达潜力' + dTxt, tip: `生涯最高 ${pk}，${pk >= P0 ? '达到' : '基本达到'}球探估计的 ${P0}${decl ? `；现在 ${a} 岁，能力随年龄下滑到 ${cur}` : ''}` };
-  if (growing && !bustNow) return { pot: P0, kind: 'grow', pk, txt: `成长中 · 距潜力还差 ${P0 - cur}`, tip: `目前 ${cur}，按成长曲线还会往上走，潜力 ${P0}` };
+  if (growing && !bustNow) return { pot: P0, kind: 'grow', pk, txt: `成长中 · 距潜力还差 ${P0 - cur}`, tip: `目前 ${cur}，按成长曲线还会往上走，潜力 ${P0}${GTN ? `；成长类型：${GTN}` : ''}` };
   const why = bustNow ? `${B.age} 岁${B.why}（${B.type}）` : UNREACH_TXT[Math.floor(ghash('unr|' + (p.uid || p.name)) * UNREACH_TXT.length)];
-  return { pot: P0, kind: decl ? 'underDecl' : 'under', pk, txt: `未达潜力 · 原因：${why}`, tip: `潜力 ${P0}，生涯最高只到 ${pk}${growing ? `，以后最多到 ${fut}` : ''}` + (decl ? `；现在 ${a} 岁，能力随年龄下滑到 ${cur}` : '') };
+  /* 2026-12-06：「未兑现天赋」等退役才下定论；现役只说目前低于潜力几分（有伤病等明确原因才写出来） */
+  const retd = (() => { try { const pid = UIDPID[p.uid] ?? (p.pid != null ? p.pid : null); if (pid != null) return !isActive(pid) && !abroadOf(pid); } catch (e) { } return !!(p.faRec && SEASON >= p.faRec.ret); })();
+  if (!retd) return { pot: P0, kind: decl ? 'belowDecl' : 'below', pk, txt: `${decl ? `巅峰 ${pk}，` : '目前'}低于潜力 ${P0 - pk} 分${bustNow ? ` · ${B.age} 岁${B.why}` : ''}`, tip: `潜力 ${P0}，生涯至今最高 ${pk}${growing ? `，以后最多到 ${fut}` : ''}${decl ? `；现在 ${a} 岁，能力随年龄下滑到 ${cur}` : ''}。退役时才会判定有没有兑现天赋` };
+  if (P0 - pk < 3) return { pot: Math.max(pk, P0), est: P0, kind: 'reachedDecl', pk, txt: '基本达到潜力', tip: `生涯最高 ${pk}，跟球探估计的 ${P0} 只差 ${P0 - pk} 分` };
+  return { pot: P0, kind: decl ? 'underDecl' : 'under', pk, txt: `未兑现天赋 · 原因：${why}`, tip: `潜力 ${P0}，生涯最高只到 ${pk}${growing ? `，以后最多到 ${fut}` : ''}` + (decl ? `；现在 ${a} 岁，能力随年龄下滑到 ${cur}` : '') };
 } catch (e) { return null; } }
 /* 存档里每位球员每季的真实能力 → 生涯最高（按存档数量缓存，整份只扫一次） */
 let PKH = null; function archInfo(uid) { const n = (S.archive || []).length; if (!PKH || PKH.n !== n) { const M = new Map(); (S.archive || []).slice().sort((a, b) => a.s - b.s).forEach(A => { if (!A.sq) return; Object.values(A.sq).forEach(L => (L || []).forEach(x => { if (!x || !Number.isFinite(x[5])) return; const o = M.get(x[0]); if (!o) M.set(x[0], { mx: x[5], first: x[5] }); else if (o.mx < x[5]) o.mx = x[5]; })); }); PKH = { n, M }; } return uid ? PKH.M.get(uid) : undefined; }
 const archPeak = uid => { const o = archInfo(uid); return o ? o.mx : undefined; };
 /* 只用颜色区分：已达潜力 金色、已达潜力但年龄下滑 橙色、超出潜力 绿色、超出潜力但年龄下滑 青色、未达潜力 红色（年龄下滑 暗红）、成长中 灰色 */
-const POT_COL = { reached: '#d6ad57', reachedDecl: '#e8823a', over: '#4fd18b', overDecl: '#3fb6d6', under: '#ff6767', underDecl: '#b85a7a', grow: 'var(--fg-2)' };
+const POT_COL = { below: '#e0a15a', belowDecl: '#b98a6a', reached: '#d6ad57', reachedDecl: '#e8823a', over: '#4fd18b', overDecl: '#3fb6d6', under: '#ff6767', underDecl: '#b85a7a', grow: 'var(--fg-2)' };
 const potChip = S0 => S0 ? `<span class="chip" style="font-size:11px;margin-left:6px;color:${POT_COL[S0.kind]};border-color:color-mix(in srgb,${POT_COL[S0.kind]} 45%,transparent)" title="${esc(S0.tip)}">${esc(S0.txt)}</span>` : '';
 function potentialOf(p) { // 球探眼中的潜力：伤病 / 个人问题还没发生之前看不出来
   { const E = potEdOf(p); if (E) return Math.max(p.rating, E.pot); } /* 手动改过潜力 */
@@ -9957,7 +9974,7 @@ function stayProb(p, t, C) {
   const xi = TD[t] && ENGINE.lineup(t).xi.some(x => x.name === p.name); pr += xi ? 0.1 : -0.14;
   const A = isPending(SEASON) ? pendingArchive() : null; if (A) { const k = A.table.findIndex(x => x.team === t); if (k >= 0 && k < 4) pr += 0.08; else if (k >= A.table.length - 3) pr -= 0.12; }
   if (a <= 23 && r >= 85 && C.str[t] < r - 2) pr -= 0.08;
-  { const ps = persOf(p); if (ps === '忠诚') pr += 0.12; else if (ps === '野心' && r >= C.str[t]) pr -= 0.08; } /* 性格 */
+  { const ps = persOf(p); if (ps === '忠诚') pr += 0.12; else if ((ps === '野心' || ps === '好胜') && r >= C.str[t]) pr -= 0.08; } /* 性格 */
   try { if (relOut(C).get(p.uid) === t) pr = Math.min(pr, persOf(p) === '忠诚' ? 0.45 : 0.12); } catch (e) { } /* 降级后想走的主力：续约意愿大降 */
   return Math.max(0.08, Math.min(0.95, pr));
 }
@@ -10493,7 +10510,7 @@ function tfStories0(sel) {
     if (x.free) { tags.push(['自由身', '']); said.push('合同到期，自由身转会'); sc += 10; }
     if (x.win) tags.push(['冬窗', '']); if (x.late) tags.push(['开季后', '']);
     const ps = (() => { try { const q = (PDB[x.to] || []).find(q => q.name === nm(x)); return q ? persOf(q) : null; } catch (e) { return null; } })();
-    if (ps === '野心' && TD[x.to]) said.push('野心勃勃的他一直想去更大的舞台'); else if (ps === '忠诚' && TD[x.from]) said.push(`以忠诚著称的他离开 ${x.from} 并不容易`);
+    if (ps === '野心' && TD[x.to]) said.push('野心勃勃的他一直想去更大的舞台'); else if (ps === '好胜' && TD[x.to]) said.push('好胜的他想去一支能拿冠军的球队'); else if (ps === '忠诚' && TD[x.from]) said.push(`以忠诚著称的他离开 ${x.from} 并不容易`);
     if (!tags.length && (x.fee || 0) < 30) return;
     if (TD[x.to] && x.fee >= 150) said.unshift(`${x.to} 砸下重金`); else if (TD[x.to] && x.fee >= 60 && !said.length) said.push(`${x.to} 这个夏天的重点引援`);
     if (acc.a >= 32) said.push('老将还想再证明自己'); else if (acc.a && acc.a <= 21 && acc.r >= 80) { said.push('被看作未来之星'); sc += 15; }
