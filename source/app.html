@@ -3054,27 +3054,52 @@ const INJ_ST = { ok: ['已治愈', 'var(--good, #3ecf8e)'], okm: ['已治愈，�
 function injuryHTML(p) { let H = []; try { H = injHistory(p); } catch (e) { console.error(e); }
   const gl = S && S.inj2 && isGlass(p), glTag = gl ? `<div class="note" style="margin:0 0 10px;color:#ff6b6b">⚠ 玻璃人体质：比一般球员更容易受伤，受大伤（十字韧带、跟腱、骨折这类）的几率也高得多${injOn(SEASON) ? '' : `（${SN(S.inj2)} 起生效）`}</div>` : '';
   const full = [...((S.archive || []).filter(A => A.inj).map(A => A.s)), ...(S.fx ? [SEASON] : [])], f0 = full.length ? Math.min(...full) : SEASON;
-  const foot = `<p class="note" style="margin:8px 0 0">记录联赛、杯赛和训练中的伤病。${f0 > 1 ? `${SN(f0)} 之前的赛季没有逐场伤病资料，只补回了造成能力下滑的伤。` : ''}后遗症按伤后那季的能力下滑判定：下滑 1–2 分为轻微后遗症、3 分以上为后遗症，伤势反复或带伤退役记为未治愈。</p>`;
+  const hasW = H.some(e => e.src === 'w'), foot = `<p class="note" style="margin:8px 0 0">记录联赛、杯赛和训练中的伤病。${hasW ? '威联赛时代（W01–W50）没有逐场资料，按每季出场次数和体质推算。' : ''}${f0 > 1 ? `${SN(f0)} 之前的赛季没有逐场伤病资料，只补回了造成能力下滑的伤。` : ''}后遗症按伤后那季的能力下滑判定：下滑 1–2 分为轻微后遗症、3 分以上为后遗症，伤势反复或带伤退役记为未治愈。</p>`;
   if (!H.length) return glTag + '<div class="empty">职业生涯至今没有伤病记录</div>' + foot;
   const big = H.filter(e => injSevName(e.kind, e.dur || 0) === '重伤').length, miss = H.reduce((a, e) => a + (e.dur || 0), 0), cell = (v, l) => `<div><b>${v}</b><span>${l}</span></div>`;
-  const where = e => e.src === 'y' ? (e.age ? `${e.age} 岁` : '早年') : e.src === 'b' ? '赛季中' : e.src === 't' ? `第 ${e.ri + 1} 轮 · 训练` : e.src === 'c' ? `第 ${e.ri + 1} 轮前后 · ${esc(e.cup || '杯赛')}` : `第 ${e.ri + 1} 轮 · 联赛`;
+  const where = e => e.src === 'y' ? (e.age ? `${e.age} 岁` : '早年') : e.src === 'b' ? '赛季中' : e.src === 't' ? `第 ${e.ri + 1} 轮 · 训练` : e.src === 'c' ? `第 ${e.ri + 1} 轮前后 · ${esc(e.cup || '杯赛')}` : e.src === 'w' ? '威联赛时代' : `第 ${e.ri + 1} 轮 · 联赛`;
   const row = e => { const [stx, col] = INJ_ST[e.st] || INJ_ST.ok, sv = injSevName(e.kind, e.dur || 0);
     return `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:8px 0;border-bottom:1px solid var(--line, rgba(255,255,255,.08))"><div style="min-width:0"><b>${esc(e.kind)}</b> <span class="note" style="margin:0">${sv}${e.dur ? ` · 缺阵 ${e.dur} 轮` : ''}</span></div><div style="text-align:right;color:${col};font-weight:700;font-size:13px">${stx}</div>
-      <div class="muted" style="font-size:12px">${e.s != null ? SN(e.s) + ' · ' : ''}${where(e)}</div><div class="muted" style="font-size:12px;text-align:right">${e.note ? esc(e.note) : ''}</div></div>`; };
+      <div class="muted" style="font-size:12px">${e.w ? WN(e.w) + ' · ' : e.s != null ? SN(e.s) + ' · ' : ''}${where(e)}</div><div class="muted" style="font-size:12px;text-align:right">${e.note ? esc(e.note) : ''}</div></div>`; };
   return `${glTag}<div class="eyebrow" style="margin-bottom:8px">伤病记录 · ${H.length} 次</div><div class="stats3" style="margin-bottom:8px">${cell(H.length, '伤病次数')}${cell(big, '重伤')}${cell(miss, '累计缺阵轮数')}</div><div>${H.map(row).join('')}</div>${foot}`; }
 function injSevName(kind, dur) { const v = INJ_SEV(kind)[0]; return v >= 0.4 || dur >= 10 ? '重伤' : v >= 0.25 || dur >= 5 ? '中等伤' : '轻伤'; }
 /* 一名球员的全部伤病记录（新到旧）。e：{ s 赛季, ri 第几轮（0 起，不确定为 null）, kind, dur, src, st 状态, note } */
+/* 往季伤病的索引（球员编号 → 各季的伤），存档一变才重建，避免每次都把三十几季的伤病翻一遍 */
+let INJ_IDX = null;
+function injIdx() { const A = (S && S.archive) || [], key = A.length + '|' + (A.length ? A[A.length - 1].s : '') + '|' + (S.reset || '') + '|' + A.filter(x => x.inj).length; if (INJ_IDX && INJ_IDX.key === key) return INJ_IDX;
+  const u = new Map(), n = new Map(), push = (m, k, v) => { const L = m.get(k); if (L) L.push(v); else m.set(k, [v]); };
+  A.forEach(x => (x.inj || []).forEach(e => { if (e[0]) push(u, e[0], [x.s, e]); else push(n, e[1], [x.s, e]); })); return (INJ_IDX = { key, u, n }); }
+/* 威联赛时代（W01–W50）的伤病：那时没有逐场资料，按球员每季的出场次数和体质推算（固定种子，每次打开都一样）；
+   大伤后下一季能力真的掉了，就记成后遗症 */
+function wlPidOf(p) { if (!p) return null; if (p.pid != null) return p.pid; if (p.uid && UIDPID[p.uid] != null) return UIDPID[p.uid]; const m = /^H\|(\d+)$/.exec(String(p.uid || '')); return m ? +m[1] : null; }
+function wlInj(p) { if (typeof WL === 'undefined' || !WL || !WL.car || !WL.byPid) return []; const pid = wlPidOf(p), wid = pid != null ? WL.byPid[pid] : null; if (wid == null || !WL.car[wid]) return [];
+  const L = WL.car[wid].slice().sort((a, b) => a[0] - b[0]), byW = new Map(L.map(x => [x[0], x[1]])), gl = isGlass(p), out = [];
+  L.forEach(([w, r]) => { const n = (r.apps || 0) + (r.capps || 0); if (!n) return; const R = seeded(pid + '|wi|' + w), lam = 0.0125 * (gl ? 1.7 : 0.97);
+    for (let i = 0; i < n; i++) { if (R() >= lam) continue; const big = R() < (gl ? 0.15 : 0.012), q = R(), dur = big ? 10 + Math.floor(R() * 11) : q < 0.36 ? 1 : q < 0.62 ? 2 : q < 0.78 ? 3 : q < 0.89 ? 4 : 5 + Math.floor(R() * 4);
+      const kind = injKind(dur, 'w' + w + '|' + i + '|' + pid, dur < 6 ? INJ_KINDS[Math.floor(R() * 5)] : null), e = { s: w - 50, w, ri: Math.min(37, Math.floor(i * 38 / Math.max(n, 30))), kind, dur, src: 'w' };
+      const nx = byW.get(w + 1); if (dur >= 6 && nx && nx.rt > 0 && r.rt > nx.rt) e.drop = Math.min(r.rt - nx.rt, INJ_SEV(kind)[2] + 1); out.push(e); } });
+  return out; }
+/* 转会时买方看的伤病风险（2026-12-06 依 DSON）：近几季的大伤、反复受伤，越近越重；0 = 没问题，1 以上 = 风险很高 */
+const INJ_RISK_C = new Map();
+function injRisk(p) { if (!p || !p.uid) return { v: 0, txt: '' }; const k = p.uid + '|' + SEASON + '|' + (S.fx ? playedRounds() : 0) + '|' + ((S.archive || []).length); const c = INJ_RISK_C.get(p.uid); if (c && c.k === k) return c.r; if (INJ_RISK_C.size > 3000) INJ_RISK_C.clear();
+  let v = 0, nBig = 0, nRec = 0; const H = injHistory(p);
+  H.forEach(e => { const ago = SEASON - (e.s ?? -99), big = (e.dur || 0) >= 10 || INJ_SEV(e.kind)[0] >= 0.4 || e.src === 'y', wt = ago <= 1 ? 1 : ago <= 3 ? 0.6 : ago <= 6 ? 0.3 : 0.12;
+    if (big) { v += 0.55 * wt; nBig++; } if (e.st === 'chr') v += 0.35 * wt; else if (e.st === 'okx') v += 0.2 * wt; if (e.st === 'now' && (e.dur || 0) >= 6) v += 0.4; if (ago <= 2 && e.src !== 'y') nRec++; });
+  if (nRec >= 6) v += 0.35; else if (nRec >= 4) v += 0.15; /* 近两季三天两头受伤 */
+  const r = { v: Math.round(v * 100) / 100, txt: [nBig ? `${nBig} 次大伤` : '', nRec >= 4 ? `近两季受伤 ${nRec} 次` : ''].filter(Boolean).join('、') }; INJ_RISK_C.set(p.uid, { k, r }); return r; }
+function injMktOn() { return injOn(SEASON) || (injOn(SEASON + 1) && !!S.fx && nextRound() < 0); } /* 新规赛季的转会窗（含新规赛季开始前的夏窗） */
 function injHistory(p) { if (!p || !S) return []; const uid = p.uid, nm = p.name, out = [], pr = S.fx ? playedRounds() : 0, RL = S.fx ? S.fx.length : 38;
-  const mine = x => uid ? x[0] === uid : x[1] === nm;
+  const mine = x => uid ? x[0] === uid : x[1] === nm, IX = injIdx(), byS = {}; ((uid ? IX.u.get(uid) : IX.n.get(nm)) || []).forEach(([s0, x]) => (byS[s0] = byS[s0] || []).push(x));
   const dropOf = s => { const o = S.injD && S.injD[s]; if (o && uid && o[uid]) return o[uid]; const L = S.pfLog && S.pfLog[s], x = L && uid && L.find(z => z[0] === uid && /缺阵/.test(z[6] || '')); if (x) { const k = (String(x[6]).match(/([^；，]+)，本季缺阵/) || [])[1] || ''; return [Math.max(1, Math.min(-Math.min(0, x[3]), INJ_SEV(k)[2] + 1)), k]; } /* 旧记录只有当季合计的加减，伤病造成的下滑按伤病类型的上限算 */ return null; };
   const retS = uid && typeof RET_S !== 'undefined' ? RET_S[uid] : null;
   const seasons = ((S.archive || []).map(A => A.s)).concat(S.fx ? [SEASON] : []);
   [...new Set(seasons)].sort((a, b) => a - b).forEach(s => { const A = s === SEASON ? null : (S.archive || []).find(z => z.s === s), cur = s === SEASON && !(A);
-    let L = cur ? (injSeasonList(s) || []) : A && A.inj ? A.inj : null; const D = dropOf(s);
+    let L = cur ? (injSeasonList(s) || []).filter(mine) : A && A.inj ? (byS[s] || []) : null; const D = dropOf(s);
     if (!L) { if (D && D[1]) out.push({ s, ri: null, kind: D[1], dur: null, src: 'b', drop: D[0] }); return; } /* 旧赛季：只有造成能力下滑的伤留下了记录 */
-    const my = L.filter(mine).map(x => ({ s, ri: x[3], kind: x[4], dur: x[5], src: x[6], cup: x[7] || '' }));
+    const my = L.map(x => ({ s, ri: x[3], kind: x[4], dur: x[5], src: x[6], cup: x[7] || '' }));
     if (D) { const w = my.slice().sort((a, b) => INJ_SEV(b.kind)[0] - INJ_SEV(a.kind)[0] || b.dur - a.dur)[0]; if (w) w.drop = D[0]; else my.push({ s, ri: null, kind: D[1], dur: null, src: 'b', drop: D[0] }); }
     out.push(...my); });
+  try { out.push(...wlInj(p)); } catch (e) { console.error(e); } /* 威联赛时代 */
   out.forEach(e => { const end = e.ri == null || e.dur == null ? null : e.ri + e.dur, curS = e.s === SEASON;
     if (curS && end != null && end > pr && pr < RL) { e.st = 'now'; e.note = `预计还要缺阵 ${end - pr} 轮`; return; }
     const d = e.drop || 0, big = INJ_SEV(e.kind)[0] >= 0.25 || (e.dur || 0) >= 6;
@@ -10092,7 +10117,7 @@ function importanceOf(p, t, side) {
   const after = R2.st.length && isSt ? (R2.bench[0] ? `走了由 ${esc(R2.bench[0].name)}（${R2.bench[0].rating}）顶上` : '走了这个位置没人顶') : '走了影响不大';
   return `<b>${esc(p.name)} 对 ${esc(t)}${side === 'sell' ? '（卖方）' : ''}</b><br>${lv} · 全队能力第 ${rank} 名<br>${R2.name}：${after}`;
 }
-function mktOfferB(MK, p, t, to, C, rnd, lo, hi) { if (p.loanFrom) return null; const o = mktOffer(MK, p, t, to, C, rnd, lo, hi); if (o.st === 'x') return null; if (TD[to] && !canAfford(to, o.fee)) { MK.offers.pop(); MK.seq--; return null; } o.bud = 1; return o; }
+function mktOfferB(MK, p, t, to, C, rnd, lo, hi) { if (p.loanFrom) return null; const o = mktOffer(MK, p, t, to, C, rnd, lo, hi); if (o.st === 'x') return null; if (injMktOn()) { let R = null; try { R = injRisk(p); } catch (e) { } if (R && R.v >= 0.45) { /* 伤病记录：大伤多、近期常受伤的球员，买方可能直接放弃，不放弃也会压价 */ if (ghash(p.uid + '|injx|' + to + '|' + SEASON) < Math.min(0.6, R.v * 0.35)) { MK.offers.pop(); MK.seq--; return null; } const k = 1 - Math.min(0.3, R.v * 0.15); o.fee = Math.max(1, Math.round(o.fee * k)); o.max = Math.max(o.fee, Math.round(o.max * k)); o.injd = Math.round((1 - k) * 100); o.log.push(`买方顾虑伤病记录（${R.txt || '伤病史'}），报价压低约 ${o.injd}%`); } } if (TD[to] && !canAfford(to, o.fee)) { MK.offers.pop(); MK.seq--; return null; } o.bud = 1; return o; }
 // ── 非卖品：球队可以把最多 5 名球员设为非卖品；大多数买方会知难而退，愿意谈的要付身价 2.2 倍以上（高额转会费 + 违约金） ──
 const NFS_MAX = 5, NFS_MULT0 = 2.2; function nfsMult() { return balOn(SEASON + 1) ? 1.6 : NFS_MULT0; }
 const NFS_AUTO = 90; // 评分 90 以上自动成为非卖品，跌到 89 以下自动解锁
