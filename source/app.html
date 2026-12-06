@@ -9402,13 +9402,15 @@ function personProfile(pid) {
   return { no, ht, wt, attrs, debutAge, endAge, ret, preEra: !!preEra, f1, lastS, ageNowP, peakValue: valueM(pk, 27), nat: nat || (base && base.nat) || '' };
 }
 let OPEN_DEPTH = 0;
+/* 威联赛资料还没载入就打开了球员资料：载入后重开一次，伤病记录（W 时代）和潜力判定才完整 */
+function wlReopen() { if (typeof WL === 'undefined' || WL) return; const f = LAST_PROF; try { loadWL().then(() => { const d = $('#dlg'); if (d && d.open && LAST_PROF === f && f) f(); }).catch(() => { }); } catch (e) { } }
 function openPerson(pid) {
   const pp = PL[pid]; if (!pp) return;
   if (OPEN_DEPTH > 1) return openPersonCard(pid);
   OPEN_DEPTH++; try { return openPersonInner(pid); } finally { OPEN_DEPTH--; }
 }
 function openPersonCard(pid) { return openPersonInner(pid, true); }
-function openPersonInner(pid, noRedirect) { LAST_PROF = () => openPersonInner(pid, noRedirect);
+function openPersonInner(pid, noRedirect) { LAST_PROF = () => openPersonInner(pid, noRedirect); wlReopen();
   const pp = PL[pid]; if (!pp) return;
   const [name, pos, nat, cur, kind] = pp;
   const nowT = pidTeam(pid) || (PID_UID[pid] ? null : cur);
@@ -9430,6 +9432,7 @@ function openPersonInner(pid, noRedirect) { LAST_PROF = () => openPersonInner(pi
       { label: '概览', html: (() => { try { return (() => { const pf = personProfile(pid); const sp = spanOf(pid); return `<div><div class="eyebrow" style="margin-bottom:8px">${phaseOf(pid).k === 'retired' ? '巅峰能力' : phaseOf(pid).k === 'future' ? '目前能力' : '至今最佳能力'}</div><div class="attrs">${Object.entries(SK && skPeakS ? kidAttrs(SK, skPeakS) : pf.attrs).map(([k, v]) => `<div class="attr"><span class="muted">${ATTR[k] || k}</span><div class="bar"><i style="width:${v}%;--c:${rtColor(v)}"></i></div><b>${v}</b></div>`).join('')}</div>${skillBlock(skillsOf({ skEd: (edAll()[PID_UID[pid] || 'H|' + pid] || {}).sk, rating: peakCache(pid) || 80, name: PL[pid] ? PL[pid][0] : '', pos: pf.pos || (PL[pid] && PL[pid][1]), attributes: pf.attrs, height: pf.ht }))}</div>`; })(); } catch (e) { return ''; } })() + growthHTML(pid, null) + (nm4() && ACAD_ID['X|' + name] ? scrTimelineHTML({ acad: 'X|' + name }) : '') },
       { label: '数据', html: careerHTML(pid) + ((() => { try { return (() => { const rows = personSeasons(pid); if (!rows.length && !(WL && WL.byPid[pid] != null)) return ''; const byT = [...new Set(rows.map(r => r[1].team))]; const CA = careerAllRow(pid); const wlT = WL && WL.byPid[pid] != null ? wlCareer(WL.byPid[pid]).L.map(x => x[1].team) : []; let xT = []; try { xT = otherSeasons(pid, new Set(rows.map(r => r[0]))).map(x => x[1] && x[1].team).filter(Boolean); } catch (e) { } const allT = [...new Set(wlT.concat(byT).concat(xT))].sort((a, b) => { const f = t => { const x = rows.find(r => r[1].team === t); if (x) return x[0]; try { const y = otherSeasons(pid, new Set()).find(r => r[1] && r[1].team === t); return y ? y[0] : 99; } catch (e) { return 99; } }; return f(a) - f(b); }); /* 外赛区待过的球队也有一个分页，按加入先后排 */ return scopeTabs('pp', [{ label: '职业生涯', note: careerNote(CA, '所有球队合计'), html: statGrid(CA.row, ENGINE.LINE(pos)) }, { label: '联赛', note: '所有联赛（不含杯赛和国家队）', html: statGrid(leagueAllRow(pid, rows), ENGINE.LINE(pos)) }, ...allT.map(t => { const C = careerAllRow(pid, t); return { label: t, note: careerNote(C, `效力 ${esc(t)} 期间`), html: statGrid(C.row, ENGINE.LINE(pos)) }; })]); })(); } catch (e) { return ''; } })() || '') + careerTotalHTML(pid) + careerCompsHTML(pid) + intlCareerHTML(pid, PID_UID[pid]) },
       { label: '生涯', html: (clubSpansHTML(pid) + transferHTML(pid) + wlCareerForPid(pid) + preCareerHTML(pid)) || '<div class="empty">还没有生涯纪录</div>' },
+      { label: '伤病', html: (() => { try { return injuryHTML({ uid: PID_UID[pid] || 'H|' + pid, pid, name }); } catch (e) { console.error(e); return '<div class="empty">伤病记录暂时读不到</div>'; } })() }, /* 自由球员、退役、旧资料球员也有伤病记录（2026-12-06） */
       { label: '荣誉与故事', html: (awardChips(pid) + loreHTML(pid)) || '<div class="empty">还没有个人荣誉</div>' },
     ])}</div>`;
   if (!d.open) d.showModal();
@@ -9478,7 +9481,7 @@ function openKid(id) { const k = typeof ACAD_ID !== 'undefined' && ACAD_ID[id]; 
   const t = st.team || k.team; let p = null; try { p = kidPlayer(k, t, SEASON, st); } catch (e) { console.error(e); } if (!p) { const o = kidScout(k); o.key = 'K|' + k.id; SCOUT_REG[o.key] = o; return openScout(o.key); }
   p.youthAcad = st.at === 'acad' ? 1 : st.at === 'loan' ? 2 : 0; p.team = t; { const F = kidFate(k); if (F) { p.leftAcad = F; p.youthAcad = 0; p.no = null; } } { const a = kAge(k, SEASON); if (a < 17 && k.height) { p.height = Math.round(k.height - (17 - a) * 3.6); p.weight = Math.round((k.weight || 70) - (17 - a) * 3.2); } } /* 还在长身体：身高体重按年龄缩 */ LAST_PROF = () => openKid(id); return openPlayer(t, k.name, p, true); }
 document.addEventListener('click', e => { const b = e.target.closest('[data-kidp]'); if (!b) return; e.preventDefault(); e.stopPropagation(); openKid(b.dataset.kidp); }, true);
-function openPlayer(team, name, pO, keepLast) { if (!keepLast) LAST_PROF = () => openPlayer(team, name);
+function openPlayer(team, name, pO, keepLast) { if (!keepLast) LAST_PROF = () => openPlayer(team, name); wlReopen();
   let p = pO || (PDB[team] || []).find(x => x.name === name) || (FDB[team] || []).find(x => x.name === name) || ALL_PLAYERS.find(x => x.name === name && x.team === team) || loPeek(team).find(x => x.name === name);
   let xq = null; if (!p && !TD[team]) { try { xq = (extSquadsAt(SEASON)[team] || []).find(x => x.name === name); } catch (e) { } } /* 外赛区名单里有、球员库里没有的（梯队补位、历史外援、转出去的球员）：直接用名单上的资料（2026-12-01） */
   if (xq) { const xpid = xq.p && xq.p.pid != null ? xq.p.pid : UIDPID[xq.uid]; if (xpid != null) return openPerson(xpid); if (xq.p) p = { ...xq.p, team, name, pos: xq.pos || xq.p.pos, rating: Math.round(xq.r), age: pAge(xq.p, SEASON), uid: xq.uid }; }
