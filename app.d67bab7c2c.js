@@ -219,7 +219,7 @@ const DEF_NATDIR = () => { const RG = { 东亚: ['韩国', '日本', '中国'], 
 function newSeason() {
   const teams = HIST.s1.slice();
   const fx = ENGINE.fixtures(teams.slice().sort(() => Math.random() - .5)).map(r => r.map(m => ({ ...m, c: null, r: null })));
-  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, t2rot: 1, xeng: 1, s00: 1, eliteFrom: 1, cattrFrom: 1, lgx: 1, finx: 1, yth: 1, grd: 1, cfx: 1, bal: 1, lgp2: 1, gy: 1, asia: 1, rv: 1, cf2: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
+  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, t2rot: 1, xeng: 1, s00: 1, eliteFrom: 1, cattrFrom: 1, lgx: 1, finx: 1, yth: 1, grd: 1, cfx: 1, bal: 1, lgp2: 1, gy: 1, asia: 1, rv: 1, cf2: 1, kg: -99, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
 }
 const DIRTY = new Set();
 // 本机存档：先按原样存；空间不够时改存压缩版（约原大小的 1/5），读档时自动解压
@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = 'e697ebcdd6';
+const VES_BUILD = '372105b1bf';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -1105,7 +1105,7 @@ const kidPot0 = (k, s) => { const a = kAge(k, s); if (k.bg && a >= k.bga) return
 const kidRating = (k, s) => { if (k.rs && s <= SCR_END && k.rs[s - 1] > 0) return k.rs[s - 1]; /* 剧本里定好的能力 */ let v = kidRating0(k, s);
   /* 剧本球员还在青训（剧本的能力还没开始）：能力一路爬升到剧本里他第一季的能力，不会在青训时就超过升上一线队后的水平 */
   if (k.rs && s <= SCR_END) { const d = k.rs.findIndex(x => x > 0); if (d >= 0 && s - 1 < d) v = Math.min(v, k.rs[d] - (d - (s - 1)) * 2); } if (k.rs && s > SCR_END && k.rs[SCR_END - 1] > 0) v = Math.max(40, Math.min(RMAX, k.rs[SCR_END - 1] + v - kidRating0(k, SCR_END))); if (k.scr) { const c = scrCapOf({ uid: 'K|' + k.id }); return c ? Math.min(c, v) : v; } return Math.round(RZ(v)); };
-const kidRating0 = (k, s) => { const pt = kidPotR(k, s), base = pt - Math.max(0, 22 - kAge(k, s)) * 2.6 + (ghash(k.id + 'r' + s) - 0.5) * 2 - (k.dec && kAge(k, s) > k.dec ? (kAge(k, s) - k.dec) * 2 : 0), f = k.lock ? 0 : kpfOf(k.id, s); /* U21 表现带来的提升最多只到潜力值，不会越过天花板 */ return Math.round(Math.max(40, Math.min(RMAX, f > 0 ? Math.max(base, Math.min(pt + 1, base + f)) : base + f))); };
+const kidRating0 = (k, s) => { const NEW = k.born + 15 >= kgFrom(), ag = kAge(k, s), pt = kidPotR(k, s), base = pt - Math.max(0, (NEW ? 24 : 22) - ag) * (NEW ? 2.2 : 2.6) + (ghash(k.id + 'r' + s) - 0.5) * 2 - (k.dec && ag > k.dec ? (ag - k.dec) * 2 : 0), f = k.lock ? 0 : kpfOf(k.id, s), cap = NEW ? pt + 1 - Math.max(0, 23 - ag) * 1.2 : pt + 1; /* U21 表现带来的提升最多只到潜力值，不会越过天花板；新入营的孩子（2026-12-06 起）成长更慢：24 岁才长满，23 岁前表现再好也碰不到天花板 */ return Math.round(Math.max(40, Math.min(RMAX, f > 0 ? Math.max(base, Math.min(cap, base + f)) : base + f))); };
 function kidAttrs(k, s) { const r = kidRating(k, s), o = {}; Object.entries(ATTR_TPL[k.line]).forEach(([a, d]) => o[a] = Math.max(20, Math.min(99, Math.round(r + d + (k.prof[a] || 0))))); return o; }
 /* 青训球员的自定义资料（存在 S.edits['K|' + 青训编号]，升上一线队后同一份资料继续沿用）：名字、位置、国籍、身高体重、惯用脚、潜力 */
 /* 你手动改名用掉的旧资料名字（「德 / 得」视为同一个字）：系统就不再把这个名字发给别的青训孩子，免得出现两位 */
@@ -1299,6 +1299,7 @@ function saveKidEditor(id) { const k = ACAD_ID[id]; if (!k) return; const uid = 
   S.edits = S.edits || {}; S.edits[uid] = e; KID_MEMO.clear(); refreshAfterEdit(); toast('已保存青训球员资料'); }
 /* 2026-12-03 青训扩编（S.yth：新进度从 S01、旧进度从下一个没开踢的赛季起）：9 岁起招进少年梯队（U11 / U13 / U15），15 岁升青训梯队；另设 U18 联赛 */
 function gyFrom() { return (typeof S !== 'undefined' && S && S.gy) || 1e9; } /* 金童奖一人只能拿一次（跟现实一样），从这个赛季起 */
+function kgFrom() { return (typeof S !== 'undefined' && S && S.kg) || 1e9; }
 function cf2From() { return (typeof S !== 'undefined' && S && S.cf2) || 1e9; } function cf2On(s) { return s >= cf2From(); }
 /* 2026-12-05 赛制改动（下个未开踢赛季起）：世联赛改成新版欧冠（20 队联赛阶段每队 8 场 → 前 4 直接进 8 强、5–12 名打附加赛 → 两回合淘汰 → 决赛）；
    全联冠 / 全联杯 / 全协联改成旧版欧战（32 队 8 组主客双循环 → 16 强起两回合 → 决赛）；进了世联赛就不踢全联冠（二选一），名额顺延 */
@@ -2018,6 +2019,7 @@ function applyGrowth() {
   acadInit(); loans18(); kidsCarry18();
   try { scrPfFix(); } catch (e) { console.error(e); }
   try { sqArchFix(); } catch (e) { console.error(e); }
+  try { if (S && S.kg == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.kg = pr > 0 ? S.season + 1 : S.season; } } catch (e) { }
   try { if (S && S.cf2 == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.cf2 = pr > 0 ? S.season + 1 : S.season; } } catch (e) { }
   try { if (S && S.rv == null) { let done = false, pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; done = S.fx.length > 0 && pr === S.fx.length; } catch (e) { } S.rv = pr > 0 ? S.season + 1 : S.season; } } catch (e) { }
   try { if (S && S.asia == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.asia = pr > 0 ? S.season + 1 : S.season; } } catch (e) { }
