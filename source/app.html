@@ -859,7 +859,7 @@ const DEF_NATDIR = () => { const RG = { 东亚: ['韩国', '日本', '中国'], 
 function newSeason() {
   const teams = HIST.s1.slice();
   const fx = ENGINE.fixtures(teams.slice().sort(() => Math.random() - .5)).map(r => r.map(m => ({ ...m, c: null, r: null })));
-  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, t2rot: 1, xeng: 1, s00: 1, eliteFrom: 1, cattrFrom: 1, lgx: 1, finx: 1, yth: 1, grd: 1, cfx: 1, bal: 1, lgp2: 1, gy: 1, asia: 1, rv: 1, cf2: 1, kg: -99, ps2: 1, kd: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
+  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, t2rot: 1, xeng: 1, s00: 1, eliteFrom: 1, cattrFrom: 1, lgx: 1, finx: 1, yth: 1, grd: 1, cfx: 1, bal: 1, lgp2: 1, gy: 1, asia: 1, rv: 1, cf2: 1, kg: -99, ps2: 1, kd: 1, inj2: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
 }
 const DIRTY = new Set();
 // 本机存档：先按原样存；空间不够时改存压缩版（约原大小的 1/5），读档时自动解压
@@ -1758,6 +1758,10 @@ const kidRating0 = (k, s) => { const NEW = k.born + 15 >= kgFrom(), ag = kAge(k,
   const v = f > 0 ? Math.max(base, Math.min(cap, base + f)) : base + f; return Math.round(Math.max(40, Math.min(RMAX, v + (G ? kidSB(k, ag) : 0) - kidAgeDrop(k, s, ag, G)))); };
 /* 青训出身的球员以前没有年龄衰退（只有极少数设了 dec），30 多岁还维持巅峰。2026-12-06 起（下个未开踢赛季）：30–32 岁开始每年掉约 2 分，职业晚 2 年、散漫早 1 年，晚熟型再晚 2–3 年；
    旧存档只从生效那季开始算，不会一次掉好几年的量 */
+/* 伤病新规（2026-12-06 依 DSON）：一般球员很少受大伤（十字韧带、跟腱、骨折这类缺阵 10 轮以上的），约 4% 的球员是「玻璃人体质」，更容易受伤、大伤也多得多 */
+function injOn(s) { return !!(typeof S !== 'undefined' && S && S.inj2 && (s ?? SEASON) >= S.inj2); }
+const GLASS_C = new Map();
+function isGlass(p) { if (!p) return false; const k = String(p.uid || p.name || ''); if (!k) return false; let v = GLASS_C.get(k); if (v == null) { v = seeded(k + '|glass')() < 0.04; GLASS_C.set(k, v); } return v; }
 function kdFrom() { return (typeof S !== 'undefined' && S && S.kd) || 1e9; }
 function kidAgeDrop(k, s, ag, G) { if (k.dec || s < kdFrom() || (k.rs && s <= SCR_END)) return 0; let on = 30 + Math.floor(ghash('kd|' + k.id) * 3); try { on += PERS_AGE[persOf('K|' + k.id)] || 0; } catch (e) { } if (G) on += G.sh; const from = kdFrom() > 1 ? Math.max(on, kAge(k, kdFrom())) : on; return ag > from ? (ag - from) * (1.6 + Math.min(1.2, (ag - on) * 0.15)) : 0; }
 function kidAttrs(k, s) { const r = kidRating(k, s), o = {}; Object.entries(ATTR_TPL[k.line]).forEach(([a, d]) => o[a] = Math.max(20, Math.min(99, Math.round(r + d + (k.prof[a] || 0))))); return o; }
@@ -2673,6 +2677,7 @@ function applyGrowth() {
   acadInit(); loans18(); kidsCarry18();
   try { scrPfFix(); } catch (e) { console.error(e); }
   try { sqArchFix(); } catch (e) { console.error(e); }
+  try { if (S && S.inj2 == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.inj2 = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 伤病新规（2026-12-06）：大伤变少、玻璃人体质，从下一个没开踢的赛季起 */
   try { if (S && S.kd == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.kd = pr > 0 ? S.season + 1 : S.season; } } catch (e) { }
   try { if (S && S.kg == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.kg = pr > 0 ? S.season + 1 : S.season; } } catch (e) { }
   try { if (S && S.cf2 == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.cf2 = pr > 0 ? S.season + 1 : S.season; } } catch (e) { }
@@ -3016,6 +3021,7 @@ function pendingArchive() {
   try { A.pyr = pyrArchive(); } catch (e) { console.error(e); }
   try { A.extl = {}; EXT_LEAGUES.forEach(L => { const F = extFinal(L, A.s), sl = q => q ? { uid: q.uid, pid: q.pid ?? null, name: q.name, team: q.team, g: q.g, a: q.a } : null; A.extl[L.short] = { champ: F.o.champ, aw: { boot: sl(F.aw.boot), assist: sl(F.aw.assist), mvp: sl(F.aw.mvp) }, top: F.o.order.slice(0, 8), ord: F.o.order.slice(), dc: (() => { const r = {}; Object.entries(F.o.dc || {}).forEach(([k, c]) => r[k] = [c.w, c.r]); const D = EXT_DC[L.short], sp = D && extSupOf(L, A.s); if (sp) r[D.sup] = [sp.w, sp.r]; return r; })() }; }); } catch (e) { console.error(e); }
   try { A.pyrl = {}; ['威冠'].concat(PYR_LOW).forEach(k => { A.pyrl[k] = pyrAwards(k === '威冠' ? pyrRows(k, SEASON, (CD0 && CD0.t2) || [], null) : pyrFullRows(k)); }); } catch (e) { console.error(e); } /* 下级联赛金靴、助攻王 */
+  try { A.inj = (injSeasonList(SEASON) || []).map(x => x.slice()); } catch (e) { console.error(e); } /* 伤病记录：这季所有伤病（联赛、训练、杯赛） */
   registerArchive(A, true); delete AWARD_CACHE[SEASON];
   PEND = { key, A }; return A;
 }
@@ -3033,6 +3039,55 @@ function pfApply(p) { if (!p || p._pf) return; p._pf = 1; if (nm4() && SEASON <=
 /* 伤病类型：比赛里的伤按缺阵轮数定性（同样的轮数用固定种子挑一种），训练伤沿用原本的描述 */
 function injKind(dur, key, what) { const h = ghash('ik|' + key); if (dur >= 15) return '十字韧带断裂'; if (dur >= 10) return h < 0.5 ? '跟腱撕裂' : '骨折'; if (dur >= 6) return h < 0.5 ? '半月板损伤' : '膝关节韧带撕裂'; if (what) return what; return dur >= 4 ? '肌肉撕裂' : '肌肉拉伤'; }
 /* [下滑概率, 最少掉几分, 最多掉几分] */
+/* ---------- 伤病记录（2026-12-06 依 DSON）：球员职业生涯的每一次伤病，不论大小 ----------
+   本季的从赛程（联赛比赛事件）、训练伤和杯赛伤算出来；踢完的赛季存进存档（A.inj）。
+   这个功能之前的赛季没有逐场伤病资料，只能从「赛季能力调整」里有记下的伤（最近几季、造成能力下滑的）补回来 */
+const INJ_L_C = {};
+function uidOfTN(t, n) { const p = (PDB[t] || []).find(q => q.name === n) || (FDB[t] || []).find(q => q.name === n); if (p && p.uid) return p.uid; let f = null, c = 0; for (const k of Object.keys(PDB)) { const q = PDB[k].find(z => z.name === n); if (q) { f = q; c++; } } return c === 1 && f.uid ? f.uid : null; }
+function injSeasonList(s) { if (!S || !S.fx || s !== SEASON) return null; const pr = playedRounds(), key = s + '|' + pr + '|' + saltOf(s) + '|' + S.teams.join(','); if (INJ_L_C.key === key) return INJ_L_C.L;
+  const L = [];
+  S.fx.forEach((R, ri) => R.forEach(m => { if (!m.r || !m.r.ev) return; m.r.ev.forEach(e => { if (e[1] !== 'inj') return; const t = e[2] === 'h' ? m.h : m.a, dur = e[5] || 1; L.push([uidOfTN(t, e[3]), e[3], t, ri, injKind(dur, s + '|' + ri + '|' + e[3]), dur, 'l']); }); }));
+  try { offField().forEach(e => { if (e.kind === 'train' && e.dur && e.ri < pr) L.push([uidOfTN(e.team, e.name), e.name, e.team, e.ri, injKind(e.dur, s + '|t' + e.ri + '|' + e.name, e.what), e.dur, 't']); }); } catch (e) { }
+  try { if (nextRound() >= 0) S.teams.forEach(t => cupWeeks(t)); const C = S.cinj && S.cinj.s === s ? S.cinj.d : {}; Object.entries(C).forEach(([t, M]) => M.forEach(([n, dur, w, k]) => { if (w <= pr) L.push([uidOfTN(t, n), n, t, w - 1, INJ_KINDS[Math.floor(ghash(n + '|cik|' + s + '|' + t + '|' + w) * 5)], dur, 'c', k]); })); } catch (e) { }
+  INJ_L_C.key = key; INJ_L_C.L = L; return L; }
+const INJ_ST = { ok: ['已治愈', 'var(--good, #3ecf8e)'], okm: ['已治愈，伴随轻微后遗症', 'var(--gold)'], okx: ['已治愈，伴随后遗症', '#f0883e'], now: ['尚未治愈', '#ff6b6b'], chr: ['未治愈，伴随后遗症', '#d64545'] };
+function injuryHTML(p) { let H = []; try { H = injHistory(p); } catch (e) { console.error(e); }
+  const gl = S && S.inj2 && isGlass(p), glTag = gl ? `<div class="note" style="margin:0 0 10px;color:#ff6b6b">⚠ 玻璃人体质：比一般球员更容易受伤，受大伤（十字韧带、跟腱、骨折这类）的几率也高得多${injOn(SEASON) ? '' : `（${SN(S.inj2)} 起生效）`}</div>` : '';
+  const full = [...((S.archive || []).filter(A => A.inj).map(A => A.s)), ...(S.fx ? [SEASON] : [])], f0 = full.length ? Math.min(...full) : SEASON;
+  const foot = `<p class="note" style="margin:8px 0 0">记录联赛、杯赛和训练中的伤病。${f0 > 1 ? `${SN(f0)} 之前的赛季没有逐场伤病资料，只补回了造成能力下滑的伤。` : ''}后遗症按伤后那季的能力下滑判定：下滑 1–2 分为轻微后遗症、3 分以上为后遗症，伤势反复或带伤退役记为未治愈。</p>`;
+  if (!H.length) return glTag + '<div class="empty">职业生涯至今没有伤病记录</div>' + foot;
+  const big = H.filter(e => injSevName(e.kind, e.dur || 0) === '重伤').length, miss = H.reduce((a, e) => a + (e.dur || 0), 0), cell = (v, l) => `<div><b>${v}</b><span>${l}</span></div>`;
+  const where = e => e.src === 'y' ? (e.age ? `${e.age} 岁` : '早年') : e.src === 'b' ? '赛季中' : e.src === 't' ? `第 ${e.ri + 1} 轮 · 训练` : e.src === 'c' ? `第 ${e.ri + 1} 轮前后 · ${esc(e.cup || '杯赛')}` : `第 ${e.ri + 1} 轮 · 联赛`;
+  const row = e => { const [stx, col] = INJ_ST[e.st] || INJ_ST.ok, sv = injSevName(e.kind, e.dur || 0);
+    return `<div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:8px 0;border-bottom:1px solid var(--line, rgba(255,255,255,.08))"><div style="min-width:0"><b>${esc(e.kind)}</b> <span class="note" style="margin:0">${sv}${e.dur ? ` · 缺阵 ${e.dur} 轮` : ''}</span></div><div style="text-align:right;color:${col};font-weight:700;font-size:13px">${stx}</div>
+      <div class="muted" style="font-size:12px">${e.s != null ? SN(e.s) + ' · ' : ''}${where(e)}</div><div class="muted" style="font-size:12px;text-align:right">${e.note ? esc(e.note) : ''}</div></div>`; };
+  return `${glTag}<div class="eyebrow" style="margin-bottom:8px">伤病记录 · ${H.length} 次</div><div class="stats3" style="margin-bottom:8px">${cell(H.length, '伤病次数')}${cell(big, '重伤')}${cell(miss, '累计缺阵轮数')}</div><div>${H.map(row).join('')}</div>${foot}`; }
+function injSevName(kind, dur) { const v = INJ_SEV(kind)[0]; return v >= 0.4 || dur >= 10 ? '重伤' : v >= 0.25 || dur >= 5 ? '中等伤' : '轻伤'; }
+/* 一名球员的全部伤病记录（新到旧）。e：{ s 赛季, ri 第几轮（0 起，不确定为 null）, kind, dur, src, st 状态, note } */
+function injHistory(p) { if (!p || !S) return []; const uid = p.uid, nm = p.name, out = [], pr = S.fx ? playedRounds() : 0, RL = S.fx ? S.fx.length : 38;
+  const mine = x => uid ? x[0] === uid : x[1] === nm;
+  const dropOf = s => { const o = S.injD && S.injD[s]; if (o && uid && o[uid]) return o[uid]; const L = S.pfLog && S.pfLog[s], x = L && uid && L.find(z => z[0] === uid && /缺阵/.test(z[6] || '')); if (x) { const k = (String(x[6]).match(/([^；，]+)，本季缺阵/) || [])[1] || ''; return [Math.max(1, Math.min(-Math.min(0, x[3]), INJ_SEV(k)[2] + 1)), k]; } /* 旧记录只有当季合计的加减，伤病造成的下滑按伤病类型的上限算 */ return null; };
+  const retS = uid && typeof RET_S !== 'undefined' ? RET_S[uid] : null;
+  const seasons = ((S.archive || []).map(A => A.s)).concat(S.fx ? [SEASON] : []);
+  [...new Set(seasons)].sort((a, b) => a - b).forEach(s => { const A = s === SEASON ? null : (S.archive || []).find(z => z.s === s), cur = s === SEASON && !(A);
+    let L = cur ? (injSeasonList(s) || []) : A && A.inj ? A.inj : null; const D = dropOf(s);
+    if (!L) { if (D && D[1]) out.push({ s, ri: null, kind: D[1], dur: null, src: 'b', drop: D[0] }); return; } /* 旧赛季：只有造成能力下滑的伤留下了记录 */
+    const my = L.filter(mine).map(x => ({ s, ri: x[3], kind: x[4], dur: x[5], src: x[6], cup: x[7] || '' }));
+    if (D) { const w = my.slice().sort((a, b) => INJ_SEV(b.kind)[0] - INJ_SEV(a.kind)[0] || b.dur - a.dur)[0]; if (w) w.drop = D[0]; else my.push({ s, ri: null, kind: D[1], dur: null, src: 'b', drop: D[0] }); }
+    out.push(...my); });
+  out.forEach(e => { const end = e.ri == null || e.dur == null ? null : e.ri + e.dur, curS = e.s === SEASON;
+    if (curS && end != null && end > pr && pr < RL) { e.st = 'now'; e.note = `预计还要缺阵 ${end - pr} 轮`; return; }
+    const d = e.drop || 0, big = INJ_SEV(e.kind)[0] >= 0.25 || (e.dur || 0) >= 6;
+    if (retS != null && retS === e.s && big && (d > 0 || (end != null && end >= RL))) { e.st = 'chr'; e.note = '带伤退役'; return; }
+    if (d >= 5) { e.st = 'chr'; e.note = `伤势反复，能力下滑 ${d} 分`; return; }
+    if (d >= 3) { e.st = 'okx'; e.note = `能力下滑 ${d} 分`; return; }
+    if (d > 0) { e.st = 'okm'; e.note = `能力下滑 ${d} 分`; return; }
+    e.st = 'ok'; if (end != null && end > RL) e.note = '休赛期内康复'; });
+  /* 青训 / 早年的重伤（潜力因此下修） */
+  try { let B = null; const K = p.acad && typeof ACAD_ID !== 'undefined' ? ACAD_ID[p.acad] : null;
+    if (p.cv != null && rrOf(p.cv)) B = bustInfo(p.cv); else if (p.kidBust) B = { type: BUST_TXT[p.kidBust.type][0], why: BUST_TXT[p.kidBust.type][1][Math.floor(ghash('bw|' + p.kidBust.key) * BUST_TXT[p.kidBust.type][1].length)], age: p.kidBust.age }; else if (K && K.bt) B = { type: BUST_TXT[K.bt][0], why: BUST_TXT[K.bt][1][Math.floor(ghash('bw|' + K.id) * BUST_TXT[K.bt][1].length)], age: K.ba };
+    if (B && B.type === '重伤' && (typeof p.age !== 'number' || p.age >= B.age)) out.push({ s: typeof p.age === 'number' ? SEASON - (p.age - B.age) : null, age: B.age, kind: B.why, dur: null, src: 'y', st: /慢性|反复/.test(B.why) ? 'chr' : 'okx', note: '天赋因伤下修' }); } catch (e) { }
+  return out.sort((a, b) => (b.s ?? -99) - (a.s ?? -99) || (b.ri ?? -1) - (a.ri ?? -1)); }
 function INJ_SEV(k) { return ({ '十字韧带断裂': [0.75, 3, 7], '跟腱撕裂': [0.55, 2, 6], '骨折': [0.4, 2, 4], '膝关节韧带撕裂': [0.35, 1, 4], '半月板损伤': [0.3, 1, 3], '肩膀脱臼': [0.15, 1, 2], '肌肉撕裂': [0.1, 1, 2], '背部劳损': [0.08, 1, 2] })[k] || [0.03, 1, 1]; }
 /* ---------- 球员性格：每人一种，跟着球员一辈子（按球员身份固定算出来） ---------- */
 function persKey(x) { if (x == null) return ''; if (typeof x === 'string') return x; const pid = x.uid != null ? UIDPID[x.uid] : null; return pid != null ? 'p' + pid : x.acad ? 'K|' + x.acad : String(x.uid || x.name || ''); }
@@ -3109,7 +3164,7 @@ function pfSeason(s) {
       let p = p0 + (tot >= 12 ? 0.2 : 0) + (tot >= 20 ? 0.15 : 0); if (i.age >= 30) p *= 1.3; else if (i.age <= 22) p *= 0.7; if (p < 0.05 && tot < 8) return;
       const h1 = ghash('inj|' + s + '|' + i.uid), h2 = ghash('inj2|' + s + '|' + i.uid); if (h1 >= Math.min(0.92, p)) return;
       const drop = lo + Math.floor(h2 * (hi - lo + 1)) + (tot >= 15 ? 1 : 0) + (i.age >= 30 ? 1 : 0), [t, n] = k.split('|');
-      put(i, n, t, -drop, `${worst.kind}，本季缺阵 ${tot} 轮`); }); }
+      put(i, n, t, -drop, `${worst.kind}，本季缺阵 ${tot} 轮`); if (i.uid) { S.injD = S.injD || {}; (S.injD[s] = S.injD[s] || {})[i.uid] = [drop, worst.kind]; } /* 伤病记录用：这季的伤留下了后遗症（能力下滑几分） */ }); }
   const log = [];
   const top4 = new Set((A.table || []).slice(0, 4).map(r => r.team));
   Object.values(U).forEach(o => { const ps = persOf(o.i.uid && UIDPID[o.i.uid] != null ? 'p' + UIDPID[o.i.uid] : o.i.uid); /* 性格对成长的影响 */
@@ -5056,6 +5111,7 @@ function cupWeeks(t) { try { if (CUPD) return null; } catch (e) { return null; }
       for (let g = 0; g < legs; g++) { const h = k => ghash('cinj|' + SEASON + saltOf(SEASON) + '|' + t + '|' + m.k + '|' + m.st + '|' + g + '|' + k); let inj = null;
         if (h('r') < 0.07) { const cand = xi.filter(x => x.pos !== 'GK'); const x = cand[Math.floor(h('w') * cand.length)]; if (x) inj = [x.name, 1 + Math.floor(h('d') * 3)]; }
         (W[m.wk] = W[m.wk] || []).push({ k: m.k, st: m.st, opp, names: xi.map(x => x.name), inj }); } });
+    try { const ci = []; Object.entries(W).forEach(([w, M]) => M.forEach(c => { if (c.inj) ci.push([c.inj[0], c.inj[1], +w, c.k]); })); if (!S.cinj || S.cinj.s !== SEASON) S.cinj = { s: SEASON, d: {} }; if (JSON.stringify(S.cinj.d[t] || []) !== JSON.stringify(ci)) S.cinj.d[t] = ci; } catch (e) { } /* 伤病记录用：杯赛伤病记进进度（赛季踢完后杯赛赛程就不再推算了） */
     return (L.cw[t] = W); } catch (e) { return null; } finally { CUP_CTX_BUSY = 0; } }
 function cupFreeze() { if (!S || !S.teams || (S.cstr && S.cstr.s === SEASON)) return; S.cstr = null; const v = {}, d = {}; Object.keys(TD).forEach(t => { try { d[t] = Math.round(domStrAt(t, SEASON) * 10) / 10; v[t] = Math.round(clubStrAt(t, SEASON) * 10) / 10; } catch (e) { } }); const sq = {}; S.teams.forEach(t => { try { const xi = ENGINE.lineup(t).xi, inXI = new Set(xi.map(x => x.name)); sq[t] = xi.map(x => [x.name, x.slot, x.rating]).concat((PDB[t] || []).filter(p => !inXI.has(p.name) && !p.loanFrom && !p.kidLoan && p.rating >= 60).sort((a, b) => b.rating - a.rating).slice(0, 9).map(p => [p.name, String(p.pos), p.rating])); } catch (e) { } }); S.cstr = { s: SEASON, v, d, sq }; Object.keys(DOM_CACHE).forEach(k => delete DOM_CACHE[k]); }
 /* 外赛区各联赛的争冠球队（2026-12-05 依 DSON 设定）：这些球队实力拉近，轮流夺冠；其他球队偶尔也能爆冷。
@@ -8527,7 +8583,9 @@ ENGINE.setHomeBoost(t => tid(t).home || 0);
 ENGINE.setDerby((h, a) => isRival(h, a));
 ENGINE.setHot(p => persOf(p) === '暴躁');
 ENGINE.setRefHook((h, a) => { try { const r = refFor(SEASON, h, a); return r ? { c: r.c, p: r.p } : null; } catch (e) { return null; } });
-ENGINE.setInjHook(t => { try { if (!TD[t] || !ownOn(SEASON)) return null; return [injMul(t), injDurMul(t)]; } catch (e) { return null; } });
+ENGINE.setInjHook(t => { try { const on = injOn(SEASON), own = TD[t] && ownOn(SEASON); if (!own && !on) return null; return [own ? injMul(t) : 1, own ? injDurMul(t) : 1, on ? INJ_PF : null]; } catch (e) { return null; } });
+/* 每名球员的受伤倾向：[受伤几率倍数, 受伤时是大伤的几率] */
+function INJ_PF(x) { const p = x && (x.p || x); return isGlass(p) ? [1.7, 0.15] : [0.97, 0.012]; }
 ENGINE.setTeamMod((t, opp) => {
   if (!TD[t] || !S || !S.fx) return [];
   const M = teamMorale(t), out = [];
@@ -9453,6 +9511,7 @@ function openPlayer(team, name, pO, keepLast) { if (!keepLast) LAST_PROF = () =>
       const cell = (v, l) => `<div><b>${v}</b><span>${l}</span></div>`;
       return `<div><div class="eyebrow" style="margin-bottom:8px">生涯总计（所有联赛、杯赛 / 洲际赛和国家队）</div><div class="stats3">${cell(car.apps, '生涯出场')}${cell(car.g, '生涯进球')}${cell(car.a, '生涯助攻')}${cell(Math.max(p.tGP || 0, club.apps), '本队出场')}${cell(Math.max(p.tG || 0, club.g), '本队进球')}${cell(Math.max(p.tA || 0, club.a), '本队助攻')}</div></div>`; })()}` },
       { label: '生涯', html: `${pid != null ? clubSpansHTML(pid, p) + transferHTML(pid) : clubSpansHTML(null, p)}${scrTimelineHTML(p, team)}${wlCareerForPid(pid)}${preCareerHTML(pid)}` || '<div class="empty">还没有生涯纪录</div>' },
+      { label: '伤病', html: injuryHTML(p) },
       { label: '荣誉与故事', html: honours || '<div class="empty">还没有个人荣誉</div>' },
     ])}
   </div>`;

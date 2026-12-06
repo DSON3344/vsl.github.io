@@ -219,6 +219,8 @@ const ENGINE = (() => {
     return c.reduce((b, s) => { const v = shoOf(s) + (/ST/.test(s.slot) ? 4 : /AM|W/.test(s.slot) ? 2 : 0) + s.rating * 0.2; return v > b.v ? { s, v } : b; }, { s: c[0], v: -1 }).s;
   }
   // 伤病休战轮数：多数是一两轮的小伤，偶尔长期伤停
+  /* 伤病新规：大伤（10 轮以上）只按球员体质的几率出现，其余是 1–8 轮的小伤、中等伤 */
+  function injuryRounds2(big) { if (rnd() < big) return 10 + Math.floor(rnd() * 11); const q = rnd(); return q < 0.36 ? 1 : q < 0.62 ? 2 : q < 0.78 ? 3 : q < 0.89 ? 4 : 5 + Math.floor(rnd() * 4); }
   function injuryRounds() { const r = rnd(); return r < 0.34 ? 1 : r < 0.58 ? 2 : r < 0.74 ? 3 : r < 0.84 ? 4 : r < 0.93 ? 5 + Math.floor(rnd() * 4) : 10 + Math.floor(rnd() * 11); }
 
   const GOAL_TXT = [
@@ -348,9 +350,9 @@ const ENGINE = (() => {
       let left = rnd() < 0.1 ? 2 : rnd() < 0.45 ? 3 : rnd() < 0.7 ? 4 : 5;
       // 伤病（小概率）：连续首发越多越容易受伤
       roster.slice().forEach(x => {
-        const E = energy ? energy[x.name] : null, im = injHook ? injHook(T[side]) : null, pr = (E != null ? 0.0105 * (E >= 70 ? 0.85 : 1 + (70 - E) * 0.045) : 0.0105 + Math.max(0, (streak[x.name] || 0) - 5) * 0.0015) * (im ? im[0] : 1); /* 体能教练、队医、训练基地 */
+        const E = energy ? energy[x.name] : null, im = injHook ? injHook(T[side]) : null, ip = im && im[2] ? im[2](x) : null, pr = (E != null ? 0.0105 * (E >= 70 ? 0.85 : 1 + (70 - E) * 0.045) : 0.0105 + Math.max(0, (streak[x.name] || 0) - 5) * 0.0015) * (im ? im[0] : 1) * (ip ? ip[0] : 1); /* ip：球员个人体质（玻璃人） */ /* 体能教练、队医、训练基地 */
         if (rnd() < pr && left > 0) {
-          const m = 3 + Math.floor(rnd() * 85), d = Math.max(1, Math.round(injuryRounds() * (im ? im[1] : 1)));
+          const m = 3 + Math.floor(rnd() * 85), d = Math.max(1, Math.round((ip ? injuryRounds2(ip[1]) : injuryRounds()) * (im ? im[1] : 1)));
           const inP = takeSub(x.slot);
           events.push({ m, type: 'inj', side, team: T[side], player: x.name, dur: d, txt: INJ_TXT(x.name, d) });
           x.off = m;
