@@ -219,7 +219,7 @@ const DEF_NATDIR = () => { const RG = { 东亚: ['韩国', '日本', '中国'], 
 function newSeason() {
   const teams = HIST.s1.slice();
   const fx = ENGINE.fixtures(teams.slice().sort(() => Math.random() - .5)).map(r => r.map(m => ({ ...m, c: null, r: null })));
-  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, t2rot: 1, xeng: 1, s00: 1, eliteFrom: 1, cattrFrom: 1, lgx: 1, finx: 1, yth: 1, grd: 1, cfx: 1, bal: 1, lgp2: 1, gy: 1, asia: 1, rv: 1, cf2: 1, kg: -99, ps2: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
+  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, t2rot: 1, xeng: 1, s00: 1, eliteFrom: 1, cattrFrom: 1, lgx: 1, finx: 1, yth: 1, grd: 1, cfx: 1, bal: 1, lgp2: 1, gy: 1, asia: 1, rv: 1, cf2: 1, kg: -99, ps2: 1, kd: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
 }
 const DIRTY = new Set();
 // 本机存档：先按原样存；空间不够时改存压缩版（约原大小的 1/5），读档时自动解压
@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '65147be265';
+const VES_BUILD = '99279b8245';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -1115,7 +1115,11 @@ function kidGT(k) { if (k._gt) return k._gt; const h = ghash('gt|' + k.id), h2 =
 const kidSB = (k, ag) => { const G = kidGT(k); if (!G.sb || ag < G.sb.age) return 0; return ag === G.sb.age ? Math.ceil(G.sb.amt / 2) : G.sb.amt; };
 const kidRating0 = (k, s) => { const NEW = k.born + 15 >= kgFrom(), ag = kAge(k, s), pt = kidPotR(k, s), G = NEW ? kidGT(k) : null, F = G ? G.F : 22, sl = G ? Math.min(2.2, 14 / Math.max(1, F - 16)) : 2.6, dec = k.dec ? k.dec + (G ? G.sh : 0) : 0,
   base = pt - Math.max(0, F - ag) * sl + (ghash(k.id + 'r' + s) - 0.5) * 2 - (dec && ag > dec ? (ag - dec) * 2 : 0), f = k.lock ? 0 : kpfOf(k.id, s), cap = G ? pt + 1 - Math.max(0, F - 1 - ag) * 1.2 : pt + 1; /* U21 表现带来的提升最多只到潜力值，不会越过天花板；新入营的孩子长满前碰不到天花板 */
-  const v = f > 0 ? Math.max(base, Math.min(cap, base + f)) : base + f; return Math.round(Math.max(40, Math.min(RMAX, v + (G ? kidSB(k, ag) : 0)))); };
+  const v = f > 0 ? Math.max(base, Math.min(cap, base + f)) : base + f; return Math.round(Math.max(40, Math.min(RMAX, v + (G ? kidSB(k, ag) : 0) - kidAgeDrop(k, s, ag, G)))); };
+/* 青训出身的球员以前没有年龄衰退（只有极少数设了 dec），30 多岁还维持巅峰。2026-12-06 起（下个未开踢赛季）：30–32 岁开始每年掉约 2 分，职业晚 2 年、散漫早 1 年，晚熟型再晚 2–3 年；
+   旧存档只从生效那季开始算，不会一次掉好几年的量 */
+function kdFrom() { return (typeof S !== 'undefined' && S && S.kd) || 1e9; }
+function kidAgeDrop(k, s, ag, G) { if (k.dec || s < kdFrom() || (k.rs && s <= SCR_END)) return 0; let on = 30 + Math.floor(ghash('kd|' + k.id) * 3); try { on += PERS_AGE[persOf('K|' + k.id)] || 0; } catch (e) { } if (G) on += G.sh; const from = kdFrom() > 1 ? Math.max(on, kAge(k, kdFrom())) : on; return ag > from ? (ag - from) * (1.6 + Math.min(1.2, (ag - on) * 0.15)) : 0; }
 function kidAttrs(k, s) { const r = kidRating(k, s), o = {}; Object.entries(ATTR_TPL[k.line]).forEach(([a, d]) => o[a] = Math.max(20, Math.min(99, Math.round(r + d + (k.prof[a] || 0))))); return o; }
 /* 青训球员的自定义资料（存在 S.edits['K|' + 青训编号]，升上一线队后同一份资料继续沿用）：名字、位置、国籍、身高体重、惯用脚、潜力 */
 /* 你手动改名用掉的旧资料名字（「德 / 得」视为同一个字）：系统就不再把这个名字发给别的青训孩子，免得出现两位 */
@@ -2029,6 +2033,7 @@ function applyGrowth() {
   acadInit(); loans18(); kidsCarry18();
   try { scrPfFix(); } catch (e) { console.error(e); }
   try { sqArchFix(); } catch (e) { console.error(e); }
+  try { if (S && S.kd == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.kd = pr > 0 ? S.season + 1 : S.season; } } catch (e) { }
   try { if (S && S.kg == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.kg = pr > 0 ? S.season + 1 : S.season; } } catch (e) { }
   try { if (S && S.cf2 == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.cf2 = pr > 0 ? S.season + 1 : S.season; } } catch (e) { }
   try { if (S && S.rv == null) { let done = false, pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; done = S.fx.length > 0 && pr === S.fx.length; } catch (e) { } S.rv = pr > 0 ? S.season + 1 : S.season; } } catch (e) { }
