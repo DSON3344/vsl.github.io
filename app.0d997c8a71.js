@@ -219,7 +219,7 @@ const DEF_NATDIR = () => { const RG = { 东亚: ['韩国', '日本', '中国'], 
 function newSeason() {
   const teams = HIST.s1.slice();
   const fx = ENGINE.fixtures(teams.slice().sort(() => Math.random() - .5)).map(r => r.map(m => ({ ...m, c: null, r: null })));
-  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, t2rot: 1, xeng: 1, s00: 1, eliteFrom: 1, cattrFrom: 1, lgx: 1, finx: 1, yth: 1, grd: 1, cfx: 1, bal: 1, lgp2: 1, gy: 1, asia: 1, rv: 1, cf2: 1, kg: -99, ps2: 1, kd: 1, inj2: 1, bz2: 1, tie: 1, kc2: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
+  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, t2rot: 1, xeng: 1, s00: 1, eliteFrom: 1, cattrFrom: 1, lgx: 1, finx: 1, yth: 1, grd: 1, cfx: 1, bal: 1, lgp2: 1, gy: 1, asia: 1, rv: 1, cf2: 1, kg: -99, ps2: 1, kd: 1, inj2: 1, bz2: 1, tie: 1, kc2: 1, pr2: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
 }
 const DIRTY = new Set();
 // 本机存档：先按原样存；空间不够时改存压缩版（约原大小的 1/5），读档时自动解压
@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '38ed07e629';
+const VES_BUILD = '636e21a166';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -1180,8 +1180,14 @@ function fixLg() { const F = fixOf(SEASON); if (!F || !S || !S.fx || !S.fx.lengt
   const diff = (nm, k) => { if (!nm) return null; const me = tally[nm] ? tally[nm][k] : 0; let best = 0; Object.entries(tally).forEach(([n, o]) => { if (n !== nm && o[k] > best) best = o[k]; }); return me - best; };
   return (FIXC = { key, F, rem, pts, gap, rivals, tally, stars, myG: F.boot && tally[F.boot] ? tally[F.boot].g : 0, myA: F.assist && tally[F.assist] ? tally[F.assist].a : 0, dg: diff(F.boot, 'g'), da: diff(F.assist, 'a'), bootTeam: F.boot && tally[F.boot] ? tally[F.boot].team : null, astTeam: F.assist && tally[F.assist] ? tally[F.assist].team : null }); }
 let LGP_IT = 0;
+/* 剧本期升降级（2026-12-08 依 DSON）：原本 S15→S16、S16→S17 直接把威超换成剧本名单，前面赛季的升降级跟剧本名单对不上时，一次会换掉 5 队以上。
+   S.pr2 起：每季照常只升降 3 队；剧本 S16 / S17 名单上、还不在威超的球队优先升上来，不在名单上的排到积分榜最后，逐季对齐 */
+function scrPr2(s) { return !!(nm4() && S && S.pr2 && s + 1 >= S.pr2 && s + 1 <= SCR_END && (SCRIPT.rt[s + 1] || SCRIPT.rt[16])); }
+function scrTarget(s) { return new Set(SCRIPT.rt[s + 1] || SCRIPT.rt[16]); }
+/* 进入 ns 季时，威超里最多还能有几队不在剧本名单上（每季最多换 3 队，倒推到 S16 / S17 必须为 0） */
+function scrMaxK(ns) { return 3 * ((ns <= 16 ? 16 : 17) - ns); }
 function lgPlan() { const s = SEASON; if (!nm4() || s > 16 || !S.fx || !S.fx.length) return null; const N2 = !!S.lgp2, LV = N2 ? 8 : 5; /* 新存档（2026-12-04 起）：剧本赛季冠军不再被压在 80 分以下 */ if (S.lgp && S.lgp.s === s && S.lgp.v === LV) return S.lgp;
-  const nx = SCRIPT.rt[s + 1] ? new Set(SCRIPT.rt[s + 1]) : null, down = nx ? S.teams.filter(t => !nx.has(t)) : []; /* 剧本：下季名单里没有的球队排在最后（降级） */
+  const nx = scrPr2(s) ? scrTarget(s) : SCRIPT.rt[s + 1] ? new Set(SCRIPT.rt[s + 1]) : null, down = !nx ? [] : scrPr2(s) ? (() => { const nd = S.teams.filter(t => !nx.has(t)), p = Math.max(0, Math.min(3, nd.length - scrMaxK(s + 1))), st = t => { try { return ENGINE.strength(t).ovr; } catch (e) { return 75; } }; return nd.sort((a, b) => st(a) - st(b)).slice(0, p); })() : S.teams.filter(t => !nx.has(t)); /* 剧本：下季名单里没有的球队排在最后（降级；新规每季最多降 3 队） */
   const teams = S.teams.slice(), forced = (SCRIPT.order[s] ? SCRIPT.order[s].slice(0, 17) : [SCRIPT.champ[s]]).filter(t => teams.includes(t) && !down.includes(t)), free = teams.filter(t => !forced.includes(t)), rnd = seeded('lgp|' + s + '|' + (S.reset || '') + saltOf(s));
   const fx = [], lk = []; S.fx.forEach(r => r.forEach(m => { fx.push([m.h, m.a]); lk.push(m.r ? [m.r.hg, m.r.ag] : null); })); const str = {}; /* 已经踢完的比赛照实际比分，只排还没踢的 */ teams.forEach(t => { let v = 75; try { v = ENGINE.strength(t).ovr; } catch (e) { } const i = forced.indexOf(t); str[t] = v + (i >= 0 ? (forced.length - i) * (N2 ? 0.7 : 0.35) : (N2 ? -3 : -2)); }); const tR = seeded('lgpt|' + s + '|' + (S.reset || '') + saltOf(s)), tgt = N2 ? 80 + Math.floor(tR() * 12) : 0, gapL = N2 ? [2 + Math.floor(tR() * 8), 3 + Math.floor(tR() * 6), 3 + Math.floor(tR() * 6), 3 + Math.floor(tR() * 6), 3 + Math.floor(tR() * 6)] : null; /* 前几名之间的分差也不要拉太开 */
   const pois = l => { const L = Math.exp(-l); let k = 0, q = 1; do { k++; q *= rnd(); } while (q > L); return k - 1; };
@@ -2074,6 +2080,7 @@ function applyGrowth() {
   acadInit(); loans18(); kidsCarry18();
   try { scrPfFix(); } catch (e) { console.error(e); }
   try { sqArchFix(); } catch (e) { console.error(e); }
+  try { if (S && S.pr2 == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.pr2 = (pr > 0 ? S.season + 1 : S.season) + 1; } } catch (e) { } /* 剧本期每季只升降 3 队（2026-12-08），从下一次还没定的升降级起 */
   try { if (S && S.kc2 == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.kc2 = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 剧本核心球员进球上限下调（2026-12-08） */
   try { if (S && S.tie == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.tie = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 数据榜并列第一共享荣誉（2026-12-08），从下一个没开踢的赛季起 */
   try { if (S && S.inj2 == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.inj2 = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 伤病新规（2026-12-06）：大伤变少、玻璃人体质，从下一个没开踢的赛季起 */
@@ -2416,7 +2423,8 @@ function pendingArchive() {
   const A = makeArchive(); let CD0 = null; { const keep = CUPD; CUPD = {}; try { A.cups = simulateCups(SEASON); } finally { CD0 = CUPD; CUPD = keep; } } /* 顺便收下威冠逐轮比分，给威冠金靴、助攻王用 */
   try { if (!A.xsq) A.xsq = xsqSnap(extSquadsAt(SEASON)); } catch (e) { console.error(e); } /* 外赛区名单快照 */
   try { if (!A.xstr) { const o = {}; EXT_LEAGUES.forEach(L => clubsAt(L, SEASON).forEach(c => { o[c] = clubStrAt(c, SEASON); })); A.xstr = o; } } catch (e) { console.error(e); } /* 外赛区顶级联赛球队实力（存档那一刻） */
-  A.relegated = A.table.slice(-3).map(r => r.team); { const T2 = A.cups && A.cups['威冠联赛']; const top = T2 && T2.table ? T2.table.map(r => r[0]) : []; A.next = top.length >= 3 ? [...new Set(top)].slice(0, 3) : pickPromoted(3, S.teams); if (nm4() && SCRIPT.rt[A.s + 1]) { const nx = SCRIPT.rt[A.s + 1]; A.relegated = A.table.map(r => r.team).filter(t => !nx.includes(t)); A.next = nx.filter(t => !A.teams.includes(t)); } } /* 剧本：S16、S17 的球队按名单；威冠联赛前 3 名升级（下级球队升上来会自动生成完整名单） */
+  A.relegated = A.table.slice(-3).map(r => r.team); { const T2 = A.cups && A.cups['威冠联赛']; const top = T2 && T2.table ? T2.table.map(r => r[0]) : []; A.next = top.length >= 3 ? [...new Set(top)].slice(0, 3) : pickPromoted(3, S.teams); if (nm4() && scrPr2(A.s)) { const D = scrTarget(A.s), lg = A.table.map(r => r.team); A.relegated = A.table.slice(-3).map(r => r.team); const rest = lg.filter(t => !A.relegated.includes(t)), K1 = rest.filter(t => !D.has(t)).length, miss = [...D].filter(t => !rest.includes(t)).sort((a, b) => (A.relegated.includes(a) ? 1 : 0) - (A.relegated.includes(b) ? 1 : 0)), q = Math.max(0, Math.min(3, miss.length, K1 + 3 - scrMaxK(A.s + 1))), fill = A.next.filter(t => !rest.includes(t) && !D.has(t)); A.next = miss.slice(0, q).concat(fill, miss.slice(q)).slice(0, 3); } /* 2026-12-08：剧本期也每季只升降 3 队；越接近 S16 越优先让剧本名单上的球队升上来，S16、S17 正好对上剧本名单 */ /* 2026-12-08：剧本期也每季只升降 3 队；名单上的球队优先升上来，慢慢对齐 S16、S17 的剧本名单 */
+    else if (nm4() && SCRIPT.rt[A.s + 1]) { const nx = SCRIPT.rt[A.s + 1]; A.relegated = A.table.map(r => r.team).filter(t => !nx.includes(t)); A.next = nx.filter(t => !A.teams.includes(t)); } } /* 剧本：S16、S17 的球队按名单；威冠联赛前 3 名升级（下级球队升上来会自动生成完整名单） */
   try { A.pyr = pyrArchive(); } catch (e) { console.error(e); }
   try { A.extl = {}; EXT_LEAGUES.forEach(L => { const F = extFinal(L, A.s), sl = q => q ? { uid: q.uid, pid: q.pid ?? null, name: q.name, team: q.team, g: q.g, a: q.a } : null; A.extl[L.short] = { champ: F.o.champ, aw: { boot: sl(F.aw.boot), assist: sl(F.aw.assist), mvp: sl(F.aw.mvp), ...(F.aw.bootCo ? { bootCo: F.aw.bootCo.map(sl) } : {}), ...(F.aw.assistCo ? { assistCo: F.aw.assistCo.map(sl) } : {}) }, top: F.o.order.slice(0, 8), ord: F.o.order.slice(), dc: (() => { const r = {}; Object.entries(F.o.dc || {}).forEach(([k, c]) => r[k] = [c.w, c.r]); const D = EXT_DC[L.short], sp = D && extSupOf(L, A.s); if (sp) r[D.sup] = [sp.w, sp.r]; return r; })() }; }); } catch (e) { console.error(e); }
   try { A.pyrl = {}; ['威冠'].concat(PYR_LOW).forEach(k => { A.pyrl[k] = pyrAwards(k === '威冠' ? pyrRows(k, SEASON, (CD0 && CD0.t2) || [], null) : pyrFullRows(k)); }); } catch (e) { console.error(e); } /* 下级联赛金靴、助攻王 */
