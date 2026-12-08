@@ -219,7 +219,7 @@ const DEF_NATDIR = () => { const RG = { 东亚: ['韩国', '日本', '中国'], 
 function newSeason() {
   const teams = HIST.s1.slice();
   const fx = ENGINE.fixtures(teams.slice().sort(() => Math.random() - .5)).map(r => r.map(m => ({ ...m, c: null, r: null })));
-  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, t2rot: 1, xeng: 1, s00: 1, eliteFrom: 1, cattrFrom: 1, lgx: 1, finx: 1, yth: 1, grd: 1, cfx: 1, bal: 1, lgp2: 1, gy: 1, asia: 1, rv: 1, cf2: 1, kg: -99, ps2: 1, kd: 1, inj2: 1, bz2: 1, tie: 1, kc2: 1, pr2: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
+  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, t2rot: 1, xeng: 1, s00: 1, eliteFrom: 1, cattrFrom: 1, lgx: 1, finx: 1, yth: 1, grd: 1, cfx: 1, bal: 1, lgp2: 1, gy: 1, asia: 1, rv: 1, cf2: 1, kg: -99, ps2: 1, kd: 1, inj2: 1, bz2: 1, tie: 1, kc2: 1, pr2: 1, xs2: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
 }
 const DIRTY = new Set();
 // 本机存档：先按原样存；空间不够时改存压缩版（约原大小的 1/5），读档时自动解压
@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = 'f6b720f3fc';
+const VES_BUILD = '14a1a5e3b7';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -2091,6 +2091,7 @@ function applyGrowth() {
   acadInit(); loans18(); kidsCarry18();
   try { scrPfFix(); } catch (e) { console.error(e); }
   try { sqArchFix(); } catch (e) { console.error(e); }
+  try { if (S && S.xs2 == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.xs2 = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 外赛区实力只看名单（2026-12-08），从下一个没开踢的赛季起 */
   try { if (S && S.pr2 == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.pr2 = (pr > 0 ? S.season + 1 : S.season) + 1; } } catch (e) { } /* 剧本期每季只升降 3 队（2026-12-08），从下一次还没定的升降级起 */
   try { if (S && S.kc2 == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.kc2 = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 剧本核心球员进球上限下调（2026-12-08） */
   try { if (S && S.tie == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.tie = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 数据榜并列第一共享荣誉（2026-12-08），从下一个没开踢的赛季起 */
@@ -4571,9 +4572,20 @@ function cupFreeze() { if (!S || !S.teams || (S.cstr && S.cstr.s === SEASON)) re
 const XCONT = { 星煌: ['阿罗拉', '莱纳', '狮鹫'], 鹰超: ['蛮城', '礼物浦', '阿仙纳', '蛮联', '切尔锡', '热茨'], 犀甲: ['皇族马', '巴瑟雷纳'], 得甲: ['白仁梅尼黑', '多德蒙特', '勒沃酷森'], 壹甲: ['国际梅兰', 'BD米兰', '拿浦勒斯', '尊云杜斯', '亚特兰达', '罗玛'], 阀甲: ['巴黎圣泽门', '玛赛', '理昂'], 东海职联: ['首尔虎', '鹿岛鹿脚', '上海海巷'], 列国: ['阿贾克丝', '费内巴且', '本菲咖', '波耳图'], 西亚: ['利雅德新悦', '利雅德胜立', '吉答联合', '吉答国名'] };
 let XC_T = null; function xcTgt() { if (XC_T) return XC_T; XC_T = {}; try { const T = extTgt().T; Object.values(XCONT).forEach(L => { const v = L.map(c => T[c]).filter(x => x != null); if (!v.length) return; const top = Math.max(...v); L.forEach((c, i) => { if (T[c] != null) XC_T[c] = top - 1 - Math.min(1.8, i * 0.4); }); }); } catch (e) { } return XC_T; }
 function xEra(t, s) { let v = 0; for (let j = 0; j < 7; j++) v += Math.pow(0.75, j) * (ghash('era|' + t + '|' + (s - j)) - 0.5); return v * 3.6; }
+/* 外赛区球队实力只看名单（2026-12-08 依 DSON，S.xs2 起的赛季）：跟威超一样，最强首发 11 人（1 门将、4 后卫、3 中场、3 前锋）均分占 8 成、接下来 7 名替补占 2 成；
+   人数不够的位置按 60 分补（阵容单薄就会被扣分）。每季开季算一次存进进度（S.xsf），季中转会不会让已经踢完的比赛结果变动 */
+function xsOn(s) { return !!(typeof S !== 'undefined' && S && S.xs2 && s >= S.xs2); }
+function extRosterStr(t) { const L = (FDB[t] || []).filter(p => p && p.rating > 0).sort((a, b) => b.rating - a.rating); if (L.length < 5) return null; const used = new Set(), xi = [];
+  [['GK', 1], ['DF', 4], ['MF', 3], ['FW', 3]].forEach(([ln, n]) => L.filter(p => !used.has(p) && ENGINE.LINE(p.pos) === ln).slice(0, n).forEach(p => { used.add(p); xi.push(p.rating); }));
+  L.forEach(p => { if (xi.length < 11 && !used.has(p) && ENGINE.LINE(p.pos) !== 'GK') { used.add(p); xi.push(p.rating); } }); while (xi.length < 11) xi.push(60);
+  const bench = L.filter(p => !used.has(p)).slice(0, 7).map(p => p.rating); while (bench.length < 7) bench.push(60); const av = a => a.reduce((x, y) => x + y, 0) / a.length; return av(xi) * 0.8 + av(bench) * 0.2; }
+function extStrOf(t, s) { if (s !== SEASON) { const A = (S.archive || []).find(x => x.s === s); if (A && A.xstr && A.xstr[t] != null) return A.xstr[t]; }
+  if (S.xsf && S.xsf.s === SEASON && S.xsf.v[t] != null) return S.xsf.v[t]; const v = extRosterStr(t); if (v == null) return null; const r = Math.round(v * 10) / 10;
+  if (GROWN === SEASON && ALLP_READY) { if (!S.xsf || S.xsf.s !== SEASON) S.xsf = { s: SEASON, v: {} }; S.xsf.v[t] = r; } return r; }
 function clubStrAt(t, s) {
   if (PYR_SET.has(t)) return pyrStr(t) ?? 70;
   { const F = cupFrozen(s); if (F && F.v[t] != null) return F.v[t]; }
+  if (EXT_CLUB[t] && xsOn(s ?? SEASON)) { const v = extStrOf(t, s ?? SEASON); if (v != null) return v; } /* 2026-12-08 依 DSON：外赛区球队实力只看名单 */
   if (EXT_CLUB[t]) { let v = EXT_CLUB[t].str + extShift(t) + waBoost(t, s) + (s != null ? (ghash('drift|' + t + '|' + s) - 0.5) * 3 + (domTop(s) - DOM_REF - DOM_EDGE) : 0); if (s != null && rvOn(s)) { const c = xcTgt()[t], T = extTgt().T; if (c != null && T[t] != null) v += c - T[t]; v += xEra(t, s); } return v; }
   const v = domStrAt(t, s);
   if (!(TD[t] && S && S.fx)) return v; const cap = capitalEffect(t, s); return v + (s === SEASON ? teamMorale(t).abil * 0.25 : 0) + (cap ? cap.d * 0.3 : 0);
