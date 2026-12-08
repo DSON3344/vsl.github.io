@@ -219,7 +219,7 @@ const DEF_NATDIR = () => { const RG = { 东亚: ['韩国', '日本', '中国'], 
 function newSeason() {
   const teams = HIST.s1.slice();
   const fx = ENGINE.fixtures(teams.slice().sort(() => Math.random() - .5)).map(r => r.map(m => ({ ...m, c: null, r: null })));
-  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, t2rot: 1, xeng: 1, s00: 1, eliteFrom: 1, cattrFrom: 1, lgx: 1, finx: 1, yth: 1, grd: 1, cfx: 1, bal: 1, lgp2: 1, gy: 1, asia: 1, rv: 1, cf2: 1, kg: -99, ps2: 1, kd: 1, inj2: 1, bz2: 1, tie: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
+  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, t2rot: 1, xeng: 1, s00: 1, eliteFrom: 1, cattrFrom: 1, lgx: 1, finx: 1, yth: 1, grd: 1, cfx: 1, bal: 1, lgp2: 1, gy: 1, asia: 1, rv: 1, cf2: 1, kg: -99, ps2: 1, kd: 1, inj2: 1, bz2: 1, tie: 1, kc2: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
 }
 const DIRTY = new Set();
 // 本机存档：先按原样存；空间不够时改存压缩版（约原大小的 1/5），读档时自动解压
@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = 'f3ba622d85';
+const VES_BUILD = '38ed07e629';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -1230,11 +1230,12 @@ let SCR_CORE = null;
 function scrCore(name) { if (!nm4() || SEASON > 16) return false; if (!SCR_CORE || SCR_CORE.s !== SEASON) { const set = new Set(); Object.values(PDB).forEach(L => { const sc = L.filter(p => scrLockedUid(p.uid) && p.line !== 'GK' && ENGINE.LINE(p.pos) !== 'GK'); const top = Math.max(0, ...sc.map(p => p.rating)); sc.forEach(p => { if ((p.rating === top && top >= 84) || p.rating >= 92) set.add(p.name); }); }); SCR_CORE = { s: SEASON, set }; } return SCR_CORE.set.has(name); }
 STAR_W.core = 1.6; Object.entries(KEY_W).forEach(([t, w]) => { STAR_W['k' + t] = w; });
 const scrPickW = (k, team, name) => { const X = FIXC && FIXC.F === fixOf(SEASON) ? FIXC : fixLg(); let w = X ? fixPickBase(X, k, name) : 1; const kt = scrKey(team, name), st = ((X && X.stars && X.stars[name]) || []).concat(kt ? ['k' + kt] : scrCore(name) ? ['core'] : []);
-  if (st.length && (!X || name !== (k === 'g' ? X.F.boot : X.F.assist))) { let m = Math.max(...st.map(x => STAR_W[x] || 1)); const me = X ? ((X.tally[name] || {})[k] || 0) : 0, top = !X ? null : k === 'g' ? (X.F.boot ? X.myG : null) : (X.F.assist ? X.myA : null); if (top != null && me >= top - 3) m = Math.min(m, me >= top - 1 ? 0.15 : 0.4); if (kt && k === 'g') { const pp = BY_TN[team + '|' + name], ps = pp ? String(pp.pos || '') : ''; if (/^(LW|RW|LM|RM|LF|RF)$/.test(ps)) m *= WING_M[kt] || 1.7; else if (/^(CAM|AM|SS|CF)$/.test(ps)) m *= 1.25; else if (/^(ST|CF)$/.test(ps) && kt === 'S++') m *= 2; /* 顶级中锋是球队的进球核心：巅峰期进球不该比同级的边锋少 */ /* 核心边锋 / 前腰也能进很多球（像 C 罗、梅西） */ const g = scrTally(name), cap = KEY_CAP[kt]; if (g >= cap + 6) m = Math.min(m, 0.4); else if (g >= cap) m = Math.min(m, 1); } w *= m; }
+  if (st.length && (!X || name !== (k === 'g' ? X.F.boot : X.F.assist))) { let m = Math.max(...st.map(x => STAR_W[x] || 1)); const me = X ? ((X.tally[name] || {})[k] || 0) : 0, top = !X ? null : k === 'g' ? (X.F.boot ? X.myG : null) : (X.F.assist ? X.myA : null); if (top != null && me >= top - 3) m = Math.min(m, me >= top - 1 ? 0.15 : 0.4); if (kt && k === 'g') { const pp = BY_TN[team + '|' + name], ps = pp ? String(pp.pos || '') : ''; if (/^(LW|RW|LM|RM|LF|RF)$/.test(ps)) m *= WING_M[kt] || 1.7; else if (/^(CAM|AM|SS|CF)$/.test(ps)) m *= 1.25; else if (/^(ST|CF)$/.test(ps) && kt === 'S++') m *= 2; /* 顶级中锋是球队的进球核心：巅峰期进球不该比同级的边锋少 */ /* 核心边锋 / 前腰也能进很多球（像 C 罗、梅西） */ const g = scrTally(name), cap = KEY_CAP[kt]; if (S && S.kc2 && SEASON >= S.kc2) { if (g >= cap + 4) m = Math.min(m, 0.15); else if (g >= cap) m = Math.min(m, 0.45); else if (g >= cap - 6) m = Math.min(m, Math.max(1, m * 0.5)); } else if (g >= cap + 6) m = Math.min(m, 0.4); else if (g >= cap) m = Math.min(m, 1); } w *= m; }
   return w; }; ENGINE.setPickHook((k, t, n) => scrPickW(k, t, n) * bzPickM(k, t, n));
 /* 核心球员一季进球的大概上限：到了就不再额外加成，免得弱队核心一季进 60 多球 */
 const WING_M = { 'S++': 3, 'S+': 1.85, 'S': 1.8, 'A+': 1.75, 'A': 1.7 }; /* 核心边锋的进球加成：顶级边锋一季也该有 20～30 球 */
-const KEY_CAP = { 'S++': 58, 'S+': 38, 'S': 30, 'A+': 25, 'A': 20 };
+const KEY_CAP0 = { 'S++': 58, 'S+': 38, 'S': 30, 'A+': 25, 'A': 20 }, KEY_CAP2 = { 'S++': 38, 'S+': 32, 'S': 27, 'A+': 23, 'A': 19 }; /* 2026-12-08：S++ 原本要进到 58 球才收手（S15 杰拉尔一季 63 球），改成接近现实的上限；S.kc2 起的赛季 */
+const KEY_CAP = new Proxy({}, { get: (o, t) => (S && S.kc2 && SEASON >= S.kc2 ? KEY_CAP2 : KEY_CAP0)[t] });
 let SCR_TL = null;
 function scrTally(name) { const k = SEASON + '|' + playedRounds(); if (!SCR_TL || SCR_TL.k !== k) { const g = {}; try { liveStats().forEach(x => { g[x.name] = (g[x.name] || 0) + (x.g || 0); }); } catch (e) { } SCR_TL = { k, g }; } return SCR_TL.g[name] || 0; }
 ENGINE.setRateHook((team, name) => { const X = FIXC && FIXC.F === fixOf(SEASON) ? FIXC : fixLg(); const st = X && X.stars && X.stars[name]; if (!st) { const kt = scrKey(team, name); return kt ? KEY_B[kt] : scrCore(name) ? 0.2 : legKey(name); } return st.some(x => x === 'mvp' || x === 'ballon' || x === 'world') ? 0.45 : 0.35; });
@@ -2073,6 +2074,7 @@ function applyGrowth() {
   acadInit(); loans18(); kidsCarry18();
   try { scrPfFix(); } catch (e) { console.error(e); }
   try { sqArchFix(); } catch (e) { console.error(e); }
+  try { if (S && S.kc2 == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.kc2 = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 剧本核心球员进球上限下调（2026-12-08） */
   try { if (S && S.tie == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.tie = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 数据榜并列第一共享荣誉（2026-12-08），从下一个没开踢的赛季起 */
   try { if (S && S.inj2 == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.inj2 = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 伤病新规（2026-12-06）：大伤变少、玻璃人体质，从下一个没开踢的赛季起 */
   try { if (S && S.kd == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.kd = pr > 0 ? S.season + 1 : S.season; } } catch (e) { }
