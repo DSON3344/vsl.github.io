@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '0d7551b96b';
+const VES_BUILD = 'f6b720f3fc';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -1297,7 +1297,7 @@ function xferWhere(uid) { const isK = String(uid).startsWith('K|'), pid = isK ? 
   if (!p) Object.entries(FDB).forEach(([c, L]) => L.forEach(q => { if (q.uid === uid) { p = q; team = c; } }));
   let acad = false; if (!p && kid && ACAD_ID[kid]) { const w = kidWhere(ACAD_ID[kid], SEASON); if (w.at === 'acad') { acad = true; team = ACAD_ID[kid].team; } else if (w.team) team = w.team; }
   const name = p ? p.name : pid != null && HIST.players[pid] ? HIST.players[pid][0] : kid && ACAD_ID[kid] ? ACAD_ID[kid].name : uid; return { pid, kid, p, team, name, acad }; }
-function openXferDlg(uid) { const W = xferWhere(uid), d = $('#dlg'), ok = W.pid != null || (W.kid && ACAD_ID[W.kid]);
+function openXferDlg(uid) { const W = xferWhere(uid), d = $('#dlg'), ok = W.pid != null || (W.kid && ACAD_ID[W.kid]) || (!!W.p && !(nm4() && SEASON <= SCR_END && String(uid).startsWith('K|X|'))); /* 2026-12-08：剧本期以外，任何在名单上的球员都能改去向 */
   const tiers = {}; Object.keys(TD).forEach(t => { const lv = S.teams.includes(t) ? '威超' : '其他国内联赛'; (tiers[lv] = tiers[lv] || []).push(t); });
   try { EXT_LEAGUES.forEach(L => { const C = clubsAt(L, SEASON).filter(c => EXT_CLUB[c] && !TD[c]); if (C.length) tiers['海外 · ' + L.name] = C; }); } catch (e) { console.error(e); } /* 海外联赛球队（2026-12-08） */
   const hist = (S.xfer || []).filter(x => x.uid === uid);
@@ -1311,6 +1311,15 @@ function openXferDlg(uid) { const W = xferWhere(uid), d = $('#dlg'), ok = W.pid 
   if (!d.open) d.showModal();
   const q = $('#xfQ'), sel = $('#xfTo'); if (q && sel) { const go = () => { const v = q.value.trim().toLowerCase(); let first = null, n = 0; sel.querySelectorAll('option').forEach(o => { const gl = (o.parentElement && o.parentElement.label || '').toLowerCase(), hit = !v || o.value === '__acad' || o.textContent.toLowerCase().includes(v) || o.value.toLowerCase().includes(v) || gl.includes(v); /* 也可以输入联赛名（例如「星煌」）列出整个联赛的球队 */ o.hidden = !hit; o.disabled = !hit; if (hit && o.value !== '__acad') { n++; if (!first) first = o; } }); sel.querySelectorAll('optgroup').forEach(g => { g.hidden = ![...g.children].some(o => !o.hidden); }); if (v && first) sel.value = first.value; $('#xfQn').textContent = v ? (n ? `找到 ${n} 支球队${first ? '，已选 ' + first.value : ''}` : '没有符合的球队') : ''; };
     q.addEventListener('input', e => { if (!e.isComposing) go(); }); q.addEventListener('compositionend', go); q.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); go(); } }); setTimeout(() => q.focus(), 30); } }
+/* 转会去向（2026-12-08 修正）：每季名单推算完以后，把你手动改的去向套上去——之前只改了旧资料名单，
+   从转会市场来的球员、S18 以后的名单会被转会记录盖回原队，看起来就像没转会。之后转会市场又把他卖走 / 买走的，以市场为准 */
+function xferPin(s) { const X = (S && S.xfer) || []; if (!X.length) return; const last = {}; X.forEach(x => { if (x.s <= s && (!last[x.uid] || x.s >= last[x.uid].s)) last[x.uid] = x; });
+  const M = (S && S.market) || {}, later = (u, s0) => Object.entries(M).some(([k, MK]) => { const w = k[0] === 'w', ss = +(w ? k.slice(1) : k), eff = w ? ss : ss + 1; if (!(eff > s0 && eff <= s) || !MK) return false; return (MK.offers || []).some(o => o.st === 'a' && o.uid === u) || (MK.free || []).some(o => o.uid === u); });
+  Object.values(last).forEach(x => { if (later(x.uid, x.s)) return; const ext = !TD[x.to] && !!EXT_CLUB[x.to], hit = q => q.uid === x.uid || (x.pid != null && q.uid && UIDPID[q.uid] === x.pid);
+    let from = null, i = -1, src = null; for (const [t, L] of Object.entries(PDB)) { const j = L.findIndex(hit); if (j >= 0) { from = t; i = j; src = PDB; break; } }
+    if (!src && !ext && PDB[x.to]) for (const [c, L] of Object.entries(FDB)) { const j = (L || []).findIndex(hit); if (j >= 0) { from = c; i = j; src = FDB; break; } }
+    if (!src || from === x.to) return; if (src === FDB && RET_S[x.uid] != null && RET_S[x.uid] <= s) return;
+    const [q] = src[from].splice(i, 1); if (!ext && PDB[x.to]) { q.team = x.to; PDB[x.to].push(q); delete BY_TN[from + '|' + q.name]; BY_TN[x.to + '|' + q.name] = q; if (q.uid) TEAM_OF_UID[q.uid] = x.to; } else delete BY_TN[from + '|' + q.name]; }); }
 function kidPlace(uid, to) { Object.entries(PDB).forEach(([t, L]) => { const i = L.findIndex(q => q.uid === uid); if (i >= 0 && t !== to && (PDB[to] || (EXT_CLUB[to] && !TD[to]))) { const [q] = L.splice(i, 1); if (PDB[to]) { q.team = to; PDB[to].push(q); } } }); MOD_VER++; save(); render(); } /* 去海外的：从威超名单拿掉，海外名单由 vesAbroad 排进去 */ /* 青训出身的：这季的名单也马上换过去 */
 /* 修正旧版的错：青训出身的球员被当成同名的旧资料球员去改转会，结果多出一个同名的人；改成照青训档案转过去 */
 /* 剧本存档：之前强弱校准一直在剧本球员身上累积加减分（剧本赛季里没生效，但会留到 S18、也让表现调整显示 +134 这种数字）——清掉 */
@@ -1332,9 +1341,10 @@ function saveXfer(uid) { const W = xferWhere(uid), to = $('#xfTo') ? $('#xfTo').
   if (to === '__acad') { keepToggle(uid, keep); save(); MOD_VER++; render(); $('#dlg').close(); toast(keep ? `${W.name} 留在青训营，已锁定留队` : '已保存'); return; } const ext = !TD[to] && !!EXT_CLUB[to]; if (!TD[to] && !ext) return;
   if (to !== W.team || W.acad) { S.xfer = (S.xfer || []).filter(x => !(x.uid === uid && x.s >= SEASON));
     if (W.pid != null) S.xfer.push({ uid, pid: W.pid, s: SEASON, to, from: W.team || null, ...(ext ? { ext: 1, name: W.name, a: W.p ? W.p.age : null, r: W.p ? W.p.rating : null, pos: W.p ? W.p.pos : null } : {}) });
+    else if (!(W.kid && ACAD_ID[W.kid])) S.xfer.push({ uid, s: SEASON, to, from: W.team || null, ...(ext ? { ext: 1, name: W.name, a: W.p ? W.p.age : null, r: W.p ? W.p.rating : null, pos: W.p ? W.p.pos : null } : {}) });
     else if (W.kid && ACAD_ID[W.kid]) { const k = ACAD_ID[W.kid]; S.acadDec = S.acadDec || {}; const ev = S.acadDec[W.kid] = (S.acadDec[W.kid] || []).filter(e => !(e.man && e.s >= SEASON)); ev.push(to === k.team ? { s: SEASON, act: 'promote', man: 1 } : { s: SEASON, act: 'sell', to, fee: 0, man: 1 }); S.xfer.push({ uid, kid: W.kid, s: SEASON, to, from: W.team || null }); } }
   keepToggle(uid, keep && !ext); HSQ0 = null; HSQ_RR = 0; VAB_C = null; refreshAfterEdit();
-  if ((W.kid || ext) && (to !== W.team || W.acad)) kidPlace(uid, to);
+  if (to !== W.team || W.acad) kidPlace(uid, to);
   if (false) { Object.entries(PDB).forEach(([t, L]) => { const i = L.findIndex(q => q.uid === uid); if (i >= 0 && t !== to && PDB[to]) { const [q] = L.splice(i, 1); q.team = to; PDB[to].push(q); } }); MOD_VER++; save(); render(); } /* 青训出身的：这季的名单也马上换过去 */ toast(to !== W.team || W.acad ? `${W.name} 从 ${SN(SEASON)} 起在 ${to}${ext ? '（海外）' : ' 一线队'}${keep && !ext ? '（已锁定留队）' : ''}` : keep ? `${W.name} 已锁定留队` : '已保存'); }
 
 function openKidEditor(id) { const k = ACAD_ID[id]; if (!k) return; const uid = 'K|' + id, e = (S.edits || {})[uid] || {}, d = $('#dlg'), a = kAge(k, SEASON);
@@ -1868,6 +1878,7 @@ function setupHistoric(s) {
   try { loActive(s).forEach(c => { if (!XF[c]) { XF[c] = []; FDB[c] = FDB[c] || []; } }); } catch (e) { } /* 正在顶级 / 列国联赛踢的下级球队也要有名单 */
   EXTP.concat(synthExt(), (() => { try { return synthActive(s); } catch (e) { return []; } })()).forEach(p => { if (typeof p.age0 !== 'number' || XEX.has(p.uid) || (PLN && PLN.has(p.name))) return; const a = pAge(p, s); if (a < 17 || (p.synth && a > 34)) return; const c = p.career ? clubAt(p, s) : (p.stints && p.stints[0] ? (p.synth && p.stints[0][1] > s ? null : p.stints[0][0]) : p.team); if (!c || !XF[c]) return; if (XF[c].some(q => q.name === p.name)) return; p.age = a; p.rating = growthOf(p).past(a); XF[c].push(p); });
   Object.keys(FDB).forEach(c => { FDB[c] = XF[c]; toCF(FDB[c]); }); extDedup(); if (bzOn()) { try { scrLower(s); } catch (e) { console.error(e); } } /* 巴扎南德在低级别联赛：名单重建后再放回去 */ Object.keys(FDB).forEach(c => { FDB[c].forEach(p => { BY_TN[c + '|' + p.name] = p; if (p.uid) TEAM_OF_UID[p.uid] = c; }); }); pinNames();
+  try { xferPin(s); } catch (e) { console.error(e); } /* 你手动改的转会去向：名单推算完再套一次（不然会被之前的转会记录盖回去） */
   applyAllEdits();
   /* 手动设定的号码套回去后可能两人同号（两人都被设定成同一个号码）：能力高的保留，另一人改用同位置的空号 */
   Object.keys(TD).forEach(t => { const L = PDB[t]; if (!L || !L.length) return; const used = new Set(), dup = []; L.slice().sort((a, b) => (b.rating || 0) - (a.rating || 0)).forEach(p => { if (used.has(p.no)) dup.push(p); else used.add(p.no); });
@@ -4658,7 +4669,7 @@ function vesAbroad() { const M = (S && S.market) || {}, key = Object.keys(M).len
   Object.entries(M).forEach(([k, MK]) => { const w = k[0] === 'w', s = +(w ? k.slice(1) : k), eff = w ? s : s + 1; if (!(s >= 1) || eff > SEASON) return;
     const add = o => { const u = String(o.uid || ''); if (!u || u.startsWith('X|') || !o.to || !EXT_CLUB[o.to] || TD[o.to] || typeof o.a !== 'number' || typeof o.r !== 'number') return; const pv = by[u]; if (pv && pv.eff >= eff) return; by[u] = { o, s, eff }; };
     (MK.offers || []).forEach(o => { if (o.st === 'a' && !o.loan) add(o); }); (MK.free || []).forEach(add); });
-  ((S && S.xfer) || []).forEach(x => { if (!x.ext || x.pid == null || x.s > SEASON || typeof x.a !== 'number' || typeof x.r !== 'number') return; if (S.xfer.some(y => y.uid === x.uid && y.s > x.s && !y.ext)) return; const u = String(x.uid), pv = by[u]; if (pv && pv.eff > x.s) return; by[u] = { o: { uid: u, pid: x.pid, name: x.name, pos: x.pos, a: x.a, r: x.r, from: x.from, to: x.to }, s: x.s, eff: x.s }; }); /* 你手动改去海外的（转会去向） */
+  ((S && S.xfer) || []).forEach(x => { if (!x.ext || (x.pid == null && String(x.uid || '').startsWith('K|A|')) || x.s > SEASON || typeof x.a !== 'number' || typeof x.r !== 'number') return; if (S.xfer.some(y => y.uid === x.uid && y.s > x.s && !y.ext)) return; const u = String(x.uid), pv = by[u]; if (pv && pv.eff > x.s) return; by[u] = { o: { uid: u, pid: x.pid, name: x.name, pos: x.pos, a: x.a, r: x.r, from: x.from, to: x.to }, s: x.s, eff: x.s }; }); /* 你手动改去海外的（转会去向） */
   const L = Object.values(by).map(({ o, s, eff }) => { let pot = Math.min(RMAX, o.r + Math.max(0, 24 - o.a) * 1.2), nat = ''; try { if (o.pid != null && PL[o.pid]) nat = PL[o.pid][2] || ''; const kd = o.pid != null ? kidOfPid(o.pid) : null; if (kd) { pot = Math.max(o.r, kidPot(kd, s)); nat = nat || kd.nat; } } catch (e) { }
     return { uid: String(o.uid), pid: o.pid, name: o.name, pos: o.pos, nat, age0: o.a, s0: s, rating0: o.r, rating: o.r, potFix: Math.round(Math.max(o.r, pot)), stints: [[o.from, -99], [o.to, eff]], team: o.to, vesOut: 1 }; });
   /* 青训 / 剧本球员去外赛区（2026-11-27）：剧本写的「X:阿罗拉」、青训卖到外赛区，走的是青训事件（kidWhere 记成离队、去向外赛区球队），转会窗没有成交记录。
