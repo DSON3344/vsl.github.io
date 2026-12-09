@@ -32,7 +32,10 @@ EXT.forEach(L => { const mean = L.clubs.reduce((a, c) => a + c[1], 0) / L.clubs.
 /* 2026-12-09：现实名单 v2 的 22 队照现实的历史强弱（app.html 的 R2_ERA），W 季 = 1958 + w 年；保留一点漂移 */
 const R2_ERA = eval('(' + grab('const R2_ERA = {', ';\n').replace('const R2_ERA = ', '') + ')');
 const r2Era = (c, y) => { const A = R2_ERA[c]; if (!A) return null; if (y <= A[0][0]) return A[0][1]; for (let i = 1; i < A.length; i++) if (y <= A[i][0]) { const [y0, v0] = A[i - 1], [y1, v1] = A[i]; return v0 + (v1 - v0) * (y - y0) / (y1 - y0); } return A[A.length - 1][1]; };
-EXT.forEach(L => { const mean = L.clubs.reduce((a, c) => a + c[1], 0) / L.clubs.length; L.clubs.forEach(([n, r0]) => { if (!R2_ERA[n] || !XS[n]) return; const off = r0 - r2Era(n, 2025); for (let w = 1; w <= NW; w++) { const base = XS[n][w]; XS[n][w] = mean + (r2Era(n, 1958 + w) + off - mean) * 0.9 + (base - Math.round(base)) * 0.6; } }); });
+const LG_ERA = eval('(' + grab('const LG_ERA = {', ';\n').replace('const LG_ERA = ', '') + ')');
+const lgEra = (sh, y) => { const A = LG_ERA[sh]; if (!A) return 0; const f = yy => { if (yy <= A[0][0]) return A[0][1]; for (let i = 1; i < A.length; i++) if (yy <= A[i][0]) { const [y0, v0] = A[i - 1], [y1, v1] = A[i]; return v0 + (v1 - v0) * (yy - y0) / (y1 - y0); } return A[A.length - 1][1]; }; return f(y) - f(2025); };
+EXT.forEach(L => { L.clubs.forEach(([n]) => { if (!XS[n]) return; for (let w = 1; w <= NW; w++) XS[n][w] += lgEra(L.short, 1958 + w); }); }); /* 联赛兴衰：整个联赛一起加减（影响洲际赛事），放在各队历史曲线之后 */
+EXT.forEach(L => { const mean = L.clubs.reduce((a, c) => a + c[1], 0) / L.clubs.length; L.clubs.forEach(([n, r0]) => { if (!R2_ERA[n] || !XS[n]) return; const off = 0; /* 曲线本身就是实力刻度（不再对齐现在的设定，免得汉宝这种现在较弱的球队整条线被抬高） */ for (let w = 1; w <= NW; w++) { const base = XS[n][w]; XS[n][w] = mean + (r2Era(n, 1958 + w) + off - mean) * 0.9 + (base - Math.round(base)) * 0.6 + lgEra(L.short, 1958 + w); } }); });
 const str = (t, w) => XS[t] ? XS[t][w] : (vesStr(t, w) ?? 76);
 const lgOf = {}; EXT.forEach(L => L.clubs.forEach(([n]) => lgOf[n] = L.short)); ves.forEach(t => lgOf[t] = '威联赛');
 
