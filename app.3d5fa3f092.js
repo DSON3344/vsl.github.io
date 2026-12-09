@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '2ec735fdc9';
+const VES_BUILD = '5eec4b0253';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -11845,6 +11845,7 @@ async function ghPayload() { const arch = [], files = {};
   const js = JSON.stringify(o); let z = null, zg = null; if (GZ_OK) { try { zg = await gzB64(js); } catch (e) { zg = null; } } if (!zg) z = LZString.compressToEncodedURIComponent(js);
   const takeover = !!WEB.takeOnce;
   return { v: 2, key: KEY, base: WEB.base ?? null, force, takeover, dev: DEV, devName: DEV_NAME, t: S.updated || Date.now(), season: S.season, played: countPlayed(S), arch, side, files, z, zg }; }
+const pushGap = () => (typeof AUTO !== 'undefined' && AUTO) ? 600000 : 120000;
 async function ghPush() { const put = b => fetch('/api/progress', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'x-ves-key': WEB.key }, body: JSON.stringify(b) });
   const fake = (status, error) => ({ ok: false, status, json: async () => ({ error }), clone() { return this; } });
   /* 旧赛季、大块文件分批先传（每批 3MB 以内），最后只传当季进度：任何一次请求都不会超过云端单次 4.5MB 的上限 */
@@ -11874,7 +11875,7 @@ function setSync(st) {
 function cloudQueue() {
   if (SANDBOX) return;
   if (CLOUD.db) return cloudFlush();
-  if (WEB.on) { clearTimeout(WEB.timer); const wait = Math.max(8000, 45000 - (Date.now() - (WEB.lastPush || 0))); WEB.timer = setTimeout(webPush, wait); } // 云端存储每月有操作次数上限：上传合并成每 45 秒最多一次
+  if (WEB.on) { clearTimeout(WEB.timer); const wait = Math.max(8000, pushGap() - (Date.now() - (WEB.lastPush || 0))); WEB.timer = setTimeout(webPush, wait); } // 上传合并：平时每 2 分钟最多一次，快速推演中每 10 分钟最多一次（2026-12-09：每次上传都经过 Vercel 函数，算进 Hobby 方案每月 10GB 的 Fast Origin Transfer，用完整站会被暂停）
 }
 async function cloudFlush() {
   if (!CLOUD.db || CLOUD.busy) return;
@@ -11988,7 +11989,7 @@ async function webPush() {
   } catch (e) { setSync('error'); WEB.fails = (WEB.fails || 0) + 1; WEB.lastErr = String(e && e.message || e).slice(0, 120); }
   WEB.busy = false;
   if (WEB.fails && WEB.fails < 8) { clearTimeout(WEB.retry); WEB.retry = setTimeout(webPush, Math.min(60000, 5000 * WEB.fails)); }
-  if (WEB.pending) { clearTimeout(WEB.timer); WEB.timer = setTimeout(webPush, 45000); }
+  if (WEB.pending) { clearTimeout(WEB.timer); WEB.timer = setTimeout(webPush, pushGap()); }
 }
 /* 单机进度：这台设备暂时不跟云端同步（不上传、不载入），自己玩自己的；之后可以导出文件搬到别台，或恢复同步时选以哪边为准 */
 const SOLO_K = () => 'ves-solo|' + KEY, isSolo = () => { try { return localStorage.getItem(SOLO_K()) === '1'; } catch (e) { return false; } };
