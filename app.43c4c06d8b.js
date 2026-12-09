@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '0cca7eed10';
+const VES_BUILD = '2102222396';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -5266,14 +5266,14 @@ function extHonours(c, rows) { const H = {}, add = (k, s) => (H[k] = H[k] || [])
    海外球员：现实名单 v2 的球员（含名宿）在 W 时代的效力季，按能力和球队实力估算出场、进球、助攻（跟 S 时代没有逐场资料时的估算同一套）；
    海外联赛的积分战绩按当季名次估算；海外联赛的个人奖（金靴、助攻王、最佳球员）从当季有资料的真实球员里选。 */
 const wlHash = (...a) => ghash('wlg|' + a.join('|'));
-function wlPick(pool, wt, key, ban) { const P = pool.filter(t => t && !(ban && ban.has(t))); if (!P.length) return null; const W = P.map((t, i) => wt(t, i)), tot = W.reduce((a, b) => a + b, 0); let x = wlHash(key) * tot; for (let i = 0; i < P.length; i++) { x -= W[i]; if (x <= 0) return P[i]; } return P[P.length - 1]; }
+function wlgPick(pool, wt, key, ban) { const P = pool.filter(t => t && !(ban && ban.has(t))); if (!P.length) return null; const W = P.map((t, i) => wt(t, i)), tot = W.reduce((a, b) => a + b, 0); let x = wlHash(key) * tot; for (let i = 0; i < P.length; i++) { x -= W[i]; if (x <= 0) return P[i]; } return P[P.length - 1]; }
 let WL_Y = null;
 function wlYouth() { if (WL_Y || !WL) return WL_Y; const Y = {};
   WL.S.forEach(S2 => { const w = S2.w, o = S2.order, ban = new Set([o[0], ...['全联冠', '全联杯', '全协联'].map(k => S2.cups[k] && S2.cups[k].w)].filter(Boolean)), y = Y[w] = {};
-    const rk = (t, i) => Math.pow(0.82, i) + 0.02; y['U21 联赛冠军'] = wlPick(o, rk, 'u21|' + w, ban); y['U18 联赛冠军'] = wlPick(o, rk, 'u18|' + w, ban);
+    const rk = (t, i) => Math.pow(0.82, i) + 0.02; y['U21 联赛冠军'] = wlgPick(o, rk, 'u21|' + w, ban); y['U18 联赛冠军'] = wlgPick(o, rk, 'u18|' + w, ban);
     const pool = o.slice(0, 8); Object.entries(WL.x || {}).forEach(([sh, X]) => { if (sh === '东海职联' || sh === '西亚' || !X.o[w - 1]) return; X.o[w - 1].slice(0, sh === '列国' ? 6 : 5).forEach(i => pool.push(X.c[i])); });
     const champs = new Set(ban); Object.values(WL.x || {}).forEach(X => { if (X.o[w - 1]) champs.add(X.c[X.o[w - 1][0]]); });
-    [['U21', U21X], ['U18', U18X]].forEach(([g, LST]) => LST.forEach(c => { y[c.k + '冠军'] = wlPick(pool, (tt, i) => Math.pow(0.9, i % 8) + 0.05, g + c.id + '|' + w, champs); })); });
+    [['U21', U21X], ['U18', U18X]].forEach(([g, LST]) => LST.forEach(c => { y[c.k + '冠军'] = wlgPick(pool, (tt, i) => Math.pow(0.9, i % 8) + 0.05, g + c.id + '|' + w, champs); })); });
   return (WL_Y = Y); }
 /* 现实名单 v2 球员在某季（s ≤ 0 = W 时代）效力某队时的估算数据 [出场, 进球, 助攻, 能力] */
 function wEst(p, club, s) { let a = 0, r = 70; try { a = pAge(p, s); r = s >= p.s0 ? growthOf(p).at(a) : growthOf(p).past(a); } catch (e) { } const str = (EXT_CLUB[club] || {}).str || 78, rnd = seeded('xw|' + p.uid + '|' + s), line = ENGINE.LINE(p.pos);
