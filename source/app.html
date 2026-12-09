@@ -12296,7 +12296,7 @@ document.addEventListener('click', e => {
   if (act === 'twExp') { TW.exp += 20; render(); }
   if (act === 'twKid') { TW.kid += 20; render(); }
   if (act === 'unlockSync') unlockSync();
-  if (act === 'lockSync') { WEB.key = ''; try { localStorage.removeItem('ves-sync-key'); } catch (e) {} setSync('view'); openSync(); }
+  if (act === 'lockSync') { WEB.key = ''; try { localStorage.removeItem(SK_KEY); } catch (e) {} setSync('view'); openSync(); }
   if (act === 'exportSave') exportSave();
   if (act === 'soloOn') { const b = $('#soloOnBtn'); if (b && !b.dataset.ok) { b.dataset.ok = '1'; b.textContent = '确定？再按一次改成单机'; return; } try { localStorage.setItem(SOLO_K(), '1'); } catch (e) { } clearTimeout(WEB.timer); clearTimeout(WEB.retry); WEB.on = false; setSync('solo'); const dd = $('#dlg'); if (dd.open) dd.close(); toast('这台已改成单机进度：之后的模拟只存在这台，不会上传', 5000); return; }
   if (act === 'soloOffPush') { const b = $('#soloPushBtn'); if (b && !b.dataset.ok) { b.dataset.ok = '1'; b.textContent = '确定？云端会被这台的进度盖掉，再按一次'; return; } try { localStorage.removeItem(SOLO_K()); } catch (e) { } forceSet(true, true); save(); toast('正在恢复同步并上传这台的进度…'); setTimeout(() => location.reload(), 600); return; }
@@ -12445,6 +12445,40 @@ const devLabel = () => { const u = navigator.userAgent || ''; const kind = /iPad
 const DEV_NAME = (() => { try { return localStorage.getItem('ves-dev-name') || (devLabel() + ' #' + DEV.slice(-4).toUpperCase()); } catch (e) { return devLabel(); } })();
 const devOwnerSet = m => { if (!m) return; WEB.owner = m.dev || null; WEB.ownerName = m.devName || ''; WEB.ro = !!(WEB.key && WEB.owner && WEB.owner !== DEV); };
 const SIDE_KEYS = ['tedit', 'init'], sideName = (k, js) => 'x' + k.toLowerCase() + '-' + fnv36(js) + '.lz'; const SIDE_CH = 2.4e6, sideHash = f => f.slice(f.indexOf('-'));
+/* 2026-12-09 起完全脱离 Vercel：进度直接读写 GitHub 仓库的 data 分支（读：raw.githubusercontent，公开；写：你自己在这台设备贴上的 GitHub token，只存在这台浏览器）。
+   不再经过 Vercel 函数（之前每次上传都算进 Vercel 免费额度，超额时整个账户的网站都被暂停）。本机测试（localhost）照旧只存本机 */
+const GHD = /^https?:$/.test(location.protocol) && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname), SK_KEY = GHD ? 'ves-gh-token' : 'ves-sync-key', GH_REPO = 'DSON3344/vsl.github.io', GH_BR = 'data';
+async function ghApi(path, method = 'GET', body) { for (let k = 0; ; k++) { try { const r = await fetch('https://api.github.com/repos/' + GH_REPO + path, { method, cache: 'no-store', headers: { Authorization: 'Bearer ' + WEB.key, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+  if (r.status === 404 && method === 'GET') return null; if (r.status === 401 || r.status === 403) { const e = new Error('auth ' + r.status); e.auth = 1; throw e; } if (!r.ok) throw new Error('github ' + r.status + ' ' + (await r.text()).slice(0, 160)); return await r.json(); } catch (e) { if (e.auth || k >= 2 || /github 4\d\d/.test(String(e.message))) throw e; await new Promise(r => setTimeout(r, 600 * (k + 1))); } } }
+const ghBlobText = async sha => { const b = await ghApi('/git/blobs/' + sha); const bin = atob(String(b.content || '').replace(/\n/g, '')), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return new TextDecoder().decode(u); };
+const ghOkName = f => typeof f === 'string' && /^(s\d{1,4}|x[a-z]{2,12})-[0-9a-z]{4,16}\.lz$/.test(f);
+/* 跟原本 Vercel 函数（api/progress.js 的 ghPut）同一套规则：主控设备、版本检查、旧赛季文件只传一次、每 3 小时留一份备份、每次写入是没有父提交的新提交 */
+async function ghPutDirect(body) { const res = (status, o) => ({ ok: status === 200, status, json: async () => o, clone() { return this; } });
+  try { const ref = await ghApi('/git/ref/heads/' + GH_BR); let have = {}, meta = null, bak = [];
+    if (ref) { const c = await ghApi('/git/commits/' + ref.object.sha), tr = await ghApi('/git/trees/' + c.tree.sha + '?recursive=1'); (tr.tree || []).forEach(e => { if (e.type === 'blob') have[e.path] = e.sha; });
+      if (have['meta.json']) try { meta = JSON.parse(await ghBlobText(have['meta.json'])); } catch (e) { } if (have['bak/index.json']) try { bak = JSON.parse(await ghBlobText(have['bak/index.json'])); } catch (e) { } }
+    const files = body.files || {}, mk = async text => (await ghApi('/git/blobs', 'POST', { content: text, encoding: 'utf-8' })).sha, add = {};
+    for (const f of Object.keys(files)) if (!ghOkName(f)) return res(400, { error: 'bad file ' + f });
+    { const todo = Object.keys(files).filter(f => !have['a/' + f]); for (let i = 0; i < todo.length; i += 4) await Promise.all(todo.slice(i, i + 4).map(async f => { add['a/' + f] = await mk(files[f]); })); }
+    let tree = {}, W_NOW = null;
+    if (body.filesOnly) tree = { ...have, ...add };
+    else { const arch = body.arch || [], side = body.side || {};
+      if (meta && meta.dev && body.dev && body.dev !== meta.dev && !body.takeover) return res(409, { error: 'notowner', meta: { ...meta, key: undefined } });
+      if (meta && meta.w && body.base != null && body.base !== meta.w && !body.force) return res(409, { error: 'conflict', meta: { ...meta, key: undefined } });
+      const need = [...arch, ...Object.values(side)].filter(f => !have['a/' + f] && !add['a/' + f]); if (need.length) return res(409, { error: 'need files', need });
+      const now = Date.now(); W_NOW = now; const m2 = { v: 2, key: body.key, t: body.t || now, season: body.season ?? null, played: body.played ?? null, arch, side, w: now, dev: (typeof body.dev === 'string' && body.dev.slice(0, 40)) || (meta && meta.dev) || null, devName: (typeof body.devName === 'string' && body.devName.slice(0, 40)) || (meta && meta.devName) || null };
+      if (meta && have['live.json'] && now - ((bak[0] && bak[0].w) || 0) > 3 * 3600e3) { bak.unshift({ ...meta, w: now, sha: have['live.json'] }); bak = bak.slice(0, 12); }
+      tree['live.json'] = await mk(JSON.stringify({ v: 2, key: body.key, t: m2.t, season: m2.season, played: m2.played, arch, side, ...(typeof body.zg === 'string' ? { zg: body.zg } : { z: body.z }) }));
+      tree['meta.json'] = await mk(JSON.stringify(m2));
+      if (bak.length) { tree['bak/index.json'] = await mk(JSON.stringify(bak)); bak.forEach(b => { tree['bak/live-' + b.w + '.json'] = b.sha; }); }
+      const keep = new Set([...arch, ...Object.values(side)]); bak.forEach(b => [...(b.arch || []), ...Object.values(b.side || {})].forEach(f => keep.add(f))); keep.forEach(f => { tree['a/' + f] = add['a/' + f] || have['a/' + f]; });
+      tree = Object.fromEntries(Object.entries(tree).filter(([, v]) => v)); }
+    if (have['vercel.json']) tree['vercel.json'] = have['vercel.json'];
+    const tr = await ghApi('/git/trees', 'POST', { tree: Object.entries(tree).map(([path, sha]) => ({ path, mode: '100644', type: 'blob', sha })) });
+    const c = await ghApi('/git/commits', 'POST', { message: body.filesOnly ? 'archive files' : 'progress S' + (body.season ?? '?') + ' R' + (body.played ?? '?'), tree: tr.sha, parents: [] });
+    if (ref) await ghApi('/git/refs/heads/' + GH_BR, 'PATCH', { sha: c.sha, force: true }); else await ghApi('/git/refs', 'POST', { ref: 'refs/heads/' + GH_BR, sha: c.sha });
+    return res(200, { ok: true, etag: c.sha, store: 'github', w: body.filesOnly ? null : W_NOW });
+  } catch (e) { if (e.auth) return res(401, { error: 'unauthorized' }); return res(503, { error: 'store_put_failed', message: String(e && e.message || e).slice(0, 200) }); } }
 const WEB = { on: false, etag: null, timer: null, busy: false, pending: false, key: '', store: '', remote: new Set(), af: {}, at: {}, txt: {}, sideParts: {} };
 const GH_RAW = 'https://raw.githubusercontent.com/DSON3344/vsl.github.io/refs/heads/data/', GH_CDN = 'https://cdn.jsdelivr.net/gh/DSON3344/vsl.github.io@data/';
 try { const o = JSON.parse(localStorage.getItem('ves-af') || '{}'); WEB.af = o.af || {}; WEB.at = o.at || {}; } catch (e) {}
@@ -12486,7 +12520,7 @@ async function ghPayload() { const arch = [], files = {};
   const takeover = !!WEB.takeOnce;
   return { v: 2, key: KEY, base: WEB.base ?? null, force, takeover, dev: DEV, devName: DEV_NAME, t: S.updated || Date.now(), season: S.season, played: countPlayed(S), arch, side, files, z, zg }; }
 const pushGap = () => (typeof AUTO !== 'undefined' && AUTO) ? 600000 : 120000;
-async function ghPush() { const put = b => fetch('/api/progress', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'x-ves-key': WEB.key }, body: JSON.stringify(b) });
+async function ghPush() { const put = b => GHD ? ghPutDirect(b) : fetch('/api/progress', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'x-ves-key': WEB.key }, body: JSON.stringify(b) });
   const fake = (status, error) => ({ ok: false, status, json: async () => ({ error }), clone() { return this; } });
   /* 旧赛季、大块文件分批先传（每批 3MB 以内），最后只传当季进度：任何一次请求都不会超过云端单次 4.5MB 的上限 */
   const sendFiles = async F => { let B = {}, bs = 0; const flush = async () => { const r = await put({ v: 2, filesOnly: true, files: B }); if (!r.ok) return r; Object.keys(B).forEach(f => WEB.remote.add(f)); B = {}; bs = 0; return null; };
@@ -12501,7 +12535,7 @@ async function ghPush() { const put = b => fetch('/api/progress', { method: 'PUT
     (o.need || []).forEach(f => WEB.remote.delete(f)); { const e = await prep(); if (e) return e; } r = await put(P); }
   if (r.ok) { forceSet(false); WEB.owner = DEV; WEB.ownerName = DEV_NAME; WEB.ro = false; [...P.arch, ...Object.values(P.side || {})].forEach(f => WEB.remote.add(f)); WEB.txt = {}; afSave(); try { const o = await r.clone().json(); if (o.w) baseSet(o.w); } catch (e) { } }
   return r; }
-try { WEB.key = localStorage.getItem('ves-sync-key') || ''; } catch (e) {}
+try { WEB.key = localStorage.getItem(SK_KEY) || ''; } catch (e) {}
 /* 「用这台覆盖云端 / 接管」的意图存在本机：上传还没成功就重新整理网页，下次打开会接着用这台的进度上传，而不是去载入云端 */
 const FORCE_K = () => 'ves-force|' + KEY;
 function forceSet(on, take) { if (on) { WEB.forceOnce = true; if (take) WEB.takeOnce = true; } else { WEB.forceOnce = false; WEB.takeOnce = false; } try { if (on) localStorage.setItem(FORCE_K(), take ? 't' : 'f'); else localStorage.removeItem(FORCE_K()); } catch (e) { } }
@@ -12581,7 +12615,7 @@ async function cloudInit() {
 const countPlayed = st => (st && Array.isArray(st.fx) ? st.fx.filter(r => r.every(m => m.r)).length : 0);
 function validState(st) { return st && Array.isArray(st.fx) && st.fx.length === 38 && Array.isArray(st.teams); }
 async function webFetch(headers) {
-  try { const r = await fetch(GH_RAW + 'meta.json?ts=' + Date.now(), { cache: 'no-store' }); /* 加时间戳绕过 GitHub 约 5 分钟的缓存，读到的才是最新进度 */ if (r.ok) { const m = await r.json(); if (m && m.v === 2) { WEB.gh = true; if (WEB.meta && WEB.meta.w === m.w) return { same: true }; WEB.meta = m; WEB.remote = new Set([...(m.arch || []), ...Object.values(m.side || {})]); return { etag: m.w, meta: m }; } } else if (WEB.gh) throw new Error('meta ' + r.status); } catch (e) { if (WEB.gh) throw e; }
+  try { const r = await fetch(GH_RAW + 'meta.json?ts=' + Date.now(), { cache: 'no-store' }); /* 加时间戳绕过 GitHub 约 5 分钟的缓存，读到的才是最新进度 */ if (r.ok) { const m = await r.json(); if (m && m.v === 2) { WEB.gh = true; if (WEB.meta && WEB.meta.w === m.w) return { same: true }; WEB.meta = m; WEB.remote = new Set([...(m.arch || []), ...Object.values(m.side || {})]); return { etag: m.w, meta: m }; } } else if (WEB.gh) throw new Error('meta ' + r.status); else if (GHD && r.status === 404) return { etag: null, state: null }; } catch (e) { if (WEB.gh || GHD) throw e; }
   const r = await fetch('/api/progress', { cache: 'no-store', headers: headers || {} });
   if (r.status === 304) return { same: true };
   if (!r.ok) throw new Error('http ' + r.status);
@@ -12622,8 +12656,8 @@ async function webPush() {
   WEB.busy = true; WEB.pending = false; setSync('saving'); WEB.lastPush = Date.now();
   try {
     // 压缩后再上传（存档大了以后，原样上传会超过云端单次 4.5MB 的上限）。GitHub 存储：只传当季 + 还没传过的旧赛季
-    const r = WEB.store === 'github' ? await ghPush() : await fetch('/api/progress', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'x-ves-key': WEB.key }, body: JSON.stringify({ key: KEY, z: LZString.compressToEncodedURIComponent(JSON.stringify(S)), season: S.season, played: countPlayed(S) }) });
-    if (r.status === 401) { WEB.key = ''; try { localStorage.removeItem('ves-sync-key'); } catch (e) {} setSync('view'); toast('同步密码不对，进度只存在这台设备'); }
+    const r = (GHD || WEB.store === 'github') ? await ghPush() : await fetch('/api/progress', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'x-ves-key': WEB.key }, body: JSON.stringify({ key: KEY, z: LZString.compressToEncodedURIComponent(JSON.stringify(S)), season: S.season, played: countPlayed(S) }) });
+    if (r.status === 401) { WEB.key = ''; try { localStorage.removeItem(SK_KEY); } catch (e) {} setSync('view'); toast(GHD ? 'GitHub token 失效或没有写入权限，进度只存在这台设备' : '同步密码不对，进度只存在这台设备'); }
     else if (!r.ok) { setSync('error'); WEB.fails = (WEB.fails || 0) + 1; try { const e = await r.clone().json(); WEB.lastErr = r.status + ' ' + (e.error || '') + (e.message ? ' · ' + e.message : ''); } catch (e) { WEB.lastErr = 'HTTP ' + r.status; } if (r.status === 503 && /quota|usage|max ?requests|exceeded|rate limit|limit reached/i.test(WEB.lastErr || '')) { if (WEB.fails === 1) toast('云端存储暂时拒绝访问（可能是本月用量用完），进度先存在这台设备'); WEB.fails = 8; } } /* 只有真的是用量用完才停；GitHub 偶尔超时、出错（也回 503）就照常过几秒重试 */
     else { const o = await r.json(); WEB.etag = o.etag || WEB.etag; setSync(WEB.ro ? 'follow' : 'cloud'); WEB.fails = 0; }
   } catch (e) { setSync('error'); WEB.fails = (WEB.fails || 0) + 1; WEB.lastErr = String(e && e.message || e).slice(0, 120); }
@@ -12634,13 +12668,13 @@ async function webPush() {
 /* 单机进度：这台设备暂时不跟云端同步（不上传、不载入），自己玩自己的；之后可以导出文件搬到别台，或恢复同步时选以哪边为准 */
 const SOLO_K = () => 'ves-solo|' + KEY, isSolo = () => { try { return localStorage.getItem(SOLO_K()) === '1'; } catch (e) { return false; } };
 async function webInit() {
-  if (!/^https?:$/.test(location.protocol) || /github\.io$/.test(location.hostname)) { setSync('local'); return; }
+  if (!/^https?:$/.test(location.protocol) || (!GHD && /github\.io$/.test(location.hostname))) { setSync('local'); return; }
   if (isSolo()) { WEB.on = false; setSync('solo'); return; }
   setSync('connecting');
   let o;
   try { o = await webFetch(); } catch (e) { setSync('local'); if (/503/.test(String(e && e.message))) setTimeout(() => toast('云端存储暂时不能用（可能是本月用量用完），进度先存在这台设备'), 1500); return; }
   WEB.on = true; WEB.etag = o.etag;
-  if (WEB.key) { try { WEB.store = (await (await fetch('/api/progress?mode=1', { cache: 'no-store' })).json()).store || ''; } catch (e) { WEB.store = ''; } }
+  if (GHD) WEB.store = 'github'; else if (WEB.key) { try { WEB.store = (await (await fetch('/api/progress?mode=1', { cache: 'no-store' })).json()).store || ''; } catch (e) { WEB.store = ''; } }
   const lp = countPlayed(S);
   let st = o.state && o.state.key === KEY && validState(o.state.s) ? o.state.s : null;
   /* 重开网页时：这台设备上次对齐之后，云端被别的设备 / 自动模拟写过 → 以云端为准；云端没变过 → 本机较新就上传本机的 */
@@ -12666,12 +12700,13 @@ function bindPull() {
 async function unlockSync() {
   const inp = $('#syncKey'); const k = inp ? inp.value.trim() : '';
   const m = $('#syncMsg'); if (!k) { if (m) m.textContent = '请先输入密码。'; return; }
-  try {
+  if (GHD) { try { const r = await fetch('https://api.github.com/repos/' + GH_REPO, { cache: 'no-store', headers: { Authorization: 'Bearer ' + k, Accept: 'application/vnd.github+json' } }); if (r.status === 401) { if (m) m.textContent = 'token 不对或已过期，再试一次。'; return; } if (!r.ok) throw 0; const o = await r.json(); if (!(o.permissions && o.permissions.push)) { if (m) m.textContent = '这个 token 没有这个仓库的写入权限（Contents 要选 Read and write）。'; return; } WEB.store = 'github'; } catch (e) { if (m) m.textContent = '连不上 GitHub，稍后再试。'; return; } }
+  else try {
     const r = await fetch('/api/progress', { method: 'POST', headers: { 'x-ves-key': k } });
     if (r.status === 401) { if (m) m.textContent = '密码不对，再试一次。'; return; }
     if (!r.ok) throw 0; try { WEB.store = (await r.json()).store || ''; } catch (e) { }
   } catch (e) { if (m) m.textContent = '连不上云端，稍后再试。'; return; }
-  WEB.key = k; try { localStorage.setItem('ves-sync-key', k); } catch (e) {}
+  WEB.key = k; try { localStorage.setItem(SK_KEY, k); } catch (e) {}
   if (m) m.textContent = '已解锁，这台设备的模拟结果会自动同步。';
   devOwnerSet(WEB.meta);
   if (WEB.ro) { try { const g = await ghLoad(); if (validState(g.s) && g.key === KEY) { baseSet(WEB.meta.w); g.s.updated = Math.max(g.s.updated || 0, (S.updated || 0) + 1); adopt(g.s, null); } } catch (e) { } setSync('follow'); openSync(); return; } /* 已有主控设备：这台直接跟随，载入主控的进度 */
@@ -12695,7 +12730,7 @@ function openSync() {
   d.innerHTML = `<div class="dlg" style="position:relative"><button class="btn ghost dlg-x" data-act="close" aria-label="关闭">✕</button>
     <div><div class="eyebrow">Season ${SEASON} progress</div><h2 style="font-size:20px;font-weight:900;margin-top:4px">进度同步</h2></div>
     ${isSolo() ? `<div style="display:grid;gap:8px;padding:10px 12px;border:1px solid var(--line-2);border-radius:10px"><b>这台设备现在是单机进度</b><p class="muted" style="margin:0">不上传、也不载入云端，跟其他设备各玩各的。可以用下面的「导出进度文件」把这份进度搬到别台。恢复同步时选一边为准：</p><div class="btns"><button class="btn primary" data-act="soloOffPush" id="soloPushBtn">恢复同步，用这台的进度覆盖云端</button><button class="btn ghost" data-act="soloOffPull">恢复同步，改用云端的进度</button></div></div>` : ''}
-    ${web ? (WEB.key ? `${devBox()}${WEB.ro ? '' : `<p class="muted" style="margin:0">已解锁。这台设备的模拟结果会自动存到云端，手机和电脑打开 ves.dson.site 都会看到同一份进度。</p>`}${WEB.store === 'github' && !WEB.ro ? `<div style="display:grid;gap:8px;padding:10px 12px;border:1px solid var(--line-2);border-radius:10px"><div class="note" style="margin:0" id="cloudVer">云端进度：读取中…</div><div class="btns"><button class="btn" data-act="syncPull">以云端进度为准</button><button class="btn ghost" data-act="syncPush" id="syncPushBtn">用这台设备覆盖云端</button></div><p class="note" style="margin:0">两台设备的进度对不上时：在想保留的那台按「用这台设备覆盖云端」，另一台按「以云端进度为准」。</p></div>` : ''}<div class="btns"><button class="btn ghost" data-act="lockSync">这台设备退出同步（只看不存）</button></div>` : `<p class="muted" style="margin:0">所有人都能看到云端的 S${SEASON} 进度。输入同步密码后，这台设备的模拟结果才会写入云端；不输入的话，模拟结果只留在这台设备。</p><div class="btns"><input id="syncKey" type="password" placeholder="同步密码" autocomplete="current-password" style="flex:1;min-width:0;background:var(--bg-2);border:1px solid var(--line-2);border-radius:4px;padding:7px 10px;font-size:13px;color:var(--fg)"><button class="btn" data-act="unlockSync">解锁</button></div>`) : cloud ? `<p class="muted" style="margin:0">这个页面在 Claude 里打开，S${SEASON} 进度会自动存到你的账号，用同一个账号在手机或电脑打开这个页面，进度会自动同步。</p>`
+    ${web ? (WEB.key ? `${devBox()}${WEB.ro ? '' : `<p class="muted" style="margin:0">已解锁。这台设备的模拟结果会自动存到云端，手机和电脑打开网站都会看到同一份进度。</p>`}${WEB.store === 'github' && !WEB.ro ? `<div style="display:grid;gap:8px;padding:10px 12px;border:1px solid var(--line-2);border-radius:10px"><div class="note" style="margin:0" id="cloudVer">云端进度：读取中…</div><div class="btns"><button class="btn" data-act="syncPull">以云端进度为准</button><button class="btn ghost" data-act="syncPush" id="syncPushBtn">用这台设备覆盖云端</button></div><p class="note" style="margin:0">两台设备的进度对不上时：在想保留的那台按「用这台设备覆盖云端」，另一台按「以云端进度为准」。</p></div>` : ''}<div class="btns"><button class="btn ghost" data-act="lockSync">这台设备退出同步（只看不存）</button></div>` : `<p class="muted" style="margin:0">所有人都能看到云端的 S${SEASON} 进度。${GHD ? `贴上你自己的 GitHub token 后，这台设备的模拟结果才会写入云端（直接存进 GitHub 仓库，不经过 Vercel）；不贴的话只留在这台设备。token 只存在这台设备的浏览器里，在 GitHub → Settings → Developer settings → Fine-grained tokens 建立：Repository access 只选 vsl.github.io，Permissions 的 Contents 选 Read and write。` : `输入同步密码后，这台设备的模拟结果才会写入云端；不输入的话，模拟结果只留在这台设备。`}</p><div class="btns"><input id="syncKey" type="password" placeholder="${GHD ? 'GitHub token（github_pat_…）' : '同步密码'}" autocomplete="${GHD ? 'off' : 'current-password'}" style="flex:1;min-width:0;background:var(--bg-2);border:1px solid var(--line-2);border-radius:4px;padding:7px 10px;font-size:13px;color:var(--fg)"><button class="btn" data-act="unlockSync">解锁</button></div>`) : cloud ? `<p class="muted" style="margin:0">这个页面在 Claude 里打开，S${SEASON} 进度会自动存到你的账号，用同一个账号在手机或电脑打开这个页面，进度会自动同步。</p>`
       : `<p class="muted" style="margin:0">现在打开的网站只能把进度存在这台设备的浏览器里，换设备不会自动同步。可以在这里导出进度文件，到另一台设备上导入。</p>`}
     ${!isSolo() && web && WEB.key ? `<div class="btns"><button class="btn ghost" data-act="soloOn" id="soloOnBtn">这台改成单机进度（暂时不同步）</button></div><p class="note" style="margin:0">适合想在两台设备上各玩一份不同的进度：改成单机后，这台的模拟不会上传，也不会被云端盖掉。</p>` : ''}
     <div class="btns"><button class="btn" data-act="exportSave">导出进度文件</button><label class="btn" style="cursor:pointer">导入进度文件<input type="file" id="importSave" accept="application/json,.json" hidden></label></div>
