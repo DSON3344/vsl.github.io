@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '4ce137a076';
+const VES_BUILD = '36b3a426b9';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -5633,7 +5633,7 @@ function galacticoHTML() {
   const keyOf = n => Object.keys(LORE.players).find(k => k.split('@')[0] === n);
   return `<div class="panel"><div class="ph"><div><div class="eyebrow">Galácticos</div><h2>威龙银河战舰</h2></div><span class="note">点名字看传奇档案</span></div><div class="grid g-2" style="align-items:start">
     ${(LORE.galactico || []).map(G => `<div><div class="eyebrow" style="margin-bottom:4px">${esc(G.title)} · ${esc(G.era)}</div><p class="muted" style="margin:0 0 8px;font-size:12.5px">${esc(G.note)}</p><div class="rank-list">${G.squad.map(([n, pos]) => { const k = keyOf(n), L = (k && LORE.players[k]) || {}, pid = k ? LORE_PID[k] : null, C = L.career || {}, pre = L.pre || {};
-      const nB = pid != null ? awardsOfPid(pid).filter(x => x[0] === '金球奖').length + wlHonOf2(pid) : 0, nG = pid != null ? awardsOfPid(pid).filter(x => x[0] === '威超金手套').length : 0;
+      const nB = pid != null ? awardsOfPid(pid).filter(x => x[0] === '金球奖').length + wlHonOf2(pid) : 0, nG = pid != null ? awardsOfPid(pid).filter(x => x[0] === '威超金手套').length + (pre.glove || 0) : 0;
       const bits = [C.g != null ? `生涯 ${C.g} 球` : '', C.a != null && (C.a >= 300 || C.g == null) ? `${C.a} 助攻` : '', nB ? `金球奖 ×${nB}` : '', nG ? `金手套 ×${nG}` : ''].filter(Boolean).join(' · ');
       return `<div class="rk" style="grid-template-columns:44px minmax(0,1fr) auto"><span class="n mono" style="font-size:11px">${esc(pos)}</span>${pid != null ? `<button class="lnk" data-pid="${pid}"><b>${esc(n)}</b></button>` : `<b>${esc(n)}</b>`}<span class="v mono" style="font-size:11.5px">${bits}</span></div>`; }).join('')}</div></div>`).join('')}
   </div></div>`;
@@ -11206,7 +11206,7 @@ function loadWL() {
   if (WL) return Promise.resolve(WL);
   if (WL_LOADING) return WL_LOADING;
   WL_LOADING = (typeof WL_DATA !== 'undefined' && WL_DATA ? Promise.resolve(WL_DATA) : fetch(typeof WL_URL !== 'undefined' ? WL_URL : 'wl.json').then(r => r.json()))
-    .then(D => { WL = wlDecode(D); try { wlLoreAwFix(WL); } catch (e) { console.error(e); } try { scrWlFix(WL); } catch (e) { console.error(e); } return WL; }).catch(e => { WL_LOADING = null; throw e; });
+    .then(D => { WL = wlDecode(D); try { scrWlFix(WL); } catch (e) { console.error(e); } return WL; }).catch(e => { WL_LOADING = null; throw e; });
   return WL_LOADING;
 }
 setTimeout(() => { loadWL().then(() => { if (['wl', 'teams', 'history', 'xclub', 'cmp'].includes(view)) render(); }).catch(() => {}); }, 1200);
