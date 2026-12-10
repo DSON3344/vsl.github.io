@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '0a250dbb31';
+const VES_BUILD = '2216dfb1e2';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -2869,8 +2869,8 @@ function u21Name(nat, rnd) { const one = a => a[Math.floor(rnd() * a.length)]; i
 function xuIntake(c, y) { const X = EXT_CLUB[c]; if (!X) return []; const rnd = seeded('xu|' + c + '|' + y), L = LEAGUE_OF[c] || EXT_LEAGUES[0], nats = STYLE_NATS[X.style || L.style] || STYLE_NATS.nord, PS = { DF: ['CB', 'CB', 'LB', 'RB'], MF: ['CDM', 'CM', 'CM', 'CAM'], FW: ['ST', 'ST', 'LW', 'RW'] };
   return ['DF', y % 2 ? 'GK' : 'DF', 'MF', 'FW'].map((ln, i) => { const nat = rnd() < (L.wa ? 0.9 : 0.75) ? nats[Math.floor(rnd() * nats.length)] : YP.NATS[Math.floor(rnd() * YP.NATS.length)], pos = ln === 'GK' ? 'GK' : PS[ln][Math.floor(rnd() * 4)];
     const k = { id: 'XU|' + c + '|' + y + '|' + i, name: u21Name(nat, rnd), nat, pos, line: ln, y, pot: (X.str || 75) - 17 + rnd() * 13 };
-    /* 潜力新星（S.xa 起，2026-12-10 依 DSON）：每队每年约 0.5–1 个天赋特别高的孩子，18 岁直接升一线队，能练成主力甚至球星 */
-    if (typeof S !== 'undefined' && S && S.xa && y >= S.xa - 3 && seeded('xa|' + k.id)() < Math.max(0.05, Math.min(0.15, 0.06 + ((X.str || 75) - 72) * 0.008))) { k.star = 1; k.potS = Math.min(93, (X.str || 75) - 4 + seeded('xap|' + k.id)() * 10); }
+    /* 潜力新星（S.xa 起，2026-12-10 依 DSON）：每队每年约 0.5–1 个天赋特别高的孩子，18 岁直接升一线队，能练成主力甚至球星；新档 S01–S18 外赛区一线队照真实名单走，所以最早一批新星是 S16 入队、S19 升一线队 */
+    if (typeof S !== 'undefined' && S && S.xa && y >= Math.max(S.xa - 3, 16) && seeded('xa|' + k.id)() < Math.max(0.05, Math.min(0.15, 0.06 + ((X.str || 75) - 72) * 0.008))) { k.star = 1; k.potS = Math.min(93, (X.str || 75) - 4 + seeded('xap|' + k.id)() * 10); }
     return k; }); }
 /* 梯队能力对齐威超青训：豪门的梯队不会因为一线队强就整批碾压（威超 U21 主力平均约 48–60），所以球队实力超过 78 的部分打五折 */
 function xuAge(k, s) { return (ythOn(k.y) ? 15 : 16) + s - k.y; } /* S.yth 起外赛区梯队 15 岁入队（先踢 U18） */
