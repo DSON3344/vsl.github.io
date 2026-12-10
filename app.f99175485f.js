@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '6b9d450dd4';
+const VES_BUILD = '4ce137a076';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -5931,7 +5931,7 @@ function awardChips(pid, uid) {
   const natL = Object.keys(bn).sort((x, y) => rk(x) - rk(y)).map(k => chip(k, bn[k], /冠军$/.test(k) && !isU(k))).join('') + Object.keys(bni).map(k => chip(k, bni[k], false)).join('');
   if (!indL && !teamL && !ballon && !natL) return '';
   const nT = team.filter(x => /冠军$/.test(x[0])).length, nN = nHon.filter(x => /冠军$/.test(x[0])).length;
-  return `<div><div class="eyebrow" style="margin-bottom:8px">${pid != null || (uid && /^[HKA]\|/.test(uid)) ? '个人与团队荣誉${WH && WH.hon.length ? "（含威联赛时代）" : "（S01 起）"}' : '个人与团队荣誉'} · 个人 ${ind.length} 项 · 团队冠军 ${nT} 座${nN ? ` · 国家队冠军 ${nN} 座` : ''}</div>
+  return `<div><div class="eyebrow" style="margin-bottom:8px">${pid != null || (uid && /^[HKA]\|/.test(uid)) ? '个人与团队荣誉' + (WH && WH.hon.length ? '（含威联赛时代）' : '（S01 起）') : '个人与团队荣誉'} · 个人 ${ind.length} 项 · 团队冠军 ${nT} 座${nN ? ` · 国家队冠军 ${nN} 座` : ''}</div>
     <div class="note" style="margin:0 0 4px">个人荣誉</div><div class="btns" style="gap:6px">${ballon}${indL || (ballon ? '' : '<span class="dim" style="font-size:12px">暂无个人奖项</span>')}</div>
     <div class="note" style="margin:8px 0 4px">团队荣誉（效力球队当季夺得）</div><div class="btns" style="gap:6px">${teamL || '<span class="dim" style="font-size:12px">暂无团队荣誉</span>'}</div>
     <div class="note" style="margin:8px 0 4px">国家队荣誉${NH.nat ? `（${esc(NH.nat)}）` : ''}</div><div class="btns" style="gap:6px">${natL || '<span class="dim" style="font-size:12px">暂无国家队荣誉</span>'}</div></div>`;

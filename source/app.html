@@ -6571,7 +6571,7 @@ function awardChips(pid, uid) {
   const natL = Object.keys(bn).sort((x, y) => rk(x) - rk(y)).map(k => chip(k, bn[k], /冠军$/.test(k) && !isU(k))).join('') + Object.keys(bni).map(k => chip(k, bni[k], false)).join('');
   if (!indL && !teamL && !ballon && !natL) return '';
   const nT = team.filter(x => /冠军$/.test(x[0])).length, nN = nHon.filter(x => /冠军$/.test(x[0])).length;
-  return `<div><div class="eyebrow" style="margin-bottom:8px">${pid != null || (uid && /^[HKA]\|/.test(uid)) ? '个人与团队荣誉${WH && WH.hon.length ? "（含威联赛时代）" : "（S01 起）"}' : '个人与团队荣誉'} · 个人 ${ind.length} 项 · 团队冠军 ${nT} 座${nN ? ` · 国家队冠军 ${nN} 座` : ''}</div>
+  return `<div><div class="eyebrow" style="margin-bottom:8px">${pid != null || (uid && /^[HKA]\|/.test(uid)) ? '个人与团队荣誉' + (WH && WH.hon.length ? '（含威联赛时代）' : '（S01 起）') : '个人与团队荣誉'} · 个人 ${ind.length} 项 · 团队冠军 ${nT} 座${nN ? ` · 国家队冠军 ${nN} 座` : ''}</div>
     <div class="note" style="margin:0 0 4px">个人荣誉</div><div class="btns" style="gap:6px">${ballon}${indL || (ballon ? '' : '<span class="dim" style="font-size:12px">暂无个人奖项</span>')}</div>
     <div class="note" style="margin:8px 0 4px">团队荣誉（效力球队当季夺得）</div><div class="btns" style="gap:6px">${teamL || '<span class="dim" style="font-size:12px">暂无团队荣誉</span>'}</div>
     <div class="note" style="margin:8px 0 4px">国家队荣誉${NH.nat ? `（${esc(NH.nat)}）` : ''}</div><div class="btns" style="gap:6px">${natL || '<span class="dim" style="font-size:12px">暂无国家队荣誉</span>'}</div></div>`;
