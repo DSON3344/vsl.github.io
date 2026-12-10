@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = 'd46ac6856a';
+const VES_BUILD = 'f2d417f1c1';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -8885,16 +8885,19 @@ function careerPts(pid, p, wid) {
   /* 2026-11-29：每季的点改用当季真正的能力（名单上的能力、外赛区那几季也算），以前用的是「最佳阵容里的评分」，只有威超、而且跟生涯走向的数字对不上 */
   if (pid != null || (p && p.uid)) for (let s = 1; s < SEASON; s++) { const r = abilityAt(pid, p && p.uid, s); if (r != null) past[s] = r; }
   if (wid == null && pid != null && typeof WL !== 'undefined' && WL && WL.byPid) wid = WL.byPid[pid];
-  if (wid != null && typeof WL !== 'undefined' && WL && WL.car && WL.car[wid]) WL.car[wid].forEach(([w, o]) => { if (o.rt > 0 && (o.apps || o.capps)) { const k = w - 50; past[k] = Math.max(past[k] || 0, o.rt); } });
+  const YS = new Set();
+  if (wid != null && typeof WL !== 'undefined' && WL && WL.car && WL.car[wid]) { const CL = WL.car[wid].filter(([, o]) => o.rt > 0 && (o.apps || o.capps)).sort((a, b) => a[0] - b[0]); CL.forEach(([w, o]) => { const k = w - 50; past[k] = Math.max(past[k] || 0, o.rt); });
+    /* W 赛季出道前的青训期（2026-12-10）：出道那季往前推到 15 岁，能力一年一年往回降（越小降得越多），W01 以前的不画 */
+    const f = CL[0], wp = WL.pl[wid]; if (f && wp) { const a0 = f[0] - wp.born, r0 = f[1].rt; for (let k = 1; a0 - k >= 15 && f[0] - k >= 1; k++) { const s2 = f[0] - k - 50; if (past[s2] != null) break; const P = Math.max(...CL.map(x => x[1].rt)), a = a0 - k; past[s2] = Math.round(Math.max(38, Math.min(r0 - k * 3.2 - k * k * 0.25, P - 0.28 * (25 - a) * (25 - a)))); YS.add(s2); } } }
   if (p && p.stints) for (let s = 1; s < SEASON; s++) { if (past[s] != null) continue; const r = extRow(p, s); if (r) past[s] = r.rating; }
   /* 所有球员（青训出身、自动生成、替补没进最强阵的）：从每季存档的名单里补上当季能力 */
   if (p && p.uid) (S.archive || []).forEach(A => { if (past[A.s] != null || !A.sq) return; for (const L of Object.values(A.sq)) { const x = L.find(r => r[0] === p.uid); if (x && Number.isFinite(x[5])) { past[A.s] = x[5]; break; } } });
-  const pts = Object.entries(past).map(([s, r]) => ({ s: +s, r, k: +s <= 0 ? 'wl' : 'past' })).filter(x => x.s < SEASON && Number.isFinite(x.r));
+  const pts = Object.entries(past).map(([s, r]) => ({ s: +s, r, k: +s <= 0 ? 'wl' : 'past', y: YS.has(+s) ? 1 : 0 })).filter(x => x.s < SEASON && Number.isFinite(x.r));
   /* 青训出身的：没有存档名单的赛季（例如在低级别联赛那几年）按青训能力补上 */
   try { const K = (pid != null && kidOfPid(pid)) || (p && p.uid && /^K\|/.test(p.uid) && typeof ACAD_ID !== 'undefined' ? ACAD_ID[String(p.uid).slice(2)] : null); if (K) { const have = new Set(pts.map(x => x.s)); for (let s2 = 1; s2 < SEASON; s2++) { if (have.has(s2) || kAge(K, s2) < 17) continue; if (kidRetired(K, s2) || (K.retS && s2 >= K.retS)) break; let st = null; try { st = kidWhere(K, s2); } catch (e) { } if (!st || !(st.at === 'first' || st.at === 'loan' || (st.at === 'gone' && st.team))) continue; const r = Math.round(kidRating(K, s2)); if (Number.isFinite(r)) pts.push({ s: s2, r, k: 'past' }); } } } catch (e) { }
   if (p && typeof p.rating === 'number') pts.push({ s: SEASON, r: p.rating, k: 'now' }); return pts.sort((a, b) => a.s - b.s); }
 /* 生涯中位数与巅峰（2026-12-09 依 DSON：大数字 = 现役看现在能力、退役看生涯中位数；小数字 = 生涯巅峰） */
-function careerSum(pid, p, wid) { let P = []; try { P = careerPts(pid, p, wid); } catch (e) { } if (!P.length) return null; const v = P.map(x => x.r).sort((a, b) => a - b), m = v.length >> 1, pk = v[v.length - 1];
+function careerSum(pid, p, wid) { let P = []; try { P = careerPts(pid, p, wid).filter(x => !x.y); } catch (e) { } if (!P.length) return null; /* 青训期的推算点不算进生涯中位数 */ const v = P.map(x => x.r).sort((a, b) => a - b), m = v.length >> 1, pk = v[v.length - 1];
   return { med: v.length % 2 ? v[m] : Math.round((v[m - 1] + v[m]) / 2), peak: pk, n: v.length, peakS: (P.find(x => x.r === pk) || {}).s, top: P.filter(x => x.r >= pk - 2).length }; }
 const pkLab = s => s == null ? '' : s <= 0 ? WN(s + 50) : SN(s);
 function growthHTML(pid, p, wid) {
@@ -8921,11 +8924,11 @@ function growthHTML(pid, p, wid) {
   let g = '';
   const step = Math.max(1, Math.ceil((s1 - s0) / 10));
   for (let s = s0; s <= s1; s += step) g += `<text x="${x(s)}" y="${Hh - 6}" text-anchor="middle">${lab(s)}</text>`;
-  if (hasWL && s1 >= 1) g += `<line x1="${x(0.5)}" x2="${x(0.5)}" y1="${pt}" y2="${Hh - pb}" stroke="var(--line-2)" stroke-dasharray="2 3"/><text x="${x(0.5) - 4}" y="${pt + 8}" text-anchor="end">威联赛</text><text x="${x(0.5) + 4}" y="${pt + 8}">威超</text>`;
+  if (hasWL && s1 >= 1) g += `<line x1="${x(0.5)}" x2="${x(0.5)}" y1="${pt}" y2="${Hh - pb}" stroke="var(--line-2)" stroke-dasharray="2 3"/><text x="${x(0.5) - 4}" y="${pt + 8}" text-anchor="end">W</text><text x="${x(0.5) + 4}" y="${pt + 8}">S</text>`;
   [lo + 2, Math.round((lo + hi) / 2), hi - 2].forEach(v => g += `<line class="gl" x1="${pl}" x2="${W - pr}" y1="${y(v)}" y2="${y(v)}"/><text x="${pl - 6}" y="${y(v) + 3}" text-anchor="end">${Math.round(v)}</text>`);
   if (pot) g += `<line x1="${pl}" x2="${W - pr}" y1="${y(pot)}" y2="${y(pot)}" stroke="var(--gold)" stroke-dasharray="3 4" stroke-width="1"/><text x="${W - pr}" y="${y(pot) - 4}" text-anchor="end" style="fill:var(--gold)">潜力 ${pot}</text>`;
   g += line(hist.filter(q => q.k === 'wl').concat(hist.filter(q => q.k !== 'wl').slice(0, 1)), 'stroke="var(--gold)" opacity=".85"') + line(hist.filter(q => q.k !== 'wl'), 'stroke="var(--accent)"') + line(fut, 'stroke="var(--fg-3)" stroke-dasharray="5 5"');
-  g += all.filter(q => !q.ghost).map(q => `<circle class="gc-pt" data-l="${lab(Math.round(q.s))}${q.k === 'fut' ? '（预测）' : q.k === 'now' ? '（本季）' : ''}" data-r="${q.r}" data-a="${ageAt(Math.round(q.s)) ?? ''}" data-v="${valAt(Math.round(q.s), q.r)}" cx="${x(q.s)}" cy="${y(q.r)}" r="${q.k === 'now' ? 4.5 : 3.2}" fill="${q.k === 'fut' ? 'var(--bg)' : q.k === 'now' ? 'var(--accent-2)' : q.k === 'wl' ? 'var(--gold)' : 'var(--accent)'}" stroke="${q.k === 'fut' ? 'var(--fg-3)' : 'none'}" stroke-width="1.3"><title>${lab(q.s)}${q.k === 'fut' ? '（预测）' : ''}：${q.r}</title></circle>`).join('');
+  g += all.filter(q => !q.ghost).map(q => `<circle class="gc-pt" data-l="${lab(Math.round(q.s))}${q.y ? '（青训）' : q.k === 'fut' ? '（预测）' : q.k === 'now' ? '（本季）' : ''}" data-r="${q.r}" data-a="${ageAt(Math.round(q.s)) ?? ''}" data-v="${valAt(Math.round(q.s), q.r)}" cx="${x(q.s)}" cy="${y(q.r)}" r="${q.k === 'now' ? 4.5 : 3.2}" fill="${q.k === 'fut' ? 'var(--bg)' : q.k === 'now' ? 'var(--accent-2)' : q.k === 'wl' ? 'var(--gold)' : 'var(--accent)'}" stroke="${q.k === 'fut' ? 'var(--fg-3)' : 'none'}" stroke-width="1.3"><title>${lab(q.s)}${q.k === 'fut' ? '（预测）' : ''}：${q.r}</title></circle>`).join('');
   const futPeak = future.length ? future.reduce((m, q) => q.r > m.r ? q : m) : null;
   const chips = p && typeof p.rating === 'number' && pot
     ? [`当前 ${p.rating}`, `潜力 ${pot}`, pot > p.rating + 1 && p.age < 27 ? '还在成长期，上限看潜力' : p.age >= 31 ? '已过巅峰期，逐年下滑' : '处在巅峰期']
@@ -11219,6 +11222,11 @@ function wlDecode(D) {
     const a = s.a;
     return { w, order, tb, up: s.up.map(i => D.clubs[i]), dn: s.dn.map(i => D.clubs[i]), cups, rows, raw: s.lg ? { lo: s.lo, lg: s.lg, k: s.k } : null, aw: { ballon: a.b.map(([id, pct]) => ({ id, pct })), mvp: a.m.map(([id, pct]) => ({ id, pct })), boot: a.gb >= 0 ? a.gb : null, ast: a.as >= 0 ? a.as : null, glove: a.gl >= 0 ? a.gl : null, young: a.y >= 0 ? a.y : null } };
   });
+  /* 原资料里有 26 名传奇每季能力都一样（一出道就是巅峰）：照年龄套上成长 / 巅峰 / 下滑的曲线，巅峰数字不变（2026-12-10） */
+  Object.entries(car).forEach(([id, L]) => { if (L.length < 3) return; const v = L.map(x => x[1].rt).filter(x => x > 0); if (!v.length || Math.max(...v) - Math.min(...v) > 1) return; const P = Math.max(...v), p = pl[id], pa = p && p.line === 'GK' ? 29 : 27;
+    L.forEach(([w, o]) => { const a = w - p.born; o.rt = Math.round(Math.max(45, a < pa ? P - 0.15 * (pa - a) * (pa - a) : a > pa + 3 ? P - 0.35 * (a - pa - 3) * (a - pa - 3) - 0.5 * (a - pa - 3) : P)); }); });
+  /* 少年期不会一出道就是巅峰：25 岁以前的能力最多到「巅峰 − 0.28 ×（25 − 年龄）²」（17 岁约低 18 分、20 岁约低 7 分），一般球员本来就在这条线以下，不受影响 */
+  Object.entries(car).forEach(([id, L]) => { const p = pl[id]; if (!p) return; const P = Math.max(0, ...L.map(x => x[1].rt || 0)); if (!P) return; L.forEach(([w, o]) => { const a = w - p.born; if (a < 25 && o.rt > 0) o.rt = Math.round(Math.max(40, Math.min(o.rt, P - 0.28 * (25 - a) * (25 - a)))); }); });
   return { pl, byPid, car, S, clubs: D.clubs, fn: D.fn || [], kc: D.kc || [], x: D.x || {} };
 }
 /* 威联赛某季的逐场比分（v2 的 wl.json 才有）：联赛 [主, 客, 主进, 客进]、杯赛 [主, 客, 主进, 客进, 赛事, 阶段, 点球胜方] */
