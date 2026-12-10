@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = 'f2d417f1c1';
+const VES_BUILD = '78e8a0be47';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -1274,7 +1274,7 @@ function openFixDlg(s0) { const s = s0 || (isPending(SEASON) ? SEASON + 1 : SEAS
     <div><div class="eyebrow" style="margin-bottom:6px">威超个人数据</div><div class="grid g-2" style="gap:10px">${fld('金靴', inp('fx_boot', F.boot, 'fxPpl', ended))}${fld('助攻王', inp('fx_assist', F.assist, 'fxPpl', ended))}</div></div>
     <div><div class="eyebrow" style="margin-bottom:6px">个人奖项</div><div class="grid g-2" style="gap:10px">${AW.map(([k, lab]) => fld(lab, inp('fx_a_' + k, (F.aw || {})[k], 'fxPpl', ended))).join('')}</div></div>
     <p class="note" style="margin:0">球员按名字认；内定的人那一季要在威超踢球（金球奖、世界足球先生也可以是外赛区球员）。杯赛冠军要有参赛资格才会生效。「逐场观看」那几场照常踢，不受内定影响。</p>
-    <div class="btns" style="justify-content:space-between"><button class="btn ghost" data-act="fxClear" data-s="${s}" ${ended || !S.fix || !S.fix[s] ? 'disabled' : ''}>清除这季的内定</button><span class="btns"><button class="btn ghost" data-act="close">取消</button><button class="btn primary" data-act="fxSave" data-s="${s}" ${ended ? 'disabled' : ''}>保存</button></span></div></div>`;
+    <div class="btns" style="justify-content:space-between"><span class="btns"><button class="btn ghost" data-act="fxClear" data-s="${s}" ${ended || !S.fix || !S.fix[s] ? 'disabled' : ''}>清除这季的内定</button><button class="btn ghost" data-act="fxClearAll" ${!S.fix || !Object.keys(S.fix).length ? 'disabled' : ''} title="${S.fix ? Object.keys(S.fix).map(Number).sort((a, b) => a - b).map(SN).join('、') : ''}">清除所有赛季的内定${S.fix && Object.keys(S.fix).length ? '（' + Object.keys(S.fix).length + ' 季）' : ''}</button></span><span class="btns"><button class="btn ghost" data-act="close">取消</button><button class="btn primary" data-act="fxSave" data-s="${s}" ${ended ? 'disabled' : ''}>保存</button></span></div></div>`;
   if (!d.open) d.showModal(); $('#fxS').addEventListener('change', ev => openFixDlg(+ev.target.value)); }
 function saveFix(s) { const v = id => { const el = $('#' + id); return el && !el.disabled ? el.value.trim() : null; }, old = (S.fix && S.fix[s]) || {}, F = {};
   const keep = (id, prev) => { const x = v(id); return x == null ? prev : x || undefined; };
@@ -11226,7 +11226,13 @@ function wlDecode(D) {
   Object.entries(car).forEach(([id, L]) => { if (L.length < 3) return; const v = L.map(x => x[1].rt).filter(x => x > 0); if (!v.length || Math.max(...v) - Math.min(...v) > 1) return; const P = Math.max(...v), p = pl[id], pa = p && p.line === 'GK' ? 29 : 27;
     L.forEach(([w, o]) => { const a = w - p.born; o.rt = Math.round(Math.max(45, a < pa ? P - 0.15 * (pa - a) * (pa - a) : a > pa + 3 ? P - 0.35 * (a - pa - 3) * (a - pa - 3) - 0.5 * (a - pa - 3) : P)); }); });
   /* 少年期不会一出道就是巅峰：25 岁以前的能力最多到「巅峰 − 0.28 ×（25 − 年龄）²」（17 岁约低 18 分、20 岁约低 7 分），一般球员本来就在这条线以下，不受影响 */
-  Object.entries(car).forEach(([id, L]) => { const p = pl[id]; if (!p) return; const P = Math.max(0, ...L.map(x => x[1].rt || 0)); if (!P) return; L.forEach(([w, o]) => { const a = w - p.born; if (a < 25 && o.rt > 0) o.rt = Math.round(Math.max(40, Math.min(o.rt, P - 0.28 * (25 - a) * (25 - a)))); }); });
+  Object.entries(car).forEach(([id, L]) => { const p = pl[id]; if (!p) return; const P = Math.max(0, ...L.map(x => x[1].rt || 0)); if (!P) return; L.forEach(([w, o]) => { const a = w - p.born; if (a < 25 && o.rt > 0) { const n = Math.round(Math.max(40, Math.min(o.rt, P - 0.28 * (25 - a) * (25 - a)))); if (n < o.rt) { o.rt0 = o.rt; o.rt = n; } } }); });
+  /* 能力被压低的少年赛季，进球、助攻按新能力重新推算（2026-12-10 依 DSON）：少掉的数字分给同季同队的队友（球队总进球不变），平均评分跟着调；金靴、助攻王照新数据重选 */
+  const chg = new Set(); S.forEach(S2 => { const byT = {}; S2.rows.forEach(r => (byT[r.team] = byT[r.team] || []).push(r)); Object.values(byT).forEach(T => { T.filter(r => r.rt0 && r.rt0 - r.rt >= 2).forEach(r => { const f = Math.exp(-(r.rt0 - r.rt) * 0.085);
+      const mates = T.filter(q => q !== r && !(q.rt0 && q.rt0 - q.rt >= 2)), give = (k, d) => { if (d <= 0) return; const tot = mates.reduce((t, q) => t + q[k] + 0.5, 0); if (!mates.length || !tot) { r[k] += d; return; } let left = d; mates.slice().sort((a, b) => b[k] - a[k]).forEach((q, i, A) => { const x = i === A.length - 1 ? left : Math.min(left, Math.round(d * (q[k] + 0.5) / tot)); q[k] += x; left -= x; }); if (left > 0) mates[0][k] += left; };
+      [['g', 'apps'], ['a', 'apps'], ['cg', 'capps'], ['ca', 'capps']].forEach(([k]) => { const nv = Math.round(r[k] * f); give(k, r[k] - nv); r[k] = nv; });
+      r.avg = Math.max(6.0, +(r.avg - (r.rt0 - r.rt) * 0.035).toFixed(1)); if (r.cavg) r.cavg = Math.max(6.0, +(r.cavg - (r.rt0 - r.rt) * 0.035).toFixed(1)); chg.add(S2.w); }); }); });
+  S.forEach(S2 => { if (!chg.has(S2.w)) return; const R = S2.rows.filter(r => r.inLg); const top = k => { const x = R.slice().sort((a, b) => b[k] - a[k] || a.apps - b.apps)[0]; return x ? x.id : null; }; S2.aw.boot = top('g'); S2.aw.ast = top('a'); });
   return { pl, byPid, car, S, clubs: D.clubs, fn: D.fn || [], kc: D.kc || [], x: D.x || {} };
 }
 /* 威联赛某季的逐场比分（v2 的 wl.json 才有）：联赛 [主, 客, 主进, 客进]、杯赛 [主, 客, 主进, 客进, 赛事, 阶段, 点球胜方] */
@@ -11787,6 +11793,7 @@ document.addEventListener('click', e => {
   if (act === 'xfSave') return saveXfer(el.dataset.uid);
   if (act === 'keepT') { const on = keepToggle(el.dataset.uid); save(); MOD_VER++; render(); $('#dlg').close(); toast(on ? '已锁定留队：系统不会卖掉或放走他，合同到期自动续约' : '已取消锁定留队'); return; }
   if (act === 'fxSave') return saveFix(+el.dataset.s);
+  if (act === 'fxClearAll') { const ks = Object.keys(S.fix || {}).map(Number); (S.archive || []).forEach(A => { if (ks.includes(A.s) && A.awd) delete A.awd; }); S.fix = {}; FIXC = null; CUPL = null; Object.keys(AWARD_CACHE).forEach(k => delete AWARD_CACHE[k]); save(); render(); $('#dlg').close(); toast('已清除所有内定；已踢完的赛季，奖项按实际数据重评'); return; } /* 已经踢完的赛季：比赛结果不变，奖项拿掉内定后重新评 */
   if (act === 'fxClear') { if (S.fix) delete S.fix[+el.dataset.s]; FIXC = null; CUPL = null; Object.keys(AWARD_CACHE).forEach(k => delete AWARD_CACHE[k]); save(); render(); $('#dlg').close(); toast('已清除内定'); return; }
   if (act === 'kdSave') return saveKidEditor(el.dataset.id);
   if (act === 'kdReset') { if (S.edits) delete S.edits['K|' + el.dataset.id]; KID_MEMO.clear(); refreshAfterEdit(); toast('已恢复原始资料'); return; }
@@ -12349,7 +12356,7 @@ function devBox() { if (WEB.store !== 'github') return ''; const mine = !WEB.own
     ${mine ? '' : `<div class="btns"><button class="btn primary" data-act="takeOwn">改由这台设备主控（先载入云端最新进度）</button><button class="btn ghost" data-act="takeOwnForce" id="takeForceBtn">用这台的进度覆盖并接管</button></div><p class="note" style="margin:0">接管后，原来那台会自动变成跟随设备。</p>`}</div>`; }
 async function takeOwn(force) { try { if (!force) { const r = await fetch(GH_RAW + 'meta.json?ts=' + Date.now(), { cache: 'no-store' }); const m = r.ok ? await r.json() : null; if (m) { const g = await ghLoad(); if (validState(g.s) && g.key === KEY) { baseSet(m.w); g.s.updated = Math.max(g.s.updated || 0, (S.updated || 0) + 1); adopt(g.s, null); } } } if (force) forceSet(true, true); else WEB.takeOnce = true;
     WEB.ro = false; WEB.fails = 0; save(); clearTimeout(WEB.timer); for (let k = 0; k < 40 && WEB.busy; k++) await new Promise(r => setTimeout(r, 500)); await webPush(); if (!WEB.ro && WEB.owner === DEV && !WEB.forceOnce && !WEB.takeOnce) toast('这台已经是主控设备'); else if (WEB.forceOnce || WEB.takeOnce) toast(`接管还没成功（${WEB.lastErr || '连不上云端'}），会自动重试`); else toast('接管失败，稍后再试'); } catch (e) { toast('接管失败，稍后再试'); } const d = $('#dlg'); if (d.open) openSync(); }
-const RO_ACTS = new Set(['round', 'rest', 'autoN', 'autoCfg', 'autoOn', 'autoGo', 'kick', 'instant', 'nextSeason', 'reset', 'resetAll', 'doReset', 'doResetAll', 'rewind', 'doRewind', 'undo', 'syncPush', 'mkBid', 'bidGo', 'sell', 'release', 'extend', 'loan', 'loanExt', 'promote', 'mkRenew', 'mkRel', 'mkLoan', 'undemote', 'edSave', 'kdSave', 'kdReset', 'fxSave', 'fxClear', 'xfSave', 'keepT', 'teSave', 'kitSave', 'oeSave']);
+const RO_ACTS = new Set(['round', 'rest', 'autoN', 'autoCfg', 'autoOn', 'autoGo', 'kick', 'instant', 'nextSeason', 'reset', 'resetAll', 'doReset', 'doResetAll', 'rewind', 'doRewind', 'undo', 'syncPush', 'mkBid', 'bidGo', 'sell', 'release', 'extend', 'loan', 'loanExt', 'promote', 'mkRenew', 'mkRel', 'mkLoan', 'undemote', 'edSave', 'kdSave', 'kdReset', 'fxSave', 'fxClear', 'fxClearAll', 'xfSave', 'keepT', 'teSave', 'kitSave', 'oeSave']);
 
 function openSync() {
   const d = $('#dlg');
