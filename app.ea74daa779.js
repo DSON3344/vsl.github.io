@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '4a0b804580';
+const VES_BUILD = 'faabff7d02';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -5633,7 +5633,7 @@ function galacticoHTML() {
   const keyOf = n => Object.keys(LORE.players).find(k => k.split('@')[0] === n);
   return `<div class="panel"><div class="ph"><div><div class="eyebrow">Galácticos</div><h2>威龙银河战舰</h2></div><span class="note">点名字看传奇档案</span></div><div class="grid g-2" style="align-items:start">
     ${(LORE.galactico || []).map(G => `<div><div class="eyebrow" style="margin-bottom:4px">${esc(G.title)} · ${esc(G.era)}</div><p class="muted" style="margin:0 0 8px;font-size:12.5px">${esc(G.note)}</p><div class="rank-list">${G.squad.map(([n, pos]) => { const k = keyOf(n), L = (k && LORE.players[k]) || {}, pid = k ? LORE_PID[k] : null, C = L.career || {}, pre = L.pre || {};
-      const nB = pid != null ? awardsOfPid(pid).filter(x => x[0] === '金球奖').length + wlHonOf2(pid) : 0, nG = pid != null ? awardsOfPid(pid).filter(x => x[0] === '威超金手套').length + (pre.glove || 0) : 0;
+      const nB = pid != null ? awardsOfPid(pid).filter(x => x[0] === '金球奖').length + wlHonOf2(pid) : 0, nG = pid != null ? awardsOfPid(pid).filter(x => x[0] === '威超金手套').length : 0;
       const bits = [C.g != null ? `生涯 ${C.g} 球` : '', C.a != null && (C.a >= 300 || C.g == null) ? `${C.a} 助攻` : '', nB ? `金球奖 ×${nB}` : '', nG ? `金手套 ×${nG}` : ''].filter(Boolean).join(' · ');
       return `<div class="rk" style="grid-template-columns:44px minmax(0,1fr) auto"><span class="n mono" style="font-size:11px">${esc(pos)}</span>${pid != null ? `<button class="lnk" data-pid="${pid}"><b>${esc(n)}</b></button>` : `<b>${esc(n)}</b>`}<span class="v mono" style="font-size:11.5px">${bits}</span></div>`; }).join('')}</div></div>`).join('')}
   </div></div>`;
@@ -11161,6 +11161,19 @@ function openHealth() {
 /* ---------- 威联赛时代 W01–W50（威超前身，固定历史，只能浏览） ---------- */
 let WL = null, WL_LOADING = null;
 /* 剧本存档：剧本球员的年龄照剧本，旧资料里同名的人在威联赛时代的经历如果那时他还不到 16 岁，就不算他的（不然 24 岁的人会有 W48 的出场记录） */
+/* 旧剧本（lore.json）指定给传奇球员的威联赛时代奖项一律作废（2026-12-10 依 DSON）：金球、MVP、金靴、助攻王、金手套、最佳新人、杯赛 MVP
+   都改由同季的下一位得主拿；球员的出场、进球数据不变 */
+function wlLoreAwFix(W) { if (!W || !W.S) return; const L = new Set(); Object.entries(LORE_PID).forEach(([k, pid]) => { const o = LORE.players && LORE.players[k]; const id = W.byPid[pid]; if (o && o.pre && id != null) L.add(id); }); if (!L.size) return;
+  const ok = id => id != null && !L.has(id), pos = id => (W.pl[id] || {}).line;
+  W.S.forEach(S => { const A = S.aw, R = S.rows.filter(r => r.inLg && ok(r.id)), top = (f, filt) => { const x = R.filter(filt || (() => true)).sort(f)[0]; return x ? x.id : null; };
+    const rk = {}; S.order.forEach((t, i) => rk[t] = i); const sc = r => r.avg * 10 + r.g * 0.6 + r.a * 0.4 + (20 - (rk[r.team] ?? 19)) * 0.35 + r.cg * 0.3;
+    const redo = (Lst, n) => { if (Lst.every(x => ok(x.id))) return Lst; const C = R.filter(r => r.apps >= 20).sort((a, b) => sc(b) - sc(a)).slice(0, n); if (!C.length) return Lst.filter(x => ok(x.id)); const lo = sc(C[C.length - 1]) - 1, w = C.map(r => Math.pow(sc(r) - lo, 2)), t = w.reduce((x, y) => x + y, 0) || 1; return C.map((r, i) => ({ id: r.id, pct: Math.round(w[i] / t * 1000) / 10 })); };
+    A.ballon = redo(A.ballon, 5); A.mvp = redo(A.mvp, 3);
+    if (A.boot != null && !ok(A.boot)) A.boot = top((a, b) => b.g - a.g || a.apps - b.apps);
+    if (A.ast != null && !ok(A.ast)) A.ast = top((a, b) => b.a - a.a || a.apps - b.apps);
+    if (A.glove != null && !ok(A.glove)) A.glove = top((a, b) => b.cs - a.cs || b.avg - a.avg, r => pos(r.id) === 'GK' && r.apps >= 20);
+    if (A.young != null && !ok(A.young)) A.young = top((a, b) => b.avg * Math.min(1, b.apps / 25) - a.avg * Math.min(1, a.apps / 25), r => { const p = W.pl[r.id]; return p && S.w - p.born <= 21 && r.apps >= 15; });
+    Object.values(S.cups).forEach(c => { if (c.mvp != null && !ok(c.mvp)) { const x = S.rows.filter(r => r.team === c.w && ok(r.id)).sort((a, b) => (b.cg + b.ca * 0.5 + b.cavg) - (a.cg + a.ca * 0.5 + a.cavg))[0]; c.mvp = x ? x.id : null; } }); }); }
 function scrWlFix(W) { if (!nm4() || !W || !W.byPid) return; Object.entries(W.byPid).forEach(([pid, id]) => { const n = (PL[+pid] || [])[0]; const k = n && ACAD_ID['X|' + n]; if (!k) return; const C = (W.car && W.car[id]) || []; if (!C.length) return; const w0 = Math.min(...C.map(x => x[0])); if (kAge(k, 1) - (51 - w0) < 16) delete W.byPid[pid]; /* 威联赛时代一季一年：W50 是 S01 前一年 */ }); }
 const WL_CUPS = ['全联冠', '全联杯', '全协联', '世俱杯', '超级杯', '亚联冠', '威联赛杯', '社区杯']; /* W 时代没有世联赛（2026-12-04 补录：全协联、世俱杯、超级杯、亚联冠和海外联赛） */
 const WN = w => 'W' + String(w).padStart(2, '0');
@@ -11190,7 +11203,7 @@ function loadWL() {
   if (WL) return Promise.resolve(WL);
   if (WL_LOADING) return WL_LOADING;
   WL_LOADING = (typeof WL_DATA !== 'undefined' && WL_DATA ? Promise.resolve(WL_DATA) : fetch(typeof WL_URL !== 'undefined' ? WL_URL : 'wl.json').then(r => r.json()))
-    .then(D => { WL = wlDecode(D); try { scrWlFix(WL); } catch (e) { console.error(e); } return WL; }).catch(e => { WL_LOADING = null; throw e; });
+    .then(D => { WL = wlDecode(D); try { wlLoreAwFix(WL); } catch (e) { console.error(e); } try { scrWlFix(WL); } catch (e) { console.error(e); } return WL; }).catch(e => { WL_LOADING = null; throw e; });
   return WL_LOADING;
 }
 setTimeout(() => { loadWL().then(() => { if (['wl', 'teams', 'history', 'xclub', 'cmp'].includes(view)) render(); }).catch(() => {}); }, 1200);
