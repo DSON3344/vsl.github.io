@@ -85,13 +85,14 @@ const ENGINE = (() => {
     const usedB = new Set();
     const best = base.xi.reduce((m, x) => Math.max(m, x.rating), 0);
     const RV = !!ctx.rv, AG = ctx.ages || {}, core = RV ? new Set(base.xi.filter(x => x.line !== 'GK').sort((a, b) => b.rating - a.rating).slice(0, 3).map(x => x.name)) : null; /* rv：老将多休息、年轻人多上场，核心三人照常 */
-    const repl = (slot, minR) => {
+    const repl = (slot, minR, fqHave) => {
       let bp = null, bv = -1e9;
-      pool.forEach(p => { if (usedB.has(p)) return; const id = ctx.idle && ctx.idle[p.name]; const ag = RV ? AG[p.name] : null; const v = p.rating + (p.yb || 0) * 1.5 - subCost(slot, p) + (id >= 3 ? Math.min(RV ? 5 : 3.5, (id - 2) * (RV ? 0.9 : 0.7)) : 0) + (ag != null ? (ag <= 21 ? 2 : ag <= 23 ? 1 : ag >= 33 ? -1.5 : 0) : 0); if (v > bv) { bv = v; bp = p; } }); /* idle：很久没首发的轮换球员优先补上，保证基本上场时间 */
+      pool.forEach(p => { if (usedB.has(p)) return; if (p.fq && fqHave != null && fqHave >= 4) return; const id = ctx.idle && ctx.idle[p.name]; const ag = RV ? AG[p.name] : null; const v = p.rating + (p.yb || 0) * 1.5 - subCost(slot, p) + (id >= 3 ? Math.min(RV ? 5 : 3.5, (id - 2) * (RV ? 0.9 : 0.7)) : 0) + (ag != null ? (ag <= 21 ? 2 : ag <= 23 ? 1 : ag >= 33 ? -1.5 : 0) : 0); if (v > bv) { bv = v; bp = p; } }); /* idle：很久没首发的轮换球员优先补上，保证基本上场时间 */
       if (!bp || (minR != null && bp.rating - fitCost(slot, bp) < minR)) return null;
       usedB.add(bp); return bp;
     };
     const missing = [], rested = [];
+    let fqN = base.xi.filter(x => x.p && x.p.fq).length; /* 外援名额：轮换替上的人也不能让首发外援超过 4 名 */
     const xi = base.xi.map(x => {
       let why = out[x.name];
       if (!why && !must.has(x.name)) {
@@ -105,8 +106,8 @@ const ENGINE = (() => {
         else if (rnd() < Math.min(0.5, pr)) why = 'rest';
       }
       if (!why) return { ...x, start: 1 };
-      const p = repl(x.slot, why === 'rest' ? x.rating - (RV ? (AG[x.name] >= 32 ? 10 : 8) : 7) : why === 'tired' ? x.rating - 10 : null);
-      if (!p) return { ...x, start: 1 };
+      const p = repl(x.slot, why === 'rest' ? x.rating - (RV ? (AG[x.name] >= 32 ? 10 : 8) : 7) : why === 'tired' ? x.rating - 10 : null, fqN - (x.p && x.p.fq ? 1 : 0));
+      if (!p) return { ...x, start: 1 }; fqN += (p.fq ? 1 : 0) - (x.p && x.p.fq ? 1 : 0);
       if (why === 'rest' || why === 'tired') rested.push(x.name); else missing.push({ name: x.name, why });
       const cost = fitCost(x.slot, p);
       return { slot: x.slot, name: p.name, rating: Math.max(60, p.rating - cost), p, x: x.x, y: x.y, line: x.line, start: 1, sub4: x.name };
@@ -340,9 +341,9 @@ const ENGINE = (() => {
       const bench = Ls.bench.slice();
       const streak = (opt.ctx && opt.ctx[side] && opt.ctx[side].streak) || {}, energy = (opt.ctx && opt.ctx[side] && opt.ctx[side].energy) || null;
       let yw = 1.5; /* 换人时也照顾年轻人：比分领先越多，越愿意换上年轻球员练兵 */
-      const takeSub = (slot) => {
-        let bp = null, bv = -1e9;
-        bench.forEach(p => { const v = p.rating + (p.yb || 0) * yw - subCost(slot, p); if (v > bv) { bv = v; bp = p; } });
+      const takeSub = (slot, offP) => {
+        let bp = null, bv = -1e9; const fqOn = roster.filter(r => r.off === 95 && r.p && r.p.fq).length - (offP && offP.fq ? 1 : 0); /* 外援名额：场上同时最多 5 名外援 */
+        bench.forEach(p => { if (p.fq && fqOn >= 5) return; const v = p.rating + (p.yb || 0) * yw - subCost(slot, p); if (v > bv) { bv = v; bp = p; } });
         if (!bp) return null;
         bench.splice(bench.indexOf(bp), 1); return bp;
       };
@@ -353,7 +354,7 @@ const ENGINE = (() => {
         const E = energy ? energy[x.name] : null, im = injHook ? injHook(T[side]) : null, ip = im && im[2] ? im[2](x) : null, pr = (E != null ? 0.0105 * (E >= 70 ? 0.85 : 1 + (70 - E) * 0.045) : 0.0105 + Math.max(0, (streak[x.name] || 0) - 5) * 0.0015) * (im ? im[0] : 1) * (ip ? ip[0] : 1); /* ip：球员个人体质（玻璃人） */ /* 体能教练、队医、训练基地 */
         if (rnd() < pr && left > 0) {
           const m = 3 + Math.floor(rnd() * 85), d = Math.max(1, Math.round((ip ? injuryRounds2(ip[1]) : injuryRounds()) * (im ? im[1] : 1)));
-          const inP = takeSub(x.slot);
+          const inP = takeSub(x.slot, x.p);
           events.push({ m, type: 'inj', side, team: T[side], player: x.name, dur: d, txt: INJ_TXT(x.name, d) });
           x.off = m;
           if (inP) { roster.push({ slot: x.slot, name: inP.name, rating: Math.max(60, inP.rating - fitCost(x.slot, inP)), p: inP, line: x.line, on: m, off: 95, start: 0 }); subs.push([m + 0.01, inP.name, x.name]); left--; }
@@ -368,7 +369,7 @@ const ENGINE = (() => {
         const w = cand.map(x => (x.line === 'FW' ? 2.6 : x.line === 'MF' ? 1.8 : 1) * (x.start ? 1 : 0.15) * (1 + Math.max(0, 88 - x.rating) * 0.04));
         const x = pick(cand, w);
         { const gd = side === 'h' ? hg - ag : ag - hg; yw = gd >= 3 ? 5 : gd >= 2 ? 3.5 : 1.5; }
-        const inP = takeSub(x.slot); if (!inP) break;
+        const inP = takeSub(x.slot, x.p); if (!inP) break;
         x.off = m;
         roster.push({ slot: x.slot, name: inP.name, rating: Math.max(60, inP.rating - fitCost(x.slot, inP)), p: inP, line: x.line, on: m, off: 95, start: 0 });
         subs.push([m, inP.name, x.name]);
