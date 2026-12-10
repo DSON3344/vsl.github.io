@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = 'faabff7d02';
+const VES_BUILD = '6b9d450dd4';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -5907,15 +5907,18 @@ function awardChips(pid, uid) {
   const H = playerHonours(pid, uid);
   // 荣誉显示规则：拿过金球就不写排名；不列金球亚军 / 季军；亚军类只在没有任何冠军时才列
   const wid = WL && pid != null ? WL.byPid[pid] : null, WH = wid != null ? wlCareer(wid) : null;
-  const ind = H.ind.filter(x => !/^金球奖(亚|季)军$/.test(x[0]));
+  if (!WL && typeof loadWL === 'function') { try { loadWL(); } catch (e) { } }
+  /* 威联赛时代（W01–W50）的荣誉也列进来（2026-12-10）：W 季记成 w - 50（≤ 0），标签显示 Wxx */
+  const WI = WH ? WH.hon.filter(([k]) => !/冠军$|亚军$/.test(k)).map(([k, w]) => [k, w - 50]) : [], WT = WH ? WH.hon.filter(([k]) => /冠军$|亚军$/.test(k)).map(([k, w]) => [k, w - 50]) : [];
+  const ind = H.ind.concat(WI).filter(x => !/^金球奖(亚|季)军$/.test(x[0]));
   const hasBallon = ind.some(x => x[0] === '金球奖') || (WH && WH.hon.some(x => x[0] === '金球奖'));
   const hasChamp = H.team.some(x => /冠军$/.test(x[0])) || (WH && WH.hon.some(x => /冠军$/.test(x[0])));
-  const team = H.team.filter(x => !/亚军$/.test(x[0]) || !hasChamp);
+  const team = H.team.concat(WT).filter(x => !/亚军$/.test(x[0]) || !hasChamp);
   const group = l => { const by = {}; l.forEach(([k, s, t]) => (by[k] = by[k] || []).push([s, t])); return by; };
-  const chip = (k, L, gold) => `<span class="chip ${gold ? 'gold' : ''}" title="${L.map(([s, t]) => SN(s) + (t ? ' ' + t : '')).join('、')}">${esc(k)}${L.length > 1 ? ' ×' + L.length : ''} <span class="dim" style="font-size:10.5px">${L.map(([s]) => SN(s)).join(' ')}</span></span>`;
+  const chip = (k, L, gold) => { L = L.slice().sort((a, b) => a[0] - b[0]); return `<span class="chip ${gold ? 'gold' : ''}" title="${L.map(([s, t]) => kLabel(s) + (t ? ' ' + t : '')).join('、')}">${esc(k)}${L.length > 1 ? ' ×' + L.length : ''} <span class="dim" style="font-size:10.5px">${L.map(([s]) => kLabel(s)).join(' ')}</span></span>`; };
   const bi = group(ind), bt = group(team);
-  const oi = ['金球奖', '世界足球先生', '全联盟金靴', '全联盟助攻王', '威超最佳球员', '世联赛 MVP', '全联冠 MVP', '全联杯 MVP', '世俱杯 MVP', '全协联 MVP', '亚联冠 MVP', '威联赛杯 MVP', '社区杯 MVP', '超级杯 MVP', '最佳进球', '铁卫奖', '威超金靴', '威超助攻王', '威超金手套', '金童奖', '年度最佳阵容'];
-  const ot = ['威超冠军', '世联赛冠军', '全联冠冠军', '世俱杯冠军', '全联杯冠军', '全协联冠军', '亚联冠冠军', '威联赛杯冠军', '社区杯冠军', '超级杯冠军', '威超亚军', '世联赛亚军', '全联冠亚军'];
+  const oi = ['金球奖', '世界足球先生', '全联盟金靴', '全联盟助攻王', '威超最佳球员', '世联赛 MVP', '全联冠 MVP', '全联杯 MVP', '世俱杯 MVP', '全协联 MVP', '亚联冠 MVP', '威联赛杯 MVP', '社区杯 MVP', '超级杯 MVP', '最佳进球', '铁卫奖', '威超金靴', '威超助攻王', '威超金手套', '金童奖', '年度最佳阵容', '威联赛 MVP', '威联赛金靴', '威联赛助攻王', '威联赛金手套'];
+  const ot = ['威超冠军', '威联赛冠军', '世联赛冠军', '全联冠冠军', '世俱杯冠军', '全联杯冠军', '全协联冠军', '亚联冠冠军', '威联赛杯冠军', '社区杯冠军', '超级杯冠军', '威超亚军', '世联赛亚军', '全联冠亚军'];
   let best = H.best ? { rk: H.best.rk, lab: H.best.s.map(SN).join(' ') } : null;
   if (WH && WH.best && (!best || WH.best.rk < best.rk)) best = { rk: WH.best.rk, lab: WN(WH.best.w) };
   const ballon = !hasBallon && best ? `<span class="chip">金球奖最高排名：第 ${best.rk} 名 <span class="dim" style="font-size:10.5px">${best.lab}</span></span>` : '';
@@ -5928,7 +5931,7 @@ function awardChips(pid, uid) {
   const natL = Object.keys(bn).sort((x, y) => rk(x) - rk(y)).map(k => chip(k, bn[k], /冠军$/.test(k) && !isU(k))).join('') + Object.keys(bni).map(k => chip(k, bni[k], false)).join('');
   if (!indL && !teamL && !ballon && !natL) return '';
   const nT = team.filter(x => /冠军$/.test(x[0])).length, nN = nHon.filter(x => /冠军$/.test(x[0])).length;
-  return `<div><div class="eyebrow" style="margin-bottom:8px">${pid != null || (uid && /^[HKA]\|/.test(uid)) ? '个人与团队荣誉（S01 起）' : '个人与团队荣誉'} · 个人 ${ind.length} 项 · 团队冠军 ${nT} 座${nN ? ` · 国家队冠军 ${nN} 座` : ''}</div>
+  return `<div><div class="eyebrow" style="margin-bottom:8px">${pid != null || (uid && /^[HKA]\|/.test(uid)) ? '个人与团队荣誉${WH && WH.hon.length ? "（含威联赛时代）" : "（S01 起）"}' : '个人与团队荣誉'} · 个人 ${ind.length} 项 · 团队冠军 ${nT} 座${nN ? ` · 国家队冠军 ${nN} 座` : ''}</div>
     <div class="note" style="margin:0 0 4px">个人荣誉</div><div class="btns" style="gap:6px">${ballon}${indL || (ballon ? '' : '<span class="dim" style="font-size:12px">暂无个人奖项</span>')}</div>
     <div class="note" style="margin:8px 0 4px">团队荣誉（效力球队当季夺得）</div><div class="btns" style="gap:6px">${teamL || '<span class="dim" style="font-size:12px">暂无团队荣誉</span>'}</div>
     <div class="note" style="margin:8px 0 4px">国家队荣誉${NH.nat ? `（${esc(NH.nat)}）` : ''}</div><div class="btns" style="gap:6px">${natL || '<span class="dim" style="font-size:12px">暂无国家队荣誉</span>'}</div></div>`;
