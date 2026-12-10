@@ -3836,7 +3836,7 @@ const WL_MK = `<sup class="mono" style="margin-left:4px;font-size:10px;color:var
 const ZONE_LEGEND = `<div class="legend"><span style="--c:var(--z1)">全联冠</span><span style="--c:var(--z2)">全联杯</span><span style="--c:var(--z3)">全协联</span><span style="--c:var(--zr)">降级</span></div>`;
 
 /* ---------- Router ---------- */
-const VIEWS = ['overview', 'league', 'table', 'stats', 'match', 'teams', 'players', 'transfers', 'cups', 'awards', 'ext', 'u21', 'u18', 'xi', 'history', 'wl', 'pyr', 'intl', 'nat', 'xclub', 'rank', 'cmp', 'review'];
+const VIEWS = ['overview', 'records', 'league', 'table', 'stats', 'match', 'teams', 'players', 'transfers', 'cups', 'awards', 'ext', 'u21', 'u18', 'xi', 'history', 'wl', 'pyr', 'intl', 'nat', 'xclub', 'rank', 'cmp', 'review'];
 let view = 'overview', viewArg = null;
 const navState = () => ({ v: view, a: viewArg ?? null, ts: view === 'teams' ? (teamSel || null) : null });
 function go(v, arg = null, push = true) {
