@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '03b3f22ae1';
+const VES_BUILD = 'd46ac6856a';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -8367,7 +8367,7 @@ function wlFit() { if (WLFIT) return WLFIT; const acc = {}; WL.S.forEach(S2 => S
   /* 强队整体评分偏高：每季每队的平均超额扣掉一半，免得冠军队人人巅峰虚高 */
   const tm = {}; WL.S.forEach(S2 => S2.rows.forEach(r => { if (r.apps < 10 || !r.avg) return; const [a, b] = WLFIT[(wlP(r.id) || {}).line || 'MF'] || [6.6, 0.03], k = S2.w + '|' + r.team, T = tm[k] = tm[k] || [0, 0]; T[0] += r.avg - (a + b * r.rt); T[1]++; }));
   WLFIT.tm = {}; Object.entries(tm).forEach(([k, [x, n]]) => WLFIT.tm[k] = x / n); return WLFIT; }
-function wlSeasonEst(r, line, w0) { const F = wlFit(), [a, b] = (F[line] || [6.6, 0.03]), apps = r.apps + (r.capps || 0); let est = r.rt; /* rt 解码时已换算成 S 刻度 */ if (apps >= 10 && r.avg) { const res = r.avg - (a + b * r.rt) - 0.5 * ((F.tm || {})[w0 + '|' + r.team] || 0), w = Math.min(1, apps / 30); est += Math.max(-4, Math.min(5, res * 6 * w)); } return est; }
+function wlSeasonEst(r, line, w0) { const F = wlFit(), [a, b] = (F[line] || [6.6, 0.03]), apps = r.apps + (r.capps || 0); let est = r.rt; /* rt 解码时已换算成 S 刻度 */ if (apps >= 10 && r.avg) { const res = r.avg - (a + b * r.rt) - 0.5 * ((F.tm || {})[w0 + '|' + r.team] || 0), w = Math.min(1, apps / 30); est += Math.max(-4, Math.min(5, res * 6 * w)); } return Math.min(RMAX, est); }
 function wlPeakOf(wlId) { if (!WL || wlId == null) return 0; const P2 = wlP(wlId), L = WL.car[wlId] || []; let m = 0; L.forEach(([w, r]) => { if (r.apps + (r.capps || 0) < 5) return; m = Math.max(m, wlSeasonEst(r, (P2 && P2.line) || 'MF', w)); }); return m ? Math.min(98, Math.round(m)) : 0; }
 function legendPeak(o) { if (o.pid != null) { const EA = edAll(), E = EA[PID_UID[o.pid] || ''] || EA['H|' + o.pid]; if (E && E.ret && E.peak) return E.peak; } /* 你手动改过的巅峰优先 */ const SP = sPeaks(), s = o.pid != null ? SP['p' + o.pid] : SP['n' + o.name], wid = o.wl != null ? o.wl : o.pid != null && WL && WL.byPid ? WL.byPid[o.pid] : null;
   const pk = Math.max(s ? s.r : 0, wlPeakOf(wid)); return pk || (o.pid != null ? peakCache(o.pid) || 0 : o.wpk || 0); }
@@ -11204,8 +11204,8 @@ function scrWlFix(W) { if (!nm4() || !W || !W.byPid) return; Object.entries(W.by
 const WL_CUPS = ['全联冠', '全联杯', '全协联', '世俱杯', '超级杯', '亚联冠', '威联赛杯', '社区杯']; /* W 时代没有世联赛（2026-12-04 补录：全协联、世俱杯、超级杯、亚联冠和海外联赛） */
 const WN = w => 'W' + String(w).padStart(2, '0');
 /* W 赛季能力换算成 S 赛季的刻度（2026-12-10 依 DSON）：用 W50 → S01 同一批球员（约 500 人）对照出来，
-   76 以下大致只差 1 分，往上越高压得越多（W90 ≈ S83），90 以上的顶级球星压得少一点（W98 ≈ S90） */
-const wlR = rt => !(rt > 0) ? rt : Math.round(rt <= 76 ? rt - 1 : rt <= 90 ? 75 + (rt - 76) * 0.55 : 82.7 + (rt - 90) * 0.9);
+   76 以下大致只差 1 分，76–86 压到 S75–81；86 以上的历史级球星保留统治力（2026-12-10 依 DSON 调高：W94 ≈ S90、W98 ≈ S95，即 S 刻度的顶） */
+const wlR = rt => !(rt > 0) ? rt : Math.round(Math.min(RMAX, rt <= 76 ? rt - 1 : rt <= 86 ? 75 + (rt - 76) * 0.6 : 81 + (rt - 86) * 14 / 12));
 function wlDecode(D) {
   const p36 = x => parseInt(x, 36);
   const pl = D.pl.map(([name, nat, pos, born, pid, peak, tag], id) => ({ id, name, nat, pos, born, pid, peak: wlR(peak), tag: tag || '', line: ENGINE.LINE(pos) }));
