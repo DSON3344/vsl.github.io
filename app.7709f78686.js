@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '00706a8961';
+const VES_BUILD = '4b59436e87';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -2917,7 +2917,7 @@ function xuGraduate(c, line, s) { if (s < XU_GRAD_S0 || !EXT_CLUB[c]) return nul
    各联赛其他球队按联赛整体梯队托底：星煌 = 威超平均、鹰超 / 犀甲 −2、壹甲 / 得甲 / 阀甲 −3.5、列国 −5.5、西亚 / 东海 −7 */
 function xbOn(s) { return !!(typeof S !== 'undefined' && S && S.xb && s >= S.xb); }
 function xbRef(s) { let R = 85.5, A = 82; try { const v = Object.keys(TD).map(t => xiAvgAt(t, s - 1)).filter(x => x != null).sort((a, b) => b - a); if (v.length >= 8) { R = v.slice(0, 4).reduce((a, b) => a + b, 0) / 4; A = v.slice(0, 20).reduce((a, b) => a + b, 0) / Math.min(20, v.length); } } catch (e) { } return { R, A }; }
-function xbTarget(c, s, ref) { const X = EXT_CLUB[c]; if (!X || X.lo) return null; const L = LEAGUE_OF[c], sh = L && L.short; if (XT_OF[c] != null) return { t: ref.R + 1 - XT_OF[c] * 2, head: 1 }; if (sh == null || XL_OFF[sh] == null) return null; return { t: ref.A + XL_OFF[sh] - (bal2On(s) ? 0.8 : 2.5), head: 0 }; } /* S.bal2 起：各联赛中游也补到接近联赛梯队的目标线 */
+function xbTarget(c, s, ref) { const X = EXT_CLUB[c]; if (!X || X.lo) return null; const L = LEAGUE_OF[c], sh = L && L.short; if (XT_OF[c] != null) return { t: ref.R + (bal2On(s) ? 0.5 : 1) - XT_OF[c] * 2, head: 1 }; if (sh == null || XL_OFF[sh] == null) return null; return { t: ref.A + XL_OFF[sh] - (bal2On(s) ? 0.8 : 2.5), head: 0 }; } /* S.bal2 起：各联赛中游也补到接近联赛梯队的目标线 */
 /* 虚实结合（2026-12-11 依 DSON，新档 S01–S18 真实名单时期）：名单照真实球员，但整队能力按梯队目标往上加（全队同加，最多 +12），
    豪门照 T0–T2.5 的目标、其他球队照所属联赛的整体梯队托底；本来就够强的球队不动 */
 function xrbOn(s) { return xbOn(s) && s <= 18; }
@@ -6664,7 +6664,7 @@ function xcoBuild() { if (XCO && XCO.k === (S && S.xb) + '|' + SEASON) return XC
   return (XCO = R); } /* 整份算完才存（载入初期有些资料还没准备好，算到一半出错就不留半成品） */
 function xcoAt(c, s) { try { if (!xbOn(s)) return null; const B = xcoBuild(); return (B.at[s] || {})[c] || null; } catch (e) { return null; } }
 /* 主帅对外赛区球队实力的加成：名帅 +2.2～+3.4，一般主帅 −0.6～+0.6 */
-function xcoBonus(c, s) { const o = xcoAt(c, s); return o ? (o.elite ? 1.6 + (o.ab - 90) * 0.3 : (o.ab - 80) * 0.1) : 0; }
+function xcoBonus(c, s) { const o = xcoAt(c, s); return o ? (o.elite ? (bal2On(s) ? 1.0 + (o.ab - 90) * 0.2 : 1.6 + (o.ab - 90) * 0.3) : (o.ab - 80) * (bal2On(s) ? 0.08 : 0.1)) : 0; } /* S.bal2 起名帅加成收一点（+1.2～+2.2）：体检时星煌豪门带着名帅包办了太多洲际冠军 */
 const ELITE_UP = { 'N|范德哈特': { rep: 94, infl: 92 }, 'N|马绍尔': { rep: 93, infl: 90 } };
 const eliteFrom = () => (S && S.eliteFrom) || 1e9;
 const eliteOn = (C, s) => !!(C && C.elite && s >= eliteFrom());
@@ -8175,7 +8175,7 @@ function transHistPanel(t) { const seen = new Set(), L = TRANSFERS.filter(x => (
 /* ---------- 争冠平衡：卫冕冠军的压力、长年无冠强队的渴望（威超；从老板功能生效那季起） ----------
    上季冠军 −1%（连冠两季以上 −1.6%）：对手更针对、更衣室满足；近三季前四但没夺冠的 +0.6%。只是轻微倾斜，冠军还是靠实力。 */
 function titleMood(t) { if (!ownOn(SEASON) || SEASON < 2) return 0; const champ = s => { const A = (S.archive || []).find(x => x.s === s); return A ? A.table[0].team : null; };
-  if (champ(SEASON - 1) === t) { if (bal2On(SEASON)) return champ(SEASON - 2) === t ? (champ(SEASON - 3) === t ? -1.8 : -0.4) : 0.4; return champ(SEASON - 2) === t ? -1.6 : -1; } /* S.bal2 起：卫冕冠军带着信心（+0.4%），冲三连冠只是轻微压力，三连冠之后压力才大：偶尔会出现王朝 */
+  if (champ(SEASON - 1) === t) { if (bal2On(SEASON)) return champ(SEASON - 2) === t ? (champ(SEASON - 3) === t ? -1.8 : 0) : 0.8; return champ(SEASON - 2) === t ? -1.6 : -1; } /* S.bal2 起：卫冕冠军带着信心（+0.4%），冲三连冠只是轻微压力，三连冠之后压力才大：偶尔会出现王朝 */
   let top4 = 0, won = false; for (let s = SEASON - 3; s < SEASON; s++) { const A = (S.archive || []).find(x => x.s === s); if (!A) continue; const k = A.table.findIndex(r => r.team === t); if (k === 0) won = true; if (k >= 0 && k <= 3) top4++; } return !won && top4 >= 2 ? 0.6 : 0; }
 /* ---------- S01 季前转会：S01 之前没有夏窗，开季前让各队按需要和预算补强一次（只做一次，结果存进进度） ---------- */
 function preseasonGen() { if (!S || SEASON !== 1 || S.pre1 || playedRounds() > 0 || !nm2()) return false; const F = finState(), taken = new Set(), deals = [];
