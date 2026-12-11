@@ -219,7 +219,7 @@ const DEF_NATDIR = () => { const RG = { 东亚: ['韩国', '日本', '中国'], 
 function newSeason() {
   const teams = HIST.s1.slice();
   const fx = ENGINE.fixtures(teams.slice().sort(() => Math.random() - .5)).map(r => r.map(m => ({ ...m, c: null, r: null })));
-  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, xr2: 1, fr2: 1, xrf: 1, xq: 1, aw3: 1, xa: 1, xb: 1, t2rot: 1, xeng: 1, s00: 1, eliteFrom: 1, cattrFrom: 1, lgx: 1, finx: 1, yth: 1, grd: 1, cfx: 1, bal: 1, lgp2: 1, gy: 1, asia: 1, rv: 1, cf2: 1, kg: -99, ps2: 1, kd: 1, inj2: 1, bz2: 1, tie: 1, kc2: 1, pr2: 1, xs2: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
+  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, xr2: 1, fr2: 1, xrf: 1, xq: 1, aw3: 1, xa: 1, xb: 1, bal2: 1, t2rot: 1, xeng: 1, s00: 1, eliteFrom: 1, cattrFrom: 1, lgx: 1, finx: 1, yth: 1, grd: 1, cfx: 1, bal: 1, lgp2: 1, gy: 1, asia: 1, rv: 1, cf2: 1, kg: -99, ps2: 1, kd: 1, inj2: 1, bz2: 1, tie: 1, kc2: 1, pr2: 1, xs2: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
 }
 const DIRTY = new Set();
 // 本机存档：先按原样存；空间不够时改存压缩版（约原大小的 1/5），读档时自动解压
@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = 'a96cc5ee4b';
+const VES_BUILD = '00706a8961';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -1603,6 +1603,7 @@ const r2Base = (c, s) => { const X = EXT_CLUB[c]; let b = X && X.str || 72; if (
    海外豪门保护：每个窗口每支海外球队最多卖 1 人给威超；豪门队内能力前 5 的人多半不卖。
    海外联赛照现实看国籍（只管新进的人，已在队上的不强制卖）：犀甲非欧盟 ≤3、阀甲非欧盟 ≤4、壹甲每窗新签非欧盟 ≤2、得甲至少 12 名德国籍、鹰超至少 8 名本土（英格兰 / 威尔士） */
 /* 奖项重新调整（2026-12-10 依 DSON，S.aw3 起的赛季）：金球奖不再给威超球员主场加成、个人数据比重提高；世界足球先生更看个人数据；金童奖全世界选、要有足够出场、门将要特别突出、不跟金手套重叠 */
+const bal2On = s => !!(typeof S !== 'undefined' && S && S.bal2 && s >= S.bal2); /* 2026-12-11 体检后的平衡调整（奖项分流、外赛区中游补强、允许偶尔的王朝） */
 const aw3On = s => !!(typeof S !== 'undefined' && S && S.aw3 && s >= S.aw3);
 const xaOn = s => !!(typeof S !== 'undefined' && S && S.xa && s >= S.xa);
 const xqOn = s => !!(typeof S !== 'undefined' && S && S.xq && s >= S.xq);
@@ -2172,6 +2173,7 @@ function applyGrowth() {
   try { if (S && S.xq == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.xq = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 外援名额，从下一个没开踢的赛季起 */
   try { if (S && S.xrf == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.xrf = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 外赛区卖人后补新援，从下一个没开踢的赛季起 */
   try { if (S && S.fr2 == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.fr2 = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 剧本赛季改真模拟，从下一个没开踢的赛季起 */
+  try { if (S && S.bal2 == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.bal2 = pr > 0 ? S.season + 1 : S.season; } } catch (e) { }
   try { if (S && S.xb == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.xb = pr > 0 ? S.season + 1 : S.season; if (pr === 0) { if (S.xsf && S.xsf.s === S.season) delete S.xsf; if (S.cstr && S.cstr.s === S.season) delete S.cstr; } } } catch (e) { } /* 外赛区梯队补强、外赛区主帅、名帅接班，从下一个没开踢的赛季起 */
   try { if (S && S.xa == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.xa = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 外赛区潜力新星，从下一个没开踢的赛季起 */
   try { if (S && S.xs2 == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.xs2 = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 外赛区实力只看名单（2026-12-08），从下一个没开踢的赛季起 */
@@ -2915,7 +2917,7 @@ function xuGraduate(c, line, s) { if (s < XU_GRAD_S0 || !EXT_CLUB[c]) return nul
    各联赛其他球队按联赛整体梯队托底：星煌 = 威超平均、鹰超 / 犀甲 −2、壹甲 / 得甲 / 阀甲 −3.5、列国 −5.5、西亚 / 东海 −7 */
 function xbOn(s) { return !!(typeof S !== 'undefined' && S && S.xb && s >= S.xb); }
 function xbRef(s) { let R = 85.5, A = 82; try { const v = Object.keys(TD).map(t => xiAvgAt(t, s - 1)).filter(x => x != null).sort((a, b) => b - a); if (v.length >= 8) { R = v.slice(0, 4).reduce((a, b) => a + b, 0) / 4; A = v.slice(0, 20).reduce((a, b) => a + b, 0) / Math.min(20, v.length); } } catch (e) { } return { R, A }; }
-function xbTarget(c, s, ref) { const X = EXT_CLUB[c]; if (!X || X.lo) return null; const L = LEAGUE_OF[c], sh = L && L.short; if (XT_OF[c] != null) return { t: ref.R + 1 - XT_OF[c] * 2, head: 1 }; if (sh == null || XL_OFF[sh] == null) return null; return { t: ref.A + XL_OFF[sh] - 2.5, head: 0 }; }
+function xbTarget(c, s, ref) { const X = EXT_CLUB[c]; if (!X || X.lo) return null; const L = LEAGUE_OF[c], sh = L && L.short; if (XT_OF[c] != null) return { t: ref.R + 1 - XT_OF[c] * 2, head: 1 }; if (sh == null || XL_OFF[sh] == null) return null; return { t: ref.A + XL_OFF[sh] - (bal2On(s) ? 0.8 : 2.5), head: 0 }; } /* S.bal2 起：各联赛中游也补到接近联赛梯队的目标线 */
 /* 虚实结合（2026-12-11 依 DSON，新档 S01–S18 真实名单时期）：名单照真实球员，但整队能力按梯队目标往上加（全队同加，最多 +12），
    豪门照 T0–T2.5 的目标、其他球队照所属联赛的整体梯队托底；本来就够强的球队不动 */
 function xrbOn(s) { return xbOn(s) && s <= 18; }
@@ -5808,7 +5810,7 @@ function awardsOf(s) {
   /* 位置换算：个人分是「评分 + 进球 + 助攻」，后卫、门将、中场天生吃亏。
      按本季威超各位置前 3 名的个人分和前锋前 3 名的差距，补回一部分：金球奖补得多（顶级中场偶尔能拿，后卫门将要历史级赛季才有机会），世界足球先生补得少（仍以攻击手为主） */
   const LINE_REF = (() => { const by = {}, ref = {}; rows.forEach(p => (by[p.line] = by[p.line] || []).push(bsc(p))); Object.entries(by).forEach(([l, v]) => { v.sort((a, b) => b - a); const t = v.slice(0, 3); ref[l] = t.reduce((a, b) => a + b, 0) / t.length; }); return ref; })();
-  const PK_B = { MF: 0.7, DF: 0.65, GK: 0.6 }, PK_W = { MF: 0.45, DF: 0.3, GK: 0.25 };
+  const PK_B = bal2On(s) ? { MF: 0.9, DF: 0.8, GK: 0.7 } : { MF: 0.7, DF: 0.65, GK: 0.6 }, PK_W = bal2On(s) ? { MF: 0.75, DF: 0.6, GK: 0.45 } : { MF: 0.45, DF: 0.3, GK: 0.25 }; /* S.bal2 起：中场、后卫、门将补得更多，不再几乎只有前锋拿奖 */
   const posAdj = (p, K) => { const f = LINE_REF.FW, r = LINE_REF[p.line]; return f != null && r != null && K[p.line] ? Math.max(0, f - r) * K[p.line] : 0; };
   /* 金球奖另看「冠军防线」：威超失球最少的球队，后卫和门将加分 */
   const bestDef = HS[s].table.slice().sort((a, b) => a.ga - b.ga)[0], bestDefT = bestDef && bestDef.team;
@@ -5819,7 +5821,7 @@ function awardsOf(s) {
   const rk = Object.fromEntries(HS[s].table.map((r, i) => [r.team, i + 1])), nT = HS[s].table.length;
   const lead = k => { const mx = Math.max(0, ...rows.map(p => p[k])); return mx > 0 ? mx : -1; }, gMax = lead('g'), aMax = lead('a'), mMax = lead('motm');
   const rkBonus = t => { const r = rk[t] || nT; return r === 1 ? 3 : r === 2 ? 1.8 : r === 3 ? 1.2 : r === 4 ? 0.8 : r > nT - 3 ? -1.5 : 0; };
-  const mvpSc = p => base(p) + rkBonus(p.team) + (p.g === gMax ? 1.5 : 0) + (p.a === aMax ? 1 : 0) + (p.motm === mMax ? 1 : 0);
+  const mvpSc = p => base(p) + rkBonus(p.team) + (p.g === gMax ? 1.5 : 0) + (p.a === aMax ? 1 : 0) + (p.motm === mMax ? 1 : 0) + (bal2On(s) ? posAdj(p, { MF: 0.6, DF: 0.5, GK: 0.4 }) * 0.5 : 0);
   const lgTags = p => { const r = rk[p.team], L = [r === 1 ? '威超冠军' : `威超第 ${r} 名`]; if (p.g === gMax) L.push('威超射手榜第一'); if (p.a === aMax) L.push('威超助攻榜第一'); if (p.motm === mMax) L.push('全场最佳次数最多'); return L; };
   const mvpVotes = voteShares(capTeam(pick(rows, mvpSc), 6, 2), mvpSc, 3).map(p => ({ ...p, _lg: lgTags(p), _rk: rk[p.team] }));
   const ext = extRowsFor(s).map(XR).filter(p => p.apps >= Math.min(20, (extSeason(LEAGUE_OF[p.team], s).days.length) * 0.55)).map(p => { const h = honOfP(p, !!extLeagueChamp[p.team]), x = extAw[p.uid]; if (x) { h.L.push(...x.L); h.sc += x.sc; } return { ...p, _sc: xAdj(bsc(p) + posAdj(p, PK_B), p.team) + h.sc, _hon: h.L, _honSc: h.sc, _maj: h.maj }; });
@@ -5830,7 +5832,8 @@ function awardsOf(s) {
   let ballon = rows.map(mkB).concat(ext).sort((a, b) => b._sc - a._sc);
   if (rvOn(s)) { /* 剧本之后威超球员也要争得到金球奖：星煌（场次少、数据容易虚高）的分数打九折，其他外赛区打 96 折，威超球员有主场联赛的知名度加成 */ ballon.forEach(p => { const lg = TD[p.team] ? null : (extLgAtM(p.team, s) || {}).short; if (TD[p.team]) p._sc += aw3On(s) ? 1.5 : 8; else p._sc = 60 + (p._sc - 60) * (lg === '星煌' ? 0.9 : aw3On(s) ? 1 : 0.96); }); ballon.sort((a, b) => b._sc - a._sc); }
   if (rvOn(s)) { /* 连续拿金球奖越多，评委越想换人：每多连一届扣分，连三届以上再多扣 */ const kk = p => p.pid != null ? 'p' + p.pid : 'u' + (p.uid || p.name); let chain = null, n = 0; for (let y = s - 1; y >= Math.max(1, s - 6); y--) { let B = null; try { B = awardsOf(y); } catch (e) { } const w = B && B.ballon && B.ballon[0]; if (!w) break; const k = kk(w); if (chain == null) chain = k; if (k !== chain) break; n++; }
-    if (chain && n) { ballon.forEach(p => { if (kk(p) === chain) p._sc -= 3 * n + (n >= 2 ? 3 : 0) + (n >= 3 ? 6 : 0); }); ballon.sort((a, b) => b._sc - a._sc); } try { window.__BSC = ballon.slice(0, 6).map(p => [p.name, p.team, Math.round(p._sc * 10) / 10]); } catch (e) { } }
+    if (chain && n) { ballon.forEach(p => { if (kk(p) === chain) p._sc -= 3 * n + (n >= 2 ? 3 : 0) + (n >= 3 ? 6 : 0); }); ballon.sort((a, b) => b._sc - a._sc); }
+    if (bal2On(s)) { /* S.bal2 起：近 4 季拿过的金球不连续也算（中间隔一季再拿也扣），避免一人长期霸榜 */ const W4 = {}; for (let y = s - 1; y >= Math.max(1, s - 4); y--) { let B = null; try { B = awardsOf(y); } catch (e) { } const w = B && B.ballon && B.ballon[0]; if (w) W4[kk(w)] = (W4[kk(w)] || 0) + 1; } ballon.forEach(p => { const c = W4[kk(p)] || 0; if (c >= 2) p._sc -= (c - 1) * 3; }); ballon.sort((a, b) => b._sc - a._sc); } try { window.__BSC = ballon.slice(0, 6).map(p => [p.name, p.team, Math.round(p._sc * 10) / 10]); } catch (e) { } }
   // 提名名单每队最多 3 人（世界足球先生 3 人、MVP 和铁卫奖 2 人），避免整队包揽；队内第二、三人的团队荣誉加成打折
   { const seen = {}; ballon.forEach(p => { const k = seen[p.team] = (seen[p.team] || 0) + 1; if (k > 1) p._sc -= (p._honSc || 0) * (k === 2 ? 0.25 : 0.4); }); ballon.sort((a, b) => b._sc - a._sc); }
   { const fp = loreAward('ballon', s), i = fp != null ? ballon.findIndex(p => p.pid === fp) : -1; if (i > 0) ballon.unshift(ballon.splice(i, 1)[0]); }
@@ -5853,7 +5856,8 @@ function awardsOf(s) {
   const wsc = p => p._w;
   /* 世界足球先生：同样看数据、场均评分、团队荣誉和个人荣誉，只是团队荣誉的分量比金球奖轻一些 */
   const mkW = p => { if (!TD[p.team]) { const h = honOfP(p, !!extLeagueChamp[p.team]), x = extAw[p.uid]; return { ...p, _w: xAdj(bsc(p) + posAdj(p, PK_W) + p.g * (aw3On(s) ? 0.45 : 0.25) + p.a * (aw3On(s) ? 0.25 : 0.15), p.team) + h.sc * (aw3On(s) ? 0.25 : 0.5) + (x ? x.sc : 0) - (h.maj ? 0 : aw3On(s) ? 1.5 : 4), _hon: h.L.concat(x ? x.L : []), _maj: h.maj }; } const h = honOfP(p, false), I = indiv(p); return { ...p, _w: bsc(p) + posAdj(p, PK_W) + p.g * (aw3On(s) ? 0.45 : 0.25) + p.a * (aw3On(s) ? 0.25 : 0.15) + h.sc * (aw3On(s) ? 0.25 : 0.5) + I.sc - (h.maj ? 0 : aw3On(s) ? 1.5 : 4), _hon: I.L.concat(h.L), _maj: h.maj }; };
-  const worldPool = rows.map(mkW).concat(extRowsFor(s).map(XR).filter(p => p.apps >= 20).map(mkW));
+  const worldPool0 = rows.map(mkW).concat(extRowsFor(s).map(XR).filter(p => p.apps >= 20).map(mkW)), bw = ballonVotes[0], same = p => bw && (p.pid != null ? p.pid === bw.pid : p.uid === bw.uid && p.name === bw.name);
+  const worldPool = bal2On(s) ? worldPool0.map(p => ({ ...p, _w: p._w - p.g * 0.2 - p.a * 0.05 + (p.avg || 0) * 2 - (same(p) ? 2.5 : 0) })) : worldPool0; /* S.bal2 起：世界足球先生更看场均表现、少看进球，金球得主再扣一点，两个奖不再几乎同一人 */
   const worldVotes = needMaj(capTeam(pick(worldPool, wsc), 12, 3), wsc, 3), world = worldVotes[0] || null;
   [ballonVotes, mvpVotes, defVotes, worldVotes].forEach(L => L.forEach(p => { if (!p._all) p._all = allComps(s, p); if (!p._hon) p._hon = honOfP(p, !TD[p.team] && !!extLeagueChamp[p.team]).L; }));
   const boot = pick((HPS[s] || []), p => p.g * 1000 - p.apps)[0];
@@ -8171,7 +8175,7 @@ function transHistPanel(t) { const seen = new Set(), L = TRANSFERS.filter(x => (
 /* ---------- 争冠平衡：卫冕冠军的压力、长年无冠强队的渴望（威超；从老板功能生效那季起） ----------
    上季冠军 −1%（连冠两季以上 −1.6%）：对手更针对、更衣室满足；近三季前四但没夺冠的 +0.6%。只是轻微倾斜，冠军还是靠实力。 */
 function titleMood(t) { if (!ownOn(SEASON) || SEASON < 2) return 0; const champ = s => { const A = (S.archive || []).find(x => x.s === s); return A ? A.table[0].team : null; };
-  if (champ(SEASON - 1) === t) return champ(SEASON - 2) === t ? -1.6 : -1;
+  if (champ(SEASON - 1) === t) { if (bal2On(SEASON)) return champ(SEASON - 2) === t ? (champ(SEASON - 3) === t ? -1.8 : -0.4) : 0.4; return champ(SEASON - 2) === t ? -1.6 : -1; } /* S.bal2 起：卫冕冠军带着信心（+0.4%），冲三连冠只是轻微压力，三连冠之后压力才大：偶尔会出现王朝 */
   let top4 = 0, won = false; for (let s = SEASON - 3; s < SEASON; s++) { const A = (S.archive || []).find(x => x.s === s); if (!A) continue; const k = A.table.findIndex(r => r.team === t); if (k === 0) won = true; if (k >= 0 && k <= 3) top4++; } return !won && top4 >= 2 ? 0.6 : 0; }
 /* ---------- S01 季前转会：S01 之前没有夏窗，开季前让各队按需要和预算补强一次（只做一次，结果存进进度） ---------- */
 function preseasonGen() { if (!S || SEASON !== 1 || S.pre1 || playedRounds() > 0 || !nm2()) return false; const F = finState(), taken = new Set(), deals = [];
@@ -9876,6 +9880,7 @@ function xqOfferOk(MK, p, t, to, C) { const s = C && C.s != null ? C.s : SEASON;
       if ((S.teams || []).includes(to) && (PDB[to] || []).filter(q => vesForeign(q, s + 1)).length + L.length >= XQ.squad) return false;
       if (MK.offers.some(o => live(o) && o.from === t && TD[o.to] && o.uid !== p.uid)) return false;
       const X = EXT_CLUB[t], big = (xr2On() && EXT_R2.clubs[t]) || (X && X.str >= 82); if (big) { const top = (FDB[t] || []).slice().sort((a, b) => (C.ratN ? C.ratN(b) - C.ratN(a) : b.rating - a.rating)).slice(0, 5); if (top.includes(p) && ghash('xqk|' + p.uid + '|' + s) > 0.12) return false; } }
+    if (bal2On(s) && TD[t] && (S.teams || []).includes(t)) { /* S.bal2 起：刚夺冠的球队留住核心（队内能力前 6），大多数报价直接拒绝，冠军班底才有机会延续成王朝 */ const A = (S.archive || []).find(x => x.s === s) || (S.archive || []).find(x => x.s === s - 1); if (A && A.table && A.table[0].team === t) { const top = (PDB[t] || []).slice().sort((a, b) => b.rating - a.rating).slice(0, 6); if (top.includes(p) && ghash('dyn|' + p.uid + '|' + s) > 0.15) return false; } }
     if (TD[t] && TD[to] && (S.teams || []).includes(to) && vesForeign(p, s + 1)) { /* 威超球队之间买卖外援：买方的一线队外援也不能超过 7 人 */
       const inc = MK.offers.filter(o => live(o) && o.to === to && o.uid !== p.uid && String(o.uid || '').startsWith('X|')).length; if ((PDB[to] || []).filter(q => vesForeign(q, s + 1)).length + inc >= XQ.squad) return false; }
     if (TD[t] && EXT_CLUB[to] && !TD[to]) { /* 威超 → 海外：买方的国籍名额 */
