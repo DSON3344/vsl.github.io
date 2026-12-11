@@ -6510,7 +6510,8 @@ function awardsOf(s) {
     const ysc = p => base(p) + p.g * 0.5 + p.a * 0.35 - (p.line === 'GK' ? 6 : 0), okGK = p => p.line !== 'GK' || ((p.avg || 0) >= 7.3 && !(glove && akey(glove) === akey(p)));
     const V = (HPS[s] || []).filter(p => { const a = ageAtSeason(p.pid, s); return a != null && a <= 21 && p.apps >= 25 && (p.starts ?? p.apps) >= 18 && !prevY.has(akey(p)) && okGK(p); }).map(p => ({ p, v: ysc(p) }));
     let X2 = []; try { const IX = new Map(EXTP.map(q => [q.uid, q])), ag = p => { const q = IX.get(p.uid); try { return q ? pAge(q, s) : 99; } catch (e) { return 99; } }; X2 = extRowsFor(s).filter(p => ag(p) <= 21 && p.apps >= 25 && !prevY.has(akey(p)) && okGK(p)).map(p => ({ p, v: xAdj(lgN(p) + p.g * 0.5 + p.a * 0.35 - (p.line === 'GK' ? 6 : 0), p.team) })); } catch (e) { }
-    const best = V.concat(X2).sort((a, b) => b.v - a.v)[0]; young = best ? best.p : null; }
+    const bw0 = ballon[0], notB = x => !(bal2On(s) && bw0 && akey(bw0) === akey(x.p)); /* S.bal2 起：已经拿了金球的年轻人不再同时拿金童奖，留给下一位 */
+    const best = V.concat(X2).filter(notB).sort((a, b) => b.v - a.v)[0]; young = best ? best.p : null; }
   const xi = xiCalc(s, rows);
   let R = { ballon, ballonVotes, mvp, mvpVotes, goal, def, defVotes, world, worldVotes, boot, assist, glove, young, xi, xiV: XI_V };
   { const FX = fixOf(s); if (FX) { const aw = FX.aw || {}, pool = rows.concat(ballonVotes, worldVotes); /* 内定的个人奖项 */

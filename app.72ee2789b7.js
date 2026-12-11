@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '4b59436e87';
+const VES_BUILD = '796efe966a';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -5870,7 +5870,8 @@ function awardsOf(s) {
     const ysc = p => base(p) + p.g * 0.5 + p.a * 0.35 - (p.line === 'GK' ? 6 : 0), okGK = p => p.line !== 'GK' || ((p.avg || 0) >= 7.3 && !(glove && akey(glove) === akey(p)));
     const V = (HPS[s] || []).filter(p => { const a = ageAtSeason(p.pid, s); return a != null && a <= 21 && p.apps >= 25 && (p.starts ?? p.apps) >= 18 && !prevY.has(akey(p)) && okGK(p); }).map(p => ({ p, v: ysc(p) }));
     let X2 = []; try { const IX = new Map(EXTP.map(q => [q.uid, q])), ag = p => { const q = IX.get(p.uid); try { return q ? pAge(q, s) : 99; } catch (e) { return 99; } }; X2 = extRowsFor(s).filter(p => ag(p) <= 21 && p.apps >= 25 && !prevY.has(akey(p)) && okGK(p)).map(p => ({ p, v: xAdj(lgN(p) + p.g * 0.5 + p.a * 0.35 - (p.line === 'GK' ? 6 : 0), p.team) })); } catch (e) { }
-    const best = V.concat(X2).sort((a, b) => b.v - a.v)[0]; young = best ? best.p : null; }
+    const bw0 = ballon[0], notB = x => !(bal2On(s) && bw0 && akey(bw0) === akey(x.p)); /* S.bal2 起：已经拿了金球的年轻人不再同时拿金童奖，留给下一位 */
+    const best = V.concat(X2).filter(notB).sort((a, b) => b.v - a.v)[0]; young = best ? best.p : null; }
   const xi = xiCalc(s, rows);
   let R = { ballon, ballonVotes, mvp, mvpVotes, goal, def, defVotes, world, worldVotes, boot, assist, glove, young, xi, xiV: XI_V };
   { const FX = fixOf(s); if (FX) { const aw = FX.aw || {}, pool = rows.concat(ballonVotes, worldVotes); /* 内定的个人奖项 */
