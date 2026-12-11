@@ -2361,7 +2361,7 @@ function extRow(p, s) {
   const club = clubAt(p, s); if (!club || TD[club] || !EXT_CLUB[club]) return null;
   if (RET_S[p.uid] != null && s > RET_S[p.uid]) return null;
   const a = pAge(p, s); if (a < 17) return null;
-  const r = s >= p.s0 ? growthOf(p).at(a) : growthOf(p).past(a), str = EXT_CLUB[club].str;
+  const r = Math.min(RMAX, (s >= p.s0 ? growthOf(p).at(a) : growthOf(p).past(a)) + xrbOf(club, s)), str = EXT_CLUB[club].str;
   const rnd = seeded('xr|' + p.uid + '|' + s), line = ENGINE.LINE(p.pos);
   const starter = r >= str - 4 || rnd() < 0.25;
   const apps = starter ? 27 + Math.floor(rnd() * 12) : 5 + Math.floor(rnd() * 18), starts = starter ? apps - Math.floor(rnd() * 4) : Math.floor(apps * 0.35);
@@ -3557,7 +3557,9 @@ function xrbOn(s) { return xbOn(s) && s <= 18; }
 function xrbApply(M, s) { if (!xrbOn(s)) return; const ref = xbRef(s); Object.keys(M).forEach(c => { const T = xbTarget(c, s, ref); if (!T) return; const L = M[c] || []; if (!L.length) return;
   const srt = L.slice().sort((a, b) => b.r - a.r), used = new Set(), xi = []; [['GK', 1], ['DF', 4], ['MF', 3], ['FW', 3]].forEach(([ln, n]) => srt.filter(x => !used.has(x) && x.line === ln).slice(0, n).forEach(x => { used.add(x); xi.push(x.r); })); srt.forEach(x => { if (xi.length < 11 && !used.has(x) && x.line !== 'GK') { used.add(x); xi.push(x.r); } }); while (xi.length < 11) xi.push(60);
   const bn = srt.filter(x => !used.has(x)).slice(0, 7).map(x => x.r); while (bn.length < 7) bn.push(60); const av = a => a.reduce((x, y) => x + y, 0) / a.length, raw = av(xi) * 0.8 + av(bn) * 0.2, b = Math.max(0, Math.min(12, T.t - raw));
-  if (b < 0.3) return; L.forEach(x => { x.r = Math.round(Math.min(RMAX, x.r + b)); x.rb = Math.round(b); }); }); }
+  if (b < 0.3) return; L.forEach(x => { x.r = Math.round(Math.min(RMAX, x.r + b)); x.rb = Math.round(b); }); if (s <= SEASON) { S.xrb = S.xrb || {}; (S.xrb[s] = S.xrb[s] || {})[c] = Math.round(b * 10) / 10; } }); }
+/* 某队某季的加分（存在进度里，球员个人页、成长曲线、外赛区数据跟名单上的能力一致） */
+function xrbOf(c, s) { return xrbOn(s) && S && S.xrb && S.xrb[s] && S.xrb[s][c] || 0; }
 function xbStr(c, s) { const L = (FDB[c] || []).filter(p => p && !(RET_S[p.uid] != null && RET_S[p.uid] < s)).map(p => { let r = p.rating; try { r = growthOf(p).at(pAge(p, s)); } catch (e) { } return { p, r, ln: ENGINE.LINE(p.pos) }; }).sort((a, b) => b.r - a.r); const used = new Set(), xi = [];
   [['GK', 1], ['DF', 4], ['MF', 3], ['FW', 3]].forEach(([ln, n]) => L.filter(x => !used.has(x) && x.ln === ln).slice(0, n).forEach(x => { used.add(x); xi.push(x); })); L.forEach(x => { if (xi.length < 11 && !used.has(x) && x.ln !== 'GK') { used.add(x); xi.push(x); } });
   const r = xi.map(x => x.r); while (r.length < 11) r.push(60); const b = L.filter(x => !used.has(x)).slice(0, 7).map(x => x.r); while (b.length < 7) b.push(60); const av = a => a.reduce((x, y) => x + y, 0) / a.length; return { v: av(r) * 0.8 + av(b) * 0.2, xi, L }; }
@@ -9573,7 +9575,7 @@ function seasonRatings(pid) { const m = {}; SEASONS.forEach(s => Object.values(H
 /* 某名球员在第 s 季的能力（跟名单 / 生涯走向用的同一个数）：威超存档名单 → 外赛区档案 → null */
 function abilityAt(pid, uid, s) { const us = new Set([uid].concat(pid != null ? Object.entries(UIDPID).filter(([, q]) => q === pid).map(([u]) => u).concat(PID_UID[pid] || [], 'H|' + pid) : []).filter(Boolean));
   const A = (S.archive || []).find(x => x.s === s); if (A && A.sq) for (const L of Object.values(A.sq)) { const x = L.find(r => us.has(r[0])); if (x && Number.isFinite(x[5])) return x[5]; }
-  try { const v = vesAbroad().find(q => us.has(q.uid) || (pid != null && q.pid === pid)); if (v) { const c = clubAt(v, s); if (c && EXT_CLUB[c] && !TD[c]) { if (v.kid) return Math.round(kidRating(v.kid, s)); const a = pAge(v, s); return Math.round(s >= v.s0 ? growthOf(v).at(a) : growthOf(v).past(a)); } } } catch (e) { }
+  try { const v = vesAbroad().find(q => us.has(q.uid) || (pid != null && q.pid === pid)); if (v) { const c = clubAt(v, s); if (c && EXT_CLUB[c] && !TD[c]) { if (v.kid) return Math.round(kidRating(v.kid, s)); const a = pAge(v, s); return Math.round(Math.min(RMAX, (s >= v.s0 ? growthOf(v).at(a) : growthOf(v).past(a)) + xrbOf(c, s))); } } } catch (e) { }
   return null; }
 /* 球员各季能力（威联赛时代 + 威超存档 + 外赛区 + 本季）：成长曲线、生涯中位数 / 巅峰都用这一份 */
 function careerPts(pid, p, wid) {
@@ -9601,10 +9603,10 @@ function growthHTML(pid, p, wid) {
   const pts = careerPts(pid, p, wid).filter(x => x.k !== 'now'), lab = s => s <= 0 ? WN(s + 50) : SN(s), hasWL = pts.some(q => q.k === 'wl');
   let pot = null, future = [];
   if (p && typeof p.rating === 'number') {
-    try { const PS = potStatus(p); pot = PS ? PS.pot : potentialOf(p); } catch (e) { pot = null; }
+    try { const PS = potStatus(p); pot = PS ? PS.pot : potentialOf(p); if (pot != null && p.xrb) pot = Math.round(Math.min(RMAX, pot + p.xrb)); } catch (e) { pot = null; }
     pts.push({ s: SEASON, r: p.rating, k: 'now' });
     /* 往后三季的预测（虚线）：按年龄和潜力推算 */
-    try { const G = growthOf(p); if (G && G.at && typeof p.age === 'number') for (let i = 1; i <= 3; i++) { const r = G.at(p.age + i); if (Number.isFinite(r)) future.push({ s: SEASON + i, r: Math.round(r), k: 'fut' }); } } catch (e) { }
+    try { const G = growthOf(p); if (G && G.at && typeof p.age === 'number') for (let i = 1; i <= 3; i++) { const r = G.at(p.age + i) + (p.xrb || 0); if (Number.isFinite(r)) future.push({ s: SEASON + i, r: Math.round(Math.min(RMAX, r)), k: 'fut' }); } } catch (e) { }
   }
   const all = pts.concat(future).filter(x => Number.isFinite(x.r)).sort((a, b) => a.s - b.s); if (!Number.isFinite(pot)) pot = null;
   if (!all.length) return '';
@@ -9847,6 +9849,7 @@ function openPlayer(team, name, pO, keepLast) { if (!keepLast) LAST_PROF = () =>
   if (xq) { const xpid = xq.p && xq.p.pid != null ? xq.p.pid : UIDPID[xq.uid]; if (xpid != null) return openPerson(xpid); if (xq.p) p = { ...xq.p, team, name, pos: xq.pos || xq.p.pos, rating: Math.round(xq.r), age: pAge(xq.p, SEASON), uid: xq.uid }; }
   if (!p && EXT_CLUB[team] && EXT_CLUB[team].lo) { try { const q = xlSquad(team, SEASON).find(x => x.name === name); if (q && q.p) p = { ...q.p, team, name, pos: q.pos, rating: q.r, age: pAge(q.p, SEASON), uid: q.uid }; } catch (e) { } } /* 下级联赛系统补的球员 */
   if (!p && S && S.fa) { const e = Object.entries(S.fa).find(([u, f]) => f.name === name && (f.from === team || !TD[team])); if (e) { const [u, f] = e; p = { ...(f.snap || {}), uid: u, name, pos: f.pos, nat: f.nat, rating: f.r, age: f.a + Math.max(0, Math.min(SEASON, f.ret) - f.s), team: f.from, faRec: f }; } } /* 被放走、没找到下家的外援：用自由球员记录开资料 */
+  if (p && !pO && !xq && EXT_CLUB[team] && !TD[team] && xrbOf(team, SEASON)) p = { ...p, rating: Math.round(Math.min(RMAX, p.rating + xrbOf(team, SEASON))), xrb: xrbOf(team, SEASON) }; /* 虚实结合时期：个人页能力跟名单一致 */
   const s = liveStats().find(x => x.team === team && x.name === name);
   const pid = pidOf(team, name);
   const d = $('#dlg');
