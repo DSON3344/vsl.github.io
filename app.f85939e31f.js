@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = 'f30898e619';
+const VES_BUILD = 'd930e33573';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -4737,7 +4737,7 @@ function extRosterStr(t) { const L = (FDB[t] || []).filter(p => p && p.rating > 
   L.forEach(p => { if (xi.length < 11 && !used.has(p) && ENGINE.LINE(p.pos) !== 'GK') { used.add(p); xi.push(p.rating); } }); while (xi.length < 11) xi.push(PAD);
   const bench = L.filter(p => !used.has(p)).slice(0, 7).map(p => p.rating); while (bench.length < 7) bench.push(PAD); const av = a => a.reduce((x, y) => x + y, 0) / a.length; return av(xi) * 0.8 + av(bench) * 0.2; }
 function extStrOf(t, s) { if (s !== SEASON) { const A = (S.archive || []).find(x => x.s === s); if (A && A.xstr && A.xstr[t] != null) return A.xstr[t]; }
-  if (S.xsf && S.xsf.s === SEASON && S.xsf.v[t] != null) return S.xsf.v[t]; const v = extRosterStr(t); if (v == null) return null; const r = Math.round(v * 10) / 10;
+  if (S.xsf && S.xsf.s === SEASON && S.xsf.v[t] != null && !bal2On(SEASON)) return S.xsf.v[t]; const v = extRosterStr(t); /* S.bal2 起不用开季时存的旧值（体检发现会比实际名单低 2 分左右），直接照现在的名单算 */ if (v == null) return null; const r = Math.round(v * 10) / 10;
   if (GROWN === SEASON && ALLP_READY) { if (!S.xsf || S.xsf.s !== SEASON) S.xsf = { s: SEASON, v: {} }; S.xsf.v[t] = r; } return r; }
 function clubStrAt(t, s) {
   if (PYR_SET.has(t)) return pyrStr(t) ?? 70;
