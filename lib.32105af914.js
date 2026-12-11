@@ -292,7 +292,7 @@ const ENGINE = (() => {
     const used = rows.reduce((a, r) => a + r.sh, 0), usedOt = rows.reduce((a, r) => a + r.ot, 0);
     const shW = X.map((x, k) => x.line === 'GK' ? 0 : (Math.sqrt(POS_GOAL(x.slot)) * att(x, 'sho') / 80 + 0.25) * Math.pow(x.r / 85, 2) * mf(k));
     const extra = [];
-    for (let n = Math.max(0, o.shots - used); n > 0; n--) { const k = X.indexOf(pick(X, shW)); rows[k].sh++; extra.push(k); }
+    for (let n = Math.max(0, o.shots - used); n > 0; n--) { const k = X.indexOf(pick(X, shW)); if (k < 0 || !rows[k]) break; rows[k].sh++; extra.push(k); } /* 名单异常（全是门将或人太少）时不要整场出错 */
     for (let n = Math.max(0, o.ot - usedOt); n > 0 && extra.length; n--) { const j = Math.floor(rnd() * extra.length); rows[extra[j]].ot++; extra.splice(j, 1); }
     const kpW = X.map((x, k) => POS_AST(x.slot) * Math.pow(att(x, 'pas') / 80, 2) * Math.pow(x.r / 85, 3) * mf(k));
     for (let n = Math.max(0, Math.round(o.shots * 0.7) - rows.reduce((a, r) => a + r.kp, 0)); n > 0; n--) rows[X.indexOf(pick(X, kpW))].kp++;

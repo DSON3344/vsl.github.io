@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = 'b68384fc77';
+const VES_BUILD = 'a96cc5ee4b';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -826,7 +826,10 @@ function applyLateDeals(s, log) {
 // 一线队少于 28 人：从青训梯队按规则提拔，补到 28 人（S18 起；S01–S17 的历史名单只记录了核心球员）
 function fillSquads(season, log) {
   Object.keys(TD).forEach(t => { const L = PDB[t]; if (!L) return; const rnd = seeded('fill|' + t + '|' + season); let guard = 0;
-    while (L.length < SQUAD_MIN && guard++ < 10) { const kid = (ACAD[t] || []).filter(k => kidEligible(k, season)).sort((a, b) => kidRating(b, season) - kidRating(a, season) || b.pot - a.pot)[0]; if (!kid) break;
+    while (L.length < SQUAD_MIN && guard++ < 40) { const kid = (ACAD[t] || []).filter(k => kidEligible(k, season)).sort((a, b) => kidRating(b, season) - kidRating(a, season) || b.pot - a.pot)[0];
+      if (!kid) { /* 梯队也没人了（2026-12-11 修正：曾有升级球队只剩 7 人，比赛直接出错）：另外招年轻球员补，先补人数最缺的位置线 */ const NEED = { GK: 3, DF: 8, MF: 9, FW: 6 }, cnt = { GK: 0, DF: 0, MF: 0, FW: 0 }; L.forEach(q => cnt[ENGINE.LINE(q.pos)]++); const ln = Object.keys(NEED).sort((a, b) => (cnt[a] / NEED[a]) - (cnt[b] / NEED[b]))[0], pos = { GK: 'GK', DF: 'CB', MF: 'CM', FW: 'ST' }[ln];
+        const used = new Set(L.map(q => q.no)); let no = 30; while (used.has(no)) no++; let Y = null; try { Y = makeYouth(t, { name: '补位' + L.length, pos, no }, season); } catch (e) { console.error(e); } if (!Y || !Number.isFinite(Y.rating)) break; Y.no = no; L.push(Y);
+        if (log) log.push({ name: Y.name, team: t, pos: Y.pos, age: Y.age, rating: Y.rating, nat: Y.nat, from: '补足 28 人', uid: Y.uid, promo: 1 }); continue; }
       const used = new Set(L.map(q => q.no)); let no = 30; while (used.has(no)) no++; const Y = promoteKid(t, kid, season, no, rnd); L.push(Y);
       if (log) log.push({ name: Y.name, team: t, pos: Y.pos, age: Y.age, rating: Y.rating, pot: kid.pot, nat: Y.nat, from: '补足 28 人', uid: Y.uid, promo: 1 }); } });
 }
@@ -2229,6 +2232,7 @@ function applyGrowth() {
   }
   try { applyPreseason(); } catch (e) { console.error(e); } /* S01 季前转会 */
   applyWinterDeals(SEASON);
+  try { if (SEASON >= 18 && (S.teams || []).some(t => (PDB[t] || []).length < 16)) fillSquads(SEASON); } catch (e) { console.error(e); } /* 本季有球队人数严重不足（不到 16 人）：开季就补，免得比赛出错 */
   Object.values(FDB).forEach(l => l.forEach(p => { if (typeof p.age0 !== 'number') return; p.age = pAge(p, SEASON); p.rating = growthOf(p).at(p.age); if (SEASON > 18) p.value = 'ⰵ' + valueM(p.rating, p.age) + 'M'; }));
   BY_TN = {}; TEAM_OF_UID = {}; UIDX = null;
   Object.entries(PDB).forEach(([t, list]) => list.forEach(p => {
@@ -2262,6 +2266,7 @@ function applyGrowth() {
   applyPosFoot();
   try { applyAgeCuts(); } catch (e) { console.error(e); }
   try { extNoFix(); } catch (e) { console.error(e); }
+  try { if (SEASON >= 18 && (S.teams || []).some(t => (PDB[t] || []).length < 16)) fillSquads(SEASON); } catch (e) { console.error(e); } /* 人数严重不足的球队开季就补（2026-12-11） */
   ENGINE.clearCache();
   if (GROWN && GROWN !== SEASON && ALLP_READY) syncAllPlayers();
   GROWN = SEASON;
