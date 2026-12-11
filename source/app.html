@@ -3560,10 +3560,19 @@ function xbRef(s) { let R = 85.5, A = 82; try { const v = Object.keys(TD).map(t 
 function xbTarget(c, s, ref) { const X = EXT_CLUB[c]; if (!X || X.lo) return null; const L = LEAGUE_OF[c], sh = L && L.short; if (XT_OF[c] != null) return { t: ref.R + (bal2On(s) ? 0.5 : 1) - XT_OF[c] * 2, head: 1 }; if (sh == null || XL_OFF[sh] == null) return null; return { t: ref.A + XL_OFF[sh] - (bal2On(s) ? 0.8 : 2.5), head: 0 }; } /* S.bal2 起：各联赛中游也补到接近联赛梯队的目标线 */
 /* 虚实结合（2026-12-11 依 DSON，新档 S01–S18 真实名单时期）：名单照真实球员，但整队能力按梯队目标往上加（全队同加，最多 +12），
    豪门照 T0–T2.5 的目标、其他球队照所属联赛的整体梯队托底；本来就够强的球队不动 */
+/* 联赛整体强度照梯队（2026-12-11 依 DSON，S.bal2 起，新档 S01 就生效）：每个外赛区联赛的平均实力要到「威超平均 + 联赛档位」，
+   不够的话从最弱的球队开始往上补（像倒水一样，把底部补到同一条水位线），豪门另外照 T0–T2.5 */
+function xbLgGroups() { const G = {}; Object.keys(EXT_CLUB).forEach(c => { const X = EXT_CLUB[c]; if (X.lo) return; const L = LEAGUE_OF[c], sh = L && L.short; if (sh == null || XL_OFF[sh] == null) return; (G[sh] = G[sh] || []).push(c); }); return G; }
+function xbWater(raw, s, ref) { const out = {}; if (!bal2On(s)) return out; Object.entries(xbLgGroups()).forEach(([sh, L]) => { const C = L.filter(c => raw[c] != null); if (C.length < 4) return; const LT = ref.A + XL_OFF[sh], head = {}; C.forEach(c => { if (XT_OF[c] != null) head[c] = Math.max(raw[c], ref.R + 0.5 - XT_OF[c] * 2); });
+  const cur = C.reduce((a, c) => a + (head[c] != null ? head[c] : raw[c]), 0), need = LT * C.length - cur; if (need <= 0) return; const NH = C.filter(c => head[c] == null); if (!NH.length) return;
+  let lo = Math.min(...NH.map(c => raw[c])), hi = LT + 12; for (let k = 0; k < 40; k++) { const m = (lo + hi) / 2, add = NH.reduce((a, c) => a + Math.max(0, m - raw[c]), 0); if (add > need) hi = m; else lo = m; } NH.forEach(c => out[c] = lo); }); return out; }
+/* 真实名单时期（S.bal2 起）：球队实力直接用加分后的名单算，跟名单上看到的能力一致 */
+function xrbStrNow(t, s) { if (!bal2On(s)) return null; const L = (extSquadsAt(s) || {})[t]; return L && L.length >= 11 ? xrbRaw(L) : null; }
 function xrbOn(s) { return xbOn(s) && s <= 18; }
-function xrbApply(M, s) { if (!xrbOn(s)) return; const ref = xbRef(s); Object.keys(M).forEach(c => { const T = xbTarget(c, s, ref); if (!T) return; const L = M[c] || []; if (!L.length) return;
+function xrbRaw(L) { const srt = L.slice().sort((a, b) => b.r - a.r), used = new Set(), xi = []; [['GK', 1], ['DF', 4], ['MF', 3], ['FW', 3]].forEach(([ln, n]) => srt.filter(x => !used.has(x) && x.line === ln).slice(0, n).forEach(x => { used.add(x); xi.push(x.r); })); srt.forEach(x => { if (xi.length < 11 && !used.has(x) && x.line !== 'GK') { used.add(x); xi.push(x.r); } }); while (xi.length < 11) xi.push(60); const bn = srt.filter(x => !used.has(x)).slice(0, 7).map(x => x.r); while (bn.length < 7) bn.push(60); const av = a => a.reduce((x, y) => x + y, 0) / a.length; return av(xi) * 0.8 + av(bn) * 0.2; }
+function xrbApply(M, s) { if (!xrbOn(s)) return; const ref = xbRef(s), RAW = {}; Object.keys(M).forEach(c => { if (EXT_CLUB[c] && (M[c] || []).length) RAW[c] = xrbRaw(M[c]); }); const WL2 = xbWater(RAW, s, ref); Object.keys(M).forEach(c => { let T = xbTarget(c, s, ref); if (WL2[c] != null) T = { t: Math.max(T ? T.t : 0, WL2[c]), head: 0 }; if (!T) return; const L = M[c] || []; if (!L.length) return;
   const srt = L.slice().sort((a, b) => b.r - a.r), used = new Set(), xi = []; [['GK', 1], ['DF', 4], ['MF', 3], ['FW', 3]].forEach(([ln, n]) => srt.filter(x => !used.has(x) && x.line === ln).slice(0, n).forEach(x => { used.add(x); xi.push(x.r); })); srt.forEach(x => { if (xi.length < 11 && !used.has(x) && x.line !== 'GK') { used.add(x); xi.push(x.r); } }); while (xi.length < 11) xi.push(60);
-  const bn = srt.filter(x => !used.has(x)).slice(0, 7).map(x => x.r); while (bn.length < 7) bn.push(60); const av = a => a.reduce((x, y) => x + y, 0) / a.length, raw = av(xi) * 0.8 + av(bn) * 0.2, b = Math.max(0, Math.min(12, T.t - raw));
+  const bn = srt.filter(x => !used.has(x)).slice(0, 7).map(x => x.r); while (bn.length < 7) bn.push(60); const av = a => a.reduce((x, y) => x + y, 0) / a.length, raw = av(xi) * 0.8 + av(bn) * 0.2, b = Math.max(0, Math.min(bal2On(s) ? 15 : 12, T.t - raw));
   if (b < 0.3) return; L.forEach(x => { x.r = Math.round(Math.min(RMAX, x.r + b)); x.rb = Math.round(b); }); if (s <= SEASON) { S.xrb = S.xrb || {}; (S.xrb[s] = S.xrb[s] || {})[c] = Math.round(b * 10) / 10; } }); }
 /* 某队某季的加分（存在进度里，球员个人页、成长曲线、外赛区数据跟名单上的能力一致） */
 function xrbOf(c, s) { return xrbOn(s) && S && S.xrb && S.xrb[s] && S.xrb[s][c] || 0; }
@@ -3574,9 +3583,9 @@ function xbSign(c, s, rating, ln, k) { const rnd = seeded('xbs|' + c + '|' + s +
   const POS = { GK: ['GK'], DF: ['CB', 'CB', 'RB', 'LB'], MF: ['CM', 'CDM', 'CAM', 'CM'], FW: ['ST', 'LW', 'RW', 'ST'] }[ln] || ['CM'], pos = POS[Math.floor(rnd() * POS.length)], age = 22 + Math.floor(rnd() * 6), nm = nameFor(nat, rnd, c);
   const o = extPlayer(c, nm, pos, nat, age, rating, rnd); try { if (typeof extNatOk === 'function' && !extNatOk(c, o, false)) { nat = nats[0]; o.nat = nat; } } catch (e) { }
   Object.assign(o, { cGP: 0, cG: 0, cA: 0, sign: 1, xb: 1, rating0: rating, age0: age, s0: s, stints: [[c, s]], cEnd: s + 3 + Math.floor(rnd() * 2), potFix: rating + (age <= 24 ? 2 + Math.floor(rnd() * 3) : 1) }); try { YOUTH_USED.add(nm); } catch (e) { } return o; }
-function xbTick(ns) { if (!xbOn(ns)) return; const ref = xbRef(ns);
-  Object.keys(EXT_CLUB).forEach(c => { const l = FDB[c]; if (!l || !l.length) return; const T = xbTarget(c, ns, ref); if (!T) return; let st = xbStr(c, ns), n = 0;
-    while (st.v < T.t - 0.6 && n < (T.head ? 3 : 2)) { /* 补强最弱的首发位置：签一名比目标高 2–5 分的球员 */
+function xbTick(ns) { if (!xbOn(ns)) return; const ref = xbRef(ns), RAW = {}; if (bal2On(ns)) Object.keys(EXT_CLUB).forEach(c => { if (FDB[c] && FDB[c].length && !EXT_CLUB[c].lo) RAW[c] = xbStr(c, ns).v; }); const WL2 = xbWater(RAW, ns, ref);
+  Object.keys(EXT_CLUB).forEach(c => { const l = FDB[c]; if (!l || !l.length) return; let T = xbTarget(c, ns, ref); if (WL2[c] != null) T = { t: Math.max(T ? T.t : 0, WL2[c]), head: 0 }; if (!T) return; let st = xbStr(c, ns), n = 0;
+    while (st.v < T.t - 0.6 && n < (T.head || bal2On(ns) ? 3 : 2)) { /* 补强最弱的首发位置：签一名比目标高 2–5 分的球员 */
       const w = st.xi.slice().sort((a, b) => a.r - b.r)[0], ln = w ? w.ln : 'MF', r = Math.round(Math.min(RMAX - 1, T.t + 2 + ghash('xbr|' + c + '|' + ns + '|' + n) * 3));
       const o = xbSign(c, ns, r, ln, n); l.push(o); EXTP.push(o); n++;
       const old = l.filter(q => q !== o && !q.xb && !q.xa && typeof q.age0 === 'number').map(q => { let a = 0, rr = q.rating; try { a = pAge(q, ns); rr = growthOf(q).at(a); } catch (e) { } return { q, a, rr }; }).filter(x => x.a >= 29 || l.length > 30).sort((a, b) => (a.rr - a.a * 0.3) - (b.rr - b.a * 0.3))[0];
@@ -4650,7 +4659,8 @@ const PHYS = (() => {
       const build = G && !G.pen && G.side === p.side && st.t >= G.s - 16, late = build && st.t >= G.s + 7;
       if (p.gk) { const [q] = pickPass(p); if (q) passTo(p, q, q.x + q.vx * 0.8, q.y + q.vy * 0.8, hyp(q.x - p.x, q.y - p.y) > 32); return; }
       if (build) { // 安排好的进球：传给进球者，进球者在射程内就射
-        if (p.name === G.player) { if (dg < 24 || late) { G.done = true; return shoot(p, 'goal'); } }
+        if (p.name === G.player) { const vLate = st.t >= G.s + 30; if (dg < 24 || (late && dg < 30) || (vLate && dg < 38)) { G.done = true; return shoot(p, 'goal'); }
+          if (late) { p.drib = { tx: fromAx(p.side, L - 13), ty: W / 2 + (R() - 0.5) * 12 }; return; } } /* 2026-12-11：安排好的进球拖晚了也不再从中圈直接射进，先带球推进到 30 米内（真正的超远进球交给自然模拟的极小概率） */
         else { const sc = team(p.side).find(q => q.name === G.player); const near = sc && (sc.x - p.x) * d > -12 && hyp(sc.x - p.x, sc.y - p.y) < 34; if (sc && (near || late || dg < 26)) { const lead = 2.5; return passTo(p, sc, sc.x + d * lead, sc.y); } } }
       if (p.volley) { p.volley = 0; if (dg < 27) { p.flash = { k: '凌空抽射', until: st.t + 1.3 }; return shoot(p); } } /* 角球战术：弧顶接回传直接打 */
       { const Ge = nextGoal(), myE = dg < 32 ? xg(p, p.x, p.y) : 0;
@@ -5366,8 +5376,8 @@ function extStrOf(t, s) { if (s !== SEASON) { const A = (S.archive || []).find(x
 function clubStrAt(t, s) {
   if (PYR_SET.has(t)) return pyrStr(t) ?? 70;
   { const F = cupFrozen(s); if (F && F.v[t] != null) return F.v[t]; }
-  if (EXT_CLUB[t] && xsOn(s ?? SEASON)) { let v = extStrOf(t, s ?? SEASON); if (v != null) { const s2 = s ?? SEASON; if (xrbOn(s2) && !(s2 < SEASON)) { try { const T = xbTarget(t, s2, xbRef(s2)); if (T) v = Math.max(v, T.t); } catch (e) { } } return v + xcoBonus(t, s2); } } /* 2026-12-08 依 DSON：外赛区球队实力只看名单；S.xb 起加上主帅（名帅）加成 */
-  if (EXT_CLUB[t]) { let v = EXT_CLUB[t].str + extShift(t) + waBoost(t, s) + (s != null ? (ghash('drift|' + t + '|' + s) - 0.5) * 3 + (domTop(s) - DOM_REF - DOM_EDGE) : 0); if (s != null && rvOn(s)) { const c = xcTgt()[t], T = extTgt().T; if (c != null && T[t] != null) v += c - T[t]; v += xEra(t, s); } if (s != null && xrbOn(s) && !(s < SEASON)) { try { const T = xbTarget(t, s, xbRef(s)); if (T) v = Math.max(v, T.t); } catch (e) { } } return v + (s != null ? xcoBonus(t, s) : 0); }
+  if (EXT_CLUB[t] && xsOn(s ?? SEASON)) { let v = extStrOf(t, s ?? SEASON); if (v != null) { const s2 = s ?? SEASON; if (xrbOn(s2) && !(s2 < SEASON)) { try { const R = xrbStrNow(t, s2); if (R != null) v = R; else { const T = xbTarget(t, s2, xbRef(s2)); if (T) v = Math.max(v, T.t); } } catch (e) { } } return v + xcoBonus(t, s2); } } /* 2026-12-08 依 DSON：外赛区球队实力只看名单；S.xb 起加上主帅（名帅）加成 */
+  if (EXT_CLUB[t]) { let v = EXT_CLUB[t].str + extShift(t) + waBoost(t, s) + (s != null ? (ghash('drift|' + t + '|' + s) - 0.5) * 3 + (domTop(s) - DOM_REF - DOM_EDGE) : 0); if (s != null && rvOn(s)) { const c = xcTgt()[t], T = extTgt().T; if (c != null && T[t] != null) v += c - T[t]; v += xEra(t, s); } if (s != null && xrbOn(s) && !(s < SEASON)) { try { const R = xrbStrNow(t, s); if (R != null) v = R; else { const T = xbTarget(t, s, xbRef(s)); if (T) v = Math.max(v, T.t); } } catch (e) { } } return v + (s != null ? xcoBonus(t, s) : 0); }
   const v = domStrAt(t, s);
   if (!(TD[t] && S && S.fx)) return v; const cap = capitalEffect(t, s); let ab = 0; if (s === SEASON) { const M = teamMorale(t); ab = M.abil * (xbOn(s) && M.coach && eliteOn(COACH_REG[M.coach.id] || M.coach, s) ? 0.45 : 0.25); } return v + ab + (cap ? cap.d * 0.3 : 0); /* S.xb 起名帅在杯赛的加成加大 */
 }
