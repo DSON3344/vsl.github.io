@@ -5977,7 +5977,11 @@ function curveAge(pid, s) { const f = fs0(pid), sa = f != null ? f : 18, o = age
 function wlAgeOff(pid) { if (typeof WL_W0 === 'undefined' || !WL_W0) return 0; const w0 = WL_W0[pid]; if (w0 == null || w0 > 44) return 0; const c1 = curveAge(pid, 1); if (c1 == null) return 0; const a1 = Math.min(38, 20 + Math.floor(ghash('wlage|' + pid) * 6) + (51 - w0)); /* W44 以前出道的才调；之后出道的本来就年轻 */ let off = Math.max(0, a1 - c1);
   const ls = WL_LAST[pid]; if (ls) { const cl = curveAge(pid, ls); if (cl != null) off = Math.min(off, Math.max(0, 38 - cl)); } /* 资料里他一直踢到哪季：那季最多 38 岁（不然会出现 43、44 岁还在威超踢主力） */ return off; }
 function histAgeE(pid) { if (typeof S === 'undefined' || !S || !S.edits || typeof PID_UID === 'undefined') return null; const e = S.edits[PID_UID[pid] || 'H|' + pid]; return e && e.dAge ? e : null; } /* 手动改过年龄的历史球员 */
-function histAge(pid, s) { const c = curveAge(pid, s); return c == null ? null : c + wlAgeOff(pid) + (+((histAgeE(pid) || {}).dAge) || 0); }
+/* 旧资料有些人的出生年份对不上（例：S04 就在威超进球、算出来才 11 岁）。按他实际第一次在联赛出场的赛季，至少要 16 岁，不够就整体往大调（2026-12-12） */
+var HAF = null, HAF_K = '';
+function histAgeFix(pid) { let k; try { k = SEASONS.length + '|' + SEASON + '|' + Object.keys(HPS).length; } catch (e) { return 0; } if (!HAF || HAF_K !== k) { HAF = { first: {}, fix: {} }; HAF_K = k; SEASONS.forEach(y => (HPS[y] || []).forEach(r => { if (r.pid != null && r.apps > 0 && HAF.first[r.pid] == null) HAF.first[r.pid] = y; })); }
+  if (HAF.fix[pid] != null) return HAF.fix[pid]; const fa = HAF.first[pid]; let f = 0; if (fa != null) { const c = curveAge(pid, fa); if (c != null) { const a = c + wlAgeOff(pid) + (+((histAgeE(pid) || {}).dAge) || 0); if (a < 16) f = 16 + Math.floor(ghash('haf|' + pid) * 2) - a; } } return (HAF.fix[pid] = f); }
+function histAge(pid, s) { const c = curveAge(pid, s); return c == null ? null : c + wlAgeOff(pid) + (+((histAgeE(pid) || {}).dAge) || 0) + histAgeFix(pid); }
 /* 改过年龄的球员：改的那季以前的能力照旧；之后每季的升降按新年龄的能力曲线走（现在的能力不变） */
 function rateEd(pid, a, s, raw) { const r = rateAtR(pid, a, raw), e = histAgeE(pid); if (!e || r == null) return r; const sE = e.ageS || 1; if (s <= sE) return r; const aE = curveAge(pid, sE); if (aE == null) return r;
   const d = +e.dAge, x = rateAtR(pid, aE, raw), y1 = rateAtR(pid, a + d, raw), y0 = rateAtR(pid, aE + d, raw); return x == null || y1 == null || y0 == null ? r : Math.max(40, Math.min(RMAX, Math.round(x + y1 - y0))); }
@@ -12144,7 +12148,10 @@ after.wl = () => { const e = $('#wlSel'); e && e.addEventListener('change', ev =
 /* ---------- 威超纪录（2026-12-10 依 DSON）：S01 起已完赛的威超联赛，从逐场资料算出球队和球员的各种纪录 ----------
    进球距离：比赛资料没有记录射门位置，按每个进球固定的种子推算（点球 11 米；多数 6–20 米，少数远射 25 米以上） */
 let RECV_C = null;
-const goalDist = (s, ri, mi, gi, pen) => { if (pen) return 11; const r = ghash('gd|' + s + '|' + ri + '|' + mi + '|' + gi); return Math.round(r < 0.55 ? 6 + r / 0.55 * 12 : r < 0.92 ? 14 + (r - 0.55) / 0.37 * 12 : 26 + Math.pow((r - 0.92) / 0.08, 2) * 36); };
+/* 进球距离（资料没有，按进球推算，固定种子）：六成在 6–16 米，三成多在 16–25 米，远射 25–35 米约 6%，35 米以上只有约 0.5%，40 米以上更是极少（2026-12-12 修正：原本的杂凑太集中，一堆 62 米） */
+const goalDist = (s, ri, mi, gi, pen) => { if (pen) return 11; const r = seeded('gd2|' + s + '|' + ri + '|' + mi + '|' + gi)(); return Math.round(r < 0.6 ? 6 + r / 0.6 * 10 : r < 0.935 ? 16 + (r - 0.6) / 0.335 * 9 : r < 0.995 ? 25 + (r - 0.935) / 0.06 * 10 : 35 + Math.pow((r - 0.995) / 0.005, 3) * 23); };
+/* 进球的秒数（资料只有分钟，按场次固定推算）：第 1 分钟的进球大多在 15 秒以后，10 秒内的极少 */
+const goalSec = (s, ri, mi, gi, min) => { const r = seeded('gs|' + s + '|' + ri + '|' + mi + '|' + gi)(); if (min <= 1) return Math.round(r < 0.03 ? 7 + r / 0.03 * 5 : 12 + (r - 0.03) / 0.97 * 47); return (min - 1) * 60 + Math.round(r * 59); };
 function recordsVES() { const key = SEASONS.length + '|' + SEASON; if (RECV_C && RECV_C.k === key) return RECV_C.v;
   const champ = [], seasonT = [], big = [], goals = [], scorerAge = [], hat = [], fast = [], far = [], streak = {}, best = { w: [], u: [], l: [], nw: [] }; let prevTeams = null;
   const push = (L, x, k, n, desc) => { L.push(x); L.sort((a, b) => desc ? b[k] - a[k] : a[k] - b[k]); if (L.length > n) L.length = n; };
@@ -12158,10 +12165,10 @@ function recordsVES() { const key = SEASONS.length + '|' + SEASON; if (RECV_C &&
         const step = (k, ok) => { if (ok) { if (!S2[k]) S2[k + 's'] = at; S2[k]++; const run = { t, n: S2[k], from: S2[k + 's'], to: at }; const L = best[k], ex = L.find(x => x.t === t && x.from.s === run.from.s && x.from.ri === run.from.ri); if (ex) { ex.n = run.n; ex.to = at; } else L.push(run); L.sort((x, y) => y.n - x.n); if (L.length > 8) L.length = 8; } else S2[k] = 0; };
         step('w', res === 'W'); step('u', res !== 'L'); step('l', res === 'L'); step('nw', res !== 'W'); });
       const per = {}; (m[6] || []).forEach((g, gi) => { const pid = g[2]; if (pid == null || pid < 0) return; const pp = PL[pid]; if (!pp) return; const team = g[1] ? a : h, ag2 = ageAtSeason(pid, s);
-        const x = { s, ri, pid, name: pp[0], team, opp: g[1] ? h : a, min: g[0], age: ag2, dist: goalDist(s, ri, mi, gi, g[4]) };
-        if (ag2 != null) scorerAge.push(x); fast.push(x); if (!g[4]) far.push(x); (per[pid] = per[pid] || { ...x, n: 0 }).n++; });
+        const x = { s, ri, pid, name: pp[0], team, opp: g[1] ? h : a, min: g[0], sec: goalSec(s, ri, mi, gi, g[0]), age: ag2, dist: goalDist(s, ri, mi, gi, g[4]) };
+        if (ag2 != null && ag2 >= 15 && ag2 <= 43) scorerAge.push(x); /* 年龄资料不可靠（不到 15 岁）的不列 */ fast.push(x); if (!g[4]) far.push(x); (per[pid] = per[pid] || { ...x, n: 0 }).n++; });
       Object.values(per).forEach(x => { if (x.n >= 3) hat.push(x); }); })); });
-  fast.sort((a, b) => a.min - b.min); far.sort((a, b) => b.dist - a.dist); hat.sort((a, b) => b.n - a.n || a.s - b.s);
+  fast.sort((a, b) => a.sec - b.sec || a.s - b.s); far.sort((a, b) => b.dist - a.dist); hat.sort((a, b) => b.n - a.n || a.s - b.s);
   const yng = scorerAge.slice().sort((a, b) => a.age - b.age || a.s - b.s || a.ri - b.ri), old = scorerAge.slice().sort((a, b) => b.age - a.age || a.s - b.s);
   const uniq = (L, n) => { const seen = new Set(), o = []; for (const x of L) { if (seen.has(x.pid)) continue; seen.add(x.pid); o.push(x); if (o.length >= n) break; } return o; };
   const ps = []; SEASONS.forEach(s => (HPS[s] || []).forEach(p => ps.push({ s, ...p })));
@@ -12191,7 +12198,7 @@ function vRecords() { if (!SEASONS.length) return `<div class="panel"><div class
   ${tbl('单场进球最多', 'Highest-scoring match', [['赛事', 'l'], ['主队', 'l'], ['比分'], ['客队', 'l']], V.tot.slice(0, 6).map(mRow))}
   ${tbl('最年轻进球者', 'Youngest scorers', [['球员', 'l'], ['球队', 'l'], ['年龄'], ['首次进球', 'l']], V.yng.map(x => gRow(x, x.age + ' 岁')))}
   ${tbl('最年长进球者', 'Oldest scorers', [['球员', 'l'], ['球队', 'l'], ['年龄'], ['场次', 'l']], V.old.map(x => gRow(x, x.age + ' 岁')))}
-  ${tbl('最快进球', 'Fastest goals', [['球员', 'l'], ['球队', 'l'], ['时间'], ['场次', 'l']], V.fast.map(x => gRow(x, x.min + "'")))}
+  ${tbl('最快进球', 'Fastest goals', [['球员', 'l'], ['球队', 'l'], ['时间'], ['场次', 'l']], V.fast.map(x => gRow(x, x.sec < 60 ? '第 ' + x.sec + ' 秒' : Math.floor(x.sec / 60) + "'" + String(x.sec % 60).padStart(2, '0') + '"')))}
   ${tbl('最远进球', 'Longest-range goals', [['球员', 'l'], ['球队', 'l'], ['距离'], ['场次', 'l']], V.far.map(x => gRow(x, x.dist + ' 米')), '距离按进球推算')}
   ${tbl('单场进球最多（个人）', 'Hat-tricks and more', [['球员', 'l'], ['球队', 'l'], ['进球'], ['场次', 'l']], V.hat.map(x => gRow(x, x.n + ' 球')))}
   ${tbl('单季进球最多（个人）', 'Most goals · season', [['球员', 'l'], ['球队', 'l'], ['进球'], ['赛季', 'l']], V.pg.map(x => pRow(x, x.g)))}
