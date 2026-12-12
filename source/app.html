@@ -6445,13 +6445,14 @@ function awardsOf(s) {
       if (r.mvp === p.name && r.winner === t) { sc += bal2On(s) ? (k === '世联赛' ? 14 : k === '全联冠' ? 10 : 4) : k === '世联赛' || k === '全联冠' ? 6 : 2; L.push(k + ' MVP'); } /* S.bal2 起：世联赛 / 全联冠 MVP 分数大幅提高 */
       });
     if (!TD[t]) { const g = extLgAtM(t, s), XL = g && g.tier === 1 && EXT_LEAGUES.find(x => x.name === g.name), dc = XL && extDcRes(XL, s, true); if (dc) Object.entries(dc).forEach(([k, r]) => { if (r && r[0] === t) { sc += cupPts(k) * HK; L.push(k + '冠军'); } }); } /* 外赛区国内杯赛（B / B- 级，不算大赛冠军） */
-    let nat = 0; if (bal2On(s)) { try { /* S.bal2 起：国家队（当季夏天的世界杯、洲际杯、预选赛、联合会杯）的表现和荣誉也算进金球 / 世界足球先生 */
+    let nat = 0; { try { /* S.bal2 起：国家队（当季夏天的世界杯、洲际杯、预选赛、联合会杯）的表现和荣誉也算进金球 / 世界足球先生 */
       const E = intlAll()[s] || {}, uid = p.uid || (p.pid != null ? PID_UID[p.pid] : null); let ng = 0, na = 0; Object.values(E).forEach(T => { if (!T || T.k === 'u21') return; let mine = null; for (const [n, Lq] of Object.entries(T.sq || {})) { const x = Lq.find(q => (uid && q[0] === uid) || (p.pid != null && q[1] === p.pid)); if (x) { mine = [n, x[0]]; break; } } if (!mine) return; const st = T.stats && T.stats[mine[1]]; if (st) { ng += st[1] || 0; na += st[2] || 0; }
-        const big = T.k === 'wc', cont = ['euro', 'ame', 'asia', 'afr'].includes(T.k), isMe = q => q && ((uid && q.uid === uid) || (p.pid != null && q.pid === p.pid));
+        const big = T.k === 'wc', cont = ['euro', 'ame', 'asia', 'afr'].includes(T.k), nl = T.k === 'nl', isMe = q => q && ((uid && q.uid === uid) || (p.pid != null && q.pid === p.pid));
+        if (nl) { if (T.champ === mine[0]) { nat += 3; L.push('国家联赛冠军'); } else if (T.runner === mine[0]) { nat += 1; L.push('国家联赛亚军'); } if (isMe(T.mvp)) { nat += 2; L.push('国家联赛 MVP'); } return; } /* 国家联赛：分数小，荣誉照列 */
         if (T.champ === mine[0] && (big || cont || T.k === 'conf')) { nat += big ? 16 : cont ? 10 : 3; L.push(T.lab + '冠军'); } else if (T.runner === mine[0] && (big || cont)) { nat += big ? 6 : 3; L.push(T.lab + '亚军'); }
         if (isMe(T.mvp) && (big || cont)) { nat += big ? 8 : 5; L.push(T.lab + ' MVP'); } if (isMe(T.boot) && (big || cont)) { nat += big ? 3 : 2; L.push(T.lab + '金靴'); } });
-      nat += Math.min(8, ng * 0.6 + na * 0.35); sc += nat; } catch (e) { } }
-    const majors = L.filter(x => /冠军$/.test(x) && !DC_RE.test(x) && !/威联赛杯|社区杯|超级杯|全协联|亚军|东海职联|列国|西亚|联合会杯/.test(x)).length;
+      nat += Math.min(8, ng * 0.6 + na * 0.35); if (bal2On(s)) sc += nat; else nat = 0; } catch (e) { } } /* 国家队荣誉一律列出；分数只在 S.bal2 起才算 */
+    const majors = L.filter(x => /冠军$/.test(x) && !DC_RE.test(x) && !/威联赛杯|社区杯|超级杯|全协联|亚军|东海职联|列国|西亚|联合会杯|国家联赛/.test(x)).length;
     if (!majors) sc -= 14; else sc += (majors - 1) * 2.5; // 一项大赛冠军（世联赛、全联冠、世俱杯、联赛冠军、全联杯）都没有：大幅扣分，除非个人表现远远领先，否则拿不到金球；双冠、三冠王额外加分
     return { sc: sc * (aw3On(s) ? 0.55 : 0.75), L, maj: majors, nat }; };
   const base = p => p.avg * 10 + p.g * 0.45 + p.a * 0.35 + p.motm * 0.35 + (p.line === 'GK' ? p.cs * 0.3 - 2 : p.line === 'DF' ? p.cs * 0.15 : 0);
@@ -6537,6 +6538,7 @@ function awardsOf(s) {
     const bw0 = ballon[0], notB = x => !(bal2On(s) && bw0 && akey(bw0) === akey(x.p)); /* S.bal2 起：已经拿了金球的年轻人不再同时拿金童奖，留给下一位 */
     const best = V.concat(X2).filter(notB).sort((a, b) => b.v - a.v)[0]; young = best ? best.p : null; }
   const xi = xiCalc(s, rows, [ballon[0], world]);
+  try { const XK = new Set(xi.map(x => x.pid != null ? 'p' + x.pid : 'u' + x.uid)); [ballonVotes, worldVotes, mvpVotes, defVotes].forEach(L => (L || []).forEach(p => { if (XK.has(p.pid != null ? 'p' + p.pid : 'u' + p.uid)) { if (!p._hon) p._hon = honOfP(p, !TD[p.team] && !!extLeagueChamp[p.team]).L.slice(); if (!p._hon.includes('年度最佳阵容')) p._hon = p._hon.concat(['年度最佳阵容']); } })); } catch (e) { } /* 入围卡片的荣誉也列出年度最佳阵容 */
   let R = { ballon, ballonVotes, mvp, mvpVotes, goal, def, defVotes, world, worldVotes, boot, assist, glove, young, xi, xiV: XI_V };
   { const FX = fixOf(s); if (FX) { const aw = FX.aw || {}, pool = rows.concat(ballonVotes, worldVotes); /* 内定的个人奖项 */
       if (aw.ballon) { R.ballonVotes = fixVotesSc(ballonVotes, aw.ballon, s, pool, p => (p._sc != null ? p : mkB(p))._sc, 6); R.ballon = R.ballonVotes.slice(0, 3); }
@@ -6654,11 +6656,11 @@ function awardChips(pid, uid) {
 // 奖项提名：每人的优势（数据 + 团队荣誉 + 杯赛 MVP），得主显示获奖原因和得票率
 function strengthChips(p, kind) {
   const T = p._all && (kind === 'ballon' || kind === 'world') && p._all.capps ? p._all : null;
-  if (T && p.line !== 'GK') { const cupTxt = Object.entries(T.cups).filter(([, c]) => c.g || c.a).map(([k, c]) => `${k} ${c.g} 球${c.a ? ' ' + c.a + ' 助' : ''}`).join('、'); const hon = (p._hon || []).filter((h, _, A2) => !/亚军$/.test(h) || !A2.some(x => /冠军$/.test(x))).map(h => `<span class="chip ${/MVP|冠军$|金靴/.test(h) && !/威联赛杯|社区杯|超级杯|全协联/.test(h) ? 'gold' : ''}" style="font-size:10.5px;padding:0 6px">${esc(h)}</span>`).join(' ');
+  if (T && p.line !== 'GK') { const cupTxt = Object.entries(T.cups).filter(([, c]) => c.g || c.a).map(([k, c]) => `${k} ${c.g} 球${c.a ? ' ' + c.a + ' 助' : ''}`).join('、'); const hon = (p._hon || []).filter((h, _, A2) => !/亚军$/.test(h) || !A2.some(x => /冠军$/.test(x)) || /^(世界杯|欧洲杯|美洲杯|亚洲杯|非洲杯|国家联赛|联合会杯|世联赛|全联冠)/.test(h)).map(h => `<span class="chip ${/MVP|冠军$|金靴/.test(h) && !/威联赛杯|社区杯|超级杯|全协联/.test(h) ? 'gold' : ''}" style="font-size:10.5px;padding:0 6px">${esc(h)}</span>`).join(' ');
     return `<div style="margin-top:3px;display:flex;flex-wrap:wrap;gap:4px;align-items:center"><span class="muted mono" style="font-size:11.5px" title="联赛 ${p.apps} 场 ${p.g} 球 ${p.a} 助攻${cupTxt ? '；' + cupTxt : ''}">全赛季 ${T.apps} 场 ${T.g} 球 ${T.a} 助攻 · 联赛评分 ${p.avg.toFixed(2)}${p.motm ? ` · ${p.motm} 次全场最佳` : ''}</span>${hon}</div><div class="dim" style="font-size:11px;margin-top:2px">联赛 ${p.g} 球 ${p.a} 助${cupTxt ? ' · ' + esc(cupTxt) : ''}</div>`; }
   const st = kind === 'def' ? [`${p.cs} 场零封`, `${p.tk} 抢断`, `${p.int} 拦截`, `评分 ${p.avg.toFixed(2)}`] : p.line === 'GK' ? [`${p.cs} 场零封`, `${p.sv || 0} 次扑救`, `评分 ${p.avg.toFixed(2)}`] : [`${p.g} 球`, `${p.a} 助攻`, `评分 ${p.avg.toFixed(2)}`, ...(p.motm ? [`${p.motm} 次全场最佳`] : [])];
   const hon0 = kind === 'mvp' ? (p._lg || []) : (p._hon || []), hasC = hon0.some(h => /冠军$/.test(h));
-  const hon = hon0.filter(h => !/亚军$/.test(h) || !hasC).map(h => `<span class="chip ${/MVP|冠军$|第一|最多/.test(h) && !/威联赛杯|社区杯|超级杯|全协联/.test(h) ? 'gold' : ''}" style="font-size:10.5px;padding:0 6px">${esc(h)}</span>`).join(' ');
+  const hon = hon0.filter(h => !/亚军$/.test(h) || !hasC || /^(世界杯|欧洲杯|美洲杯|亚洲杯|非洲杯|国家联赛|联合会杯|世联赛|全联冠)/.test(h)).map(h => `<span class="chip ${/MVP|冠军$|第一|最多/.test(h) && !/威联赛杯|社区杯|超级杯|全协联/.test(h) ? 'gold' : ''}" style="font-size:10.5px;padding:0 6px">${esc(h)}</span>`).join(' ');
   return `<div style="margin-top:3px;display:flex;flex-wrap:wrap;gap:4px;align-items:center"><span class="muted mono" style="font-size:11.5px">${st.join(' · ')}</span>${hon}</div>`;
 }
 function awardReason(p, kind) {
