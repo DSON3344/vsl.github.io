@@ -219,7 +219,7 @@ const DEF_NATDIR = () => { const RG = { 东亚: ['韩国', '日本', '中国'], 
 function newSeason() {
   const teams = HIST.s1.slice();
   const fx = ENGINE.fixtures(teams.slice().sort(() => Math.random() - .5)).map(r => r.map(m => ({ ...m, c: null, r: null })));
-  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, xr2: 1, fr2: 1, xrf: 1, xq: 1, aw3: 1, xa: 1, xb: 1, bal2: 1, t2rot: 1, xeng: 1, s00: 1, eliteFrom: 1, cattrFrom: 1, lgx: 1, finx: 1, yth: 1, grd: 1, cfx: 1, bal: 1, lgp2: 1, gy: 1, asia: 1, rv: 1, cf2: 1, kg: -99, ps2: 1, kd: 1, inj2: 1, bz2: 1, tie: 1, kc2: 1, pr2: 1, xs2: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
+  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, xr2: 1, fr2: 1, xrf: 1, xq: 1, aw3: 1, xa: 1, xb: 1, bal2: 1, aw4: 1, t2rot: 1, xeng: 1, s00: 1, eliteFrom: 1, cattrFrom: 1, lgx: 1, finx: 1, yth: 1, grd: 1, cfx: 1, bal: 1, lgp2: 1, gy: 1, asia: 1, rv: 1, cf2: 1, kg: -99, ps2: 1, kd: 1, inj2: 1, bz2: 1, tie: 1, kc2: 1, pr2: 1, xs2: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
 }
 const DIRTY = new Set();
 // 本机存档：先按原样存；空间不够时改存压缩版（约原大小的 1/5），读档时自动解压
@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '1a6772caf0';
+const VES_BUILD = '624ef03846';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -1603,6 +1603,11 @@ const r2Base = (c, s) => { const X = EXT_CLUB[c]; let b = X && X.str || 72; if (
    海外豪门保护：每个窗口每支海外球队最多卖 1 人给威超；豪门队内能力前 5 的人多半不卖。
    海外联赛照现实看国籍（只管新进的人，已在队上的不强制卖）：犀甲非欧盟 ≤3、阀甲非欧盟 ≤4、壹甲每窗新签非欧盟 ≤2、得甲至少 12 名德国籍、鹰超至少 8 名本土（英格兰 / 威尔士） */
 /* 奖项重新调整（2026-12-10 依 DSON，S.aw3 起的赛季）：金球奖不再给威超球员主场加成、个人数据比重提高；世界足球先生更看个人数据；金童奖全世界选、要有足够出场、门将要特别突出、不跟金手套重叠 */
+const aw4On = s => !!(typeof S !== 'undefined' && S && S.aw4 && s >= S.aw4); /* 2026-12-12 金球、世界足球先生：拿过越多次，再拿的门槛越高 */
+/* 生涯里拿过几次金球、几次世界足球先生（只算这季之前） */
+function awPrior(s) { const B = {}, W = {}, kk = p => p.pid != null ? 'p' + p.pid : 'u' + (p.uid || p.name); for (let y = 1; y < s; y++) { let A = null; try { A = awardsOf(y); } catch (e) { } if (!A) continue; const b = A.ballon && A.ballon[0]; if (b) B[kk(b)] = (B[kk(b)] || 0) + 1; if (A.world) W[kk(A.world)] = (W[kk(A.world)] || 0) + 1; } return { B, W, kk }; }
+/* 门槛：n = 同一个奖的次数 + 另一个奖次数的一半；n=1 扣 3.5、n=2 扣 9、n=3 扣 16.5、n=4 扣 26 */
+const awHurdle = n => n > 0 ? 2.5 * n + n * n : 0;
 const bal2On = s => !!(typeof S !== 'undefined' && S && S.bal2 && s >= S.bal2); /* 2026-12-11 体检后的平衡调整（奖项分流、外赛区中游补强、允许偶尔的王朝） */
 const aw3On = s => !!(typeof S !== 'undefined' && S && S.aw3 && s >= S.aw3);
 const xaOn = s => !!(typeof S !== 'undefined' && S && S.xa && s >= S.xa);
@@ -2173,6 +2178,7 @@ function applyGrowth() {
   try { if (S && S.xq == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.xq = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 外援名额，从下一个没开踢的赛季起 */
   try { if (S && S.xrf == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.xrf = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 外赛区卖人后补新援，从下一个没开踢的赛季起 */
   try { if (S && S.fr2 == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.fr2 = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 剧本赛季改真模拟，从下一个没开踢的赛季起 */
+  try { if (S && S.aw4 == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.aw4 = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 金球、世界足球先生拿过的人门槛越来越高，从下一个没开踢的赛季起 */
   try { if (S && S.bal2 == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.bal2 = pr > 0 ? S.season + 1 : S.season; } } catch (e) { }
   try { if (S && S.xb == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.xb = pr > 0 ? S.season + 1 : S.season; if (pr === 0) { if (S.xsf && S.xsf.s === S.season) delete S.xsf; if (S.cstr && S.cstr.s === S.season) delete S.cstr; } } } catch (e) { } /* 外赛区梯队补强、外赛区主帅、名帅接班，从下一个没开踢的赛季起 */
   try { if (S && S.xa == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.xa = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 外赛区潜力新星，从下一个没开踢的赛季起 */
@@ -5862,7 +5868,8 @@ function awardsOf(s) {
   if (rvOn(s)) { /* 剧本之后威超球员也要争得到金球奖：星煌（场次少、数据容易虚高）的分数打九折，其他外赛区打 96 折，威超球员有主场联赛的知名度加成 */ ballon.forEach(p => { const lg = TD[p.team] ? null : (extLgAtM(p.team, s) || {}).short; if (TD[p.team]) p._sc += bal2On(s) ? 0 : aw3On(s) ? 1.5 : 8; else p._sc = 60 + (p._sc - 60) * (lg === '星煌' ? 0.9 : aw3On(s) ? 1 : 0.96); }); ballon.sort((a, b) => b._sc - a._sc); }
   if (rvOn(s)) { /* 连续拿金球奖越多，评委越想换人：每多连一届扣分，连三届以上再多扣 */ const kk = p => p.pid != null ? 'p' + p.pid : 'u' + (p.uid || p.name); let chain = null, n = 0; for (let y = s - 1; y >= Math.max(1, s - 6); y--) { let B = null; try { B = awardsOf(y); } catch (e) { } const w = B && B.ballon && B.ballon[0]; if (!w) break; const k = kk(w); if (chain == null) chain = k; if (k !== chain) break; n++; }
     if (chain && n) { ballon.forEach(p => { if (kk(p) === chain) p._sc -= 3 * n + (n >= 2 ? 3 : 0) + (n >= 3 ? 6 : 0); }); ballon.sort((a, b) => b._sc - a._sc); }
-    if (bal2On(s)) { /* S.bal2 起：近 4 季拿过的金球不连续也算（中间隔一季再拿也扣），避免一人长期霸榜 */ const W4 = {}; for (let y = s - 1; y >= Math.max(1, s - 4); y--) { let B = null; try { B = awardsOf(y); } catch (e) { } const w = B && B.ballon && B.ballon[0]; if (w) W4[kk(w)] = (W4[kk(w)] || 0) + 1; } ballon.forEach(p => { const c = W4[kk(p)] || 0; if (c >= 2) p._sc -= (c - 1) * 3; }); ballon.sort((a, b) => b._sc - a._sc); } try { window.__BSC = ballon.slice(0, 6).map(p => [p.name, p.team, Math.round(p._sc * 10) / 10]); } catch (e) { } }
+    if (aw4On(s)) { /* S.aw4 起：看整个生涯拿过几次，拿过越多门槛越高（取代下面近 4 季的规则） */ const P = awPrior(s); ballon.forEach(p => { const k = P.kk(p); p._sc -= awHurdle((P.B[k] || 0) + (P.W[k] || 0) * 0.5); }); ballon.sort((a, b) => b._sc - a._sc); }
+    else if (bal2On(s)) { /* S.bal2 起：近 4 季拿过的金球不连续也算（中间隔一季再拿也扣），避免一人长期霸榜 */ const W4 = {}; for (let y = s - 1; y >= Math.max(1, s - 4); y--) { let B = null; try { B = awardsOf(y); } catch (e) { } const w = B && B.ballon && B.ballon[0]; if (w) W4[kk(w)] = (W4[kk(w)] || 0) + 1; } ballon.forEach(p => { const c = W4[kk(p)] || 0; if (c >= 2) p._sc -= (c - 1) * 3; }); ballon.sort((a, b) => b._sc - a._sc); } try { window.__BSC = ballon.slice(0, 6).map(p => [p.name, p.team, Math.round(p._sc * 10) / 10]); } catch (e) { } }
   // 提名名单每队最多 3 人（世界足球先生 3 人、MVP 和铁卫奖 2 人），避免整队包揽；队内第二、三人的团队荣誉加成打折
   { const seen = {}; ballon.forEach(p => { const k = seen[p.team] = (seen[p.team] || 0) + 1; if (k > 1) p._sc -= (p._honSc || 0) * (k === 2 ? 0.25 : 0.4); }); ballon.sort((a, b) => b._sc - a._sc); }
   { const fp = loreAward('ballon', s), i = fp != null ? ballon.findIndex(p => p.pid === fp) : -1; if (i > 0) ballon.unshift(ballon.splice(i, 1)[0]); }
@@ -5886,7 +5893,8 @@ function awardsOf(s) {
   /* 世界足球先生：同样看数据、场均评分、团队荣誉和个人荣誉，只是团队荣誉的分量比金球奖轻一些 */
   const mkW = p => { if (!TD[p.team]) { const h = honOfP(p, !!extLeagueChamp[p.team]), x = extAw[p.uid]; return { ...p, _w: xAdj(bsc(p) + posAdj(p, PK_W) + p.g * (aw3On(s) ? 0.45 : 0.25) + p.a * (aw3On(s) ? 0.25 : 0.15), p.team) + h.sc * (aw3On(s) ? 0.25 : 0.5) + (x ? x.sc : 0) - (h.maj ? 0 : aw3On(s) ? 1.5 : 4), _hon: h.L.concat(x ? x.L : []), _maj: h.maj }; } const h = honOfP(p, false), I = indiv(p); return { ...p, _w: bsc(p) + posAdj(p, PK_W) + p.g * (aw3On(s) ? 0.45 : 0.25) + p.a * (aw3On(s) ? 0.25 : 0.15) + h.sc * (aw3On(s) ? 0.25 : 0.5) + I.sc - (h.maj ? 0 : aw3On(s) ? 1.5 : 4), _hon: I.L.concat(h.L), _maj: h.maj }; };
   const worldPool0 = rows.map(mkW).concat(extRowsFor(s).map(XR).filter(p => p.apps >= 20).map(mkW)), bw = ballonVotes[0], same = p => bw && (p.pid != null ? p.pid === bw.pid : p.uid === bw.uid && p.name === bw.name);
-  const worldPool = bal2On(s) ? worldPool0.map(p => { let nt = 0; try { nt = honOfP(p, !TD[p.team] && !!extLeagueChamp[p.team]).nat || 0; } catch (e) { } return { ...p, _w: p._w - p.g * 0.2 - p.a * 0.05 + (p.avg || 0) * 2 - (same(p) ? 12 : 0) + nt * 0.5 }; }) : worldPool0; /* S.bal2 起：世界足球先生更看场均表现、少看进球，金球得主再扣一点，两个奖不再几乎同一人 */
+  const P4 = aw4On(s) ? awPrior(s) : null; /* S.aw4 起：世界足球先生也一样，拿过越多次门槛越高 */
+  const worldPool = bal2On(s) ? worldPool0.map(p => { let nt = 0; try { nt = honOfP(p, !TD[p.team] && !!extLeagueChamp[p.team]).nat || 0; } catch (e) { } return { ...p, _w: p._w - p.g * 0.2 - p.a * 0.05 + (p.avg || 0) * 2 - (same(p) ? (P4 ? 20 : 12) : 0) + nt * 0.5 - (P4 ? awHurdle((P4.W[P4.kk(p)] || 0) + (P4.B[P4.kk(p)] || 0) * 0.5) : 0) }; }) : worldPool0; /* S.bal2 起：世界足球先生更看场均表现、少看进球，金球得主再扣一点，两个奖不再几乎同一人 */
   const worldVotes = needMaj(capTeam(pick(worldPool, wsc), 12, 3), wsc, 3), world = worldVotes[0] || null;
   [ballonVotes, mvpVotes, defVotes, worldVotes].forEach(L => L.forEach(p => { if (!p._all) p._all = allComps(s, p); if (!p._hon) p._hon = honOfP(p, !TD[p.team] && !!extLeagueChamp[p.team]).L; }));
   const boot = pick((HPS[s] || []), p => p.g * 1000 - p.apps)[0];
