@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '6da06cda65';
+const VES_BUILD = '8e287aaee5';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -6635,6 +6635,18 @@ function vRank() {
   <div class="split" style="flex-wrap:wrap;gap:8px"><div class="seg" role="tablist" aria-label="排行类别">${T.map(([k, l]) => `<button data-act="rkTab" data-tab="${k}" aria-pressed="${RKTAB === k}">${l}</button>`).join('')}</div>
   <div class="seg" role="group" aria-label="范围" style="flex-wrap:wrap">${FF.map(([k, l]) => `<button data-act="rkF" data-tab="${k}" aria-pressed="${RKF === k}">${l}</button>`).join('')}</div></div>
   ${body}</section>`; }
+/* 各外赛区的历届联赛冠军（2026-12-12，照威超「历届联赛冠军」的样子）：S01 起读存档，存档没有才现算一次并记住 */
+const EXT_CH_C = new Map();
+function extChampAt(L, s) { const k = L.short + '|' + s; if (EXT_CH_C.has(k)) return EXT_CH_C.get(k); let c = null; try { const A = (S.archive || []).find(x => x.s === s), e = A && A.extl ? extlOf(A, L.short) : null; c = e && e.champ ? e.champ : extFinal(L, s).o.champ; } catch (e) { c = null; } EXT_CH_C.set(k, c); return c; }
+function extChampsHTML(L) { try {
+  const ch = SEASONS.map(s => ({ s, t: extChampAt(L, s) })).filter(x => x.t), c = {}; ch.forEach(x => c[x.t] = (c[x.t] || 0) + 1);
+  const X = typeof WL !== 'undefined' && WL && WL.x && WL.x[L.short], W = X ? X.o.map((r, i) => r && X.c[r[0]] ? { w: i + 1, t: X.c[r[0]] } : null).filter(Boolean) : [];
+  const cell = (t, lab, last) => `<div class="${last ? 'last' : ''}" data-ext="${esc(t)}" style="cursor:pointer">${ecrest(t, 44)}<b>${esc(t)}</b><small>${lab}</small></div>`;
+  return `<div class="panel"><div class="ph"><div><div class="eyebrow">Champions</div><h2>历届联赛冠军 · ${esc(L.name)}</h2></div><span class="note">${ch.length ? '冠军次数：' + Object.entries(c).sort((a, b) => b[1] - a[1]).map(([t, n]) => `${esc(t)} ${n}`).join(' · ') : ''}</span></div>
+    <div class="eyebrow" style="margin-bottom:8px">${esc(L.short)}（S01 起）</div>
+    ${ch.length ? `<div class="champs">${ch.map((x, i) => cell(x.t, SN(x.s), i === ch.length - 1)).join('')}</div>` : '<div class="empty">还没有踢完的赛季</div>'}
+    ${W.length ? `<details style="margin-top:12px"><summary class="note" style="cursor:pointer">威联赛时代 W01–W50 冠军（${W.length} 届）</summary><div class="champs" style="margin-top:8px">${W.map(x => cell(x.t, WN(x.w), false)).join('')}</div></details>` : ''}</div>`;
+} catch (e) { console.error(e); return ''; } }
 function vExt() {
   return `<section class="view"><div><div class="eyebrow">Foreign leagues</div><h1>各赛区联赛</h1><p class="muted" style="margin:6px 0 0;font-size:13px">威伊士国内的下级联赛，以及星煌联赛和其他外赛区联赛的球队、实力和球员名单（联赛和球队都是化名）。点球队名看完整资料。</p></div>
   ${(() => { try { pyrInit(); return `<div class="panel"><div class="ph"><div><div class="eyebrow">Domestic pyramid</div><h2>威伊士国内联赛</h2></div><button class="btn ghost" data-go="pyr">看积分榜和升降级 →</button></div>
@@ -6642,6 +6654,7 @@ function vExt() {
     <div class="grid g-2" style="gap:10px;align-items:start">${PYR_TIERS.map(([k, n]) => { const L = pyrMembers(k).sort((a, b) => pyrStrAny(b) - pyrStrAny(a)); return `<details style="border:1px solid rgba(var(--tint),.1);border-radius:10px;padding:10px 12px"><summary style="cursor:pointer;display:flex;align-items:center;gap:8px"><b>${k}联赛</b><span class="dim" style="margin-left:auto;font-size:12px">${n} 队 · 实力 ${Math.min(...L.map(pyrStrAny)).toFixed(0)}–${Math.max(...L.map(pyrStrAny)).toFixed(0)}</span></summary>
       <div class="rank-list" style="margin-top:8px;max-height:320px;overflow:auto">${L.map(t => `<div class="rk" style="grid-template-columns:minmax(0,1fr) auto"><span>${pyrCell(t, 16)}${TD[t] ? ' <span class="chip" style="font-size:10px;padding:0 5px">名单</span>' : ''}</span><span class="mono dim">${Math.round(pyrStrAny(t) * 10) / 10}</span></div>`).join('')}</div></details>`; }).join('')}</div></div>`; } catch (e) { return ''; } })()}
   <div class="seg" role="group" aria-label="赛区" style="flex-wrap:wrap">${EXT_LEAGUES.map(L => `<button data-act="extTab" data-v="${esc(L.name)}" aria-pressed="${L.name === EXT_TAB}">${esc(L.short)}</button>`).join('')}</div>
+  ${extChampsHTML(EXT_LEAGUES.find(L => L.name === EXT_TAB) || EXT_LEAGUES[0])}
   ${(() => { try { return extLeagueHTML(EXT_LEAGUES.find(L => L.name === EXT_TAB) || EXT_LEAGUES[0]); } catch (e) { console.error(e); return ''; } })()}
   ${(() => { try { return extDcHTML(EXT_LEAGUES.find(L => L.name === EXT_TAB) || EXT_LEAGUES[0]); } catch (e) { console.error(e); return ''; } })()}
   ${(() => { try { return extLowerHTML(EXT_LEAGUES.find(L => L.name === EXT_TAB) || EXT_LEAGUES[0]); } catch (e) { console.error(e); return ''; } })()}
