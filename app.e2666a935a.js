@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = 'a32b99bec9';
+const VES_BUILD = '6da06cda65';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -6616,8 +6616,8 @@ function rankData() {
   const hon = Object.values(H).sort((a, b) => b.w - a.w || b.n - a.n);
   const R = { str, coef, win, hon }; RK_C.set(key, R); return R; }
 function vRank() {
-  const R = rankData(), F = t => RKF === 'all' || (RKF === 'ves' ? rkLg(t) === '威超' || rkLg(t) === '威伊士次级' : !(rkLg(t) === '威超' || rkLg(t) === '威伊士次级'));
-  const T = [['str', '战力排行'], ['coef', '外战积分'], ['hon', '荣誉排行']], FF = [['all', '全部'], ['ves', '威伊士'], ['ext', '外赛区']];
+  const R = rankData(), isV = t => rkLg(t) === '威超' || rkLg(t) === '威伊士次级', F = t => RKF === 'all' || (RKF === 'ves' ? isV(t) : !isV(t) && (RKF === 'ext' || LEAGUE_SHORT_OF(t) === RKF)); /* 2026-12-12：全部 + 十个联赛 */
+  const T = [['str', '战力排行'], ['coef', '外战积分'], ['hon', '荣誉排行']], FF = [['all', '全部'], ['ves', '威超']].concat(EXT_LEAGUES.map(L => [L.short, L.short]));
   const pos = (i) => `<td class="pos">${i + 1}</td>`, club = t => `<td class="l">${TD[t] ? tlink(t, 18) : `<button class="lnk tname" data-ext="${esc(t)}">${ecrest(t, 18)}<span>${esc(t)}</span></button>`}</td>`, lg = t => `<td class="l dim" style="font-size:12px">${esc(rkLg(t))}</td>`;
   let body = '';
   if (RKTAB === 'str') { const L = R.str.filter(x => F(x.t));
@@ -6633,7 +6633,7 @@ function vRank() {
     ${L.length ? `<div class="tw"><table><thead><tr><th>#</th><th class="l">球队</th><th class="l">联赛</th>${TS.map(k => `<th>${k}</th>`).join('')}<th>冠军数</th><th>含金量</th></tr></thead><tbody>${L.map((x, i) => `<tr title="${esc(Object.entries(x.list).map(([k, v]) => k + ' ' + v.map(SNW).join('、')).join('\n'))}">${pos(i)}${club(x.t)}${lg(x.t)}${TS.map(k => `<td class="${x.tiers[k] ? '' : 'dim'}">${x.tiers[k] || '–'}</td>`).join('')}<td>${x.n}</td><td class="pts">${x.w.toFixed(1)}</td></tr>`).join('')}</tbody></table></div><p class="note" style="margin:8px 0 0">鼠标停在一行上可以看是哪些冠军、哪几季拿的</p>` : `<div class="empty">${WL ? '还没有冠军纪录' : '正在载入威联赛时代的纪录…'}</div>`}</div>`; }
   return `<section class="view"><div><div class="eyebrow">Club rankings</div><h1>俱乐部排行榜</h1><p class="muted" style="margin:6px 0 0;font-size:13px">威伊士和各外赛区的俱乐部放在一起比：战力看本季实力，外战积分看近几季的洲际赛事表现，荣誉看拿过的冠军和含金量。</p></div>
   <div class="split" style="flex-wrap:wrap;gap:8px"><div class="seg" role="tablist" aria-label="排行类别">${T.map(([k, l]) => `<button data-act="rkTab" data-tab="${k}" aria-pressed="${RKTAB === k}">${l}</button>`).join('')}</div>
-  <div class="seg" role="group" aria-label="范围">${FF.map(([k, l]) => `<button data-act="rkF" data-tab="${k}" aria-pressed="${RKF === k}">${l}</button>`).join('')}</div></div>
+  <div class="seg" role="group" aria-label="范围" style="flex-wrap:wrap">${FF.map(([k, l]) => `<button data-act="rkF" data-tab="${k}" aria-pressed="${RKF === k}">${l}</button>`).join('')}</div></div>
   ${body}</section>`; }
 function vExt() {
   return `<section class="view"><div><div class="eyebrow">Foreign leagues</div><h1>各赛区联赛</h1><p class="muted" style="margin:6px 0 0;font-size:13px">威伊士国内的下级联赛，以及星煌联赛和其他外赛区联赛的球队、实力和球员名单（联赛和球队都是化名）。点球队名看完整资料。</p></div>
