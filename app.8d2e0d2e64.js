@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '7709ff05d0';
+const VES_BUILD = '44f58cfc9c';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -3183,7 +3183,7 @@ function seasonDoneBanner(T) {
   const cupL = grp('威伊士', crow('威超', T[0] && T[0].team) + crs(['威冠联赛', '威联赛杯', '社区杯'])) + grp('洲际与世界赛事', crs(['世联赛', '全联冠', '世俱杯', '全联杯', '全协联', '亚联冠', '超级杯'])) + grp('国家队大赛', NTb) + grp('U21', U21b);
   const extL = A && A.extl ? EXT_LEAGUES.map(L => { const e = A.extl[L.short]; if (!e || !e.champ) return ''; const D = EXT_DC[L.short], dc = e.dc || {}, ks = D ? [D.cup, D.lc, D.sup].filter(k => k && dc[k] && dc[k][0]) : [];
     return `<div class="rk" style="grid-template-columns:64px minmax(0,1fr);align-items:start"><span class="muted">${esc(L.short)}</span><span style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px"><span><span class="dim">联赛</span> ${extNm(e.champ, 14)}</span>${ks.map(k => `<span><span class="dim">${esc(k)}</span> ${extNm(dc[k][0], 14)}</span>`).join('')}</span></div>`; }).join('') : '';
-  return `<div class="panel" style="padding:16px 18px;border-color:var(--gold)"><div class="split"><div><div class="eyebrow">Season complete · 已结算</div><b style="font-size:16px">${SN(SEASON)} 赛季已全部踢完 · ${esc(T[0].team)} 夺冠</b><p class="note" style="margin:4px 0 0">杯赛和个人奖项已经结算，可以先在「赛事与奖项」、积分榜、数据榜里看个够；满意后再进入新赛季（届时才正式存档、升降级、退役与转会）。不满意可以重踢本季。</p></div><span class="btns"><button class="btn ghost" data-act="reset">重踢本季</button><button class="btn ghost" data-act="seeCups">查看杯赛与奖项</button>${true ? `<button class="btn ghost" data-go="transfers">转会市场${(() => { const n = mktGet().offers.filter(o => o.st === 'p').length; return n ? ` · ${n} 份报价` : ''; })()}</button>` : ''}<button class="btn primary" data-act="nextSeason">进入 ${SN(SEASON + 1)} →</button></span></div>
+  return `<div class="panel" style="padding:16px 18px;border-color:var(--gold)"><div class="split"><div><div class="eyebrow">Season complete · 已结算</div><b style="font-size:16px">${SN(SEASON)} 赛季已全部踢完 · ${esc(T[0].team)} 夺冠</b><p class="note" style="margin:4px 0 0">杯赛和个人奖项已经结算，可以先在「杯赛」「奖项」、积分榜、数据榜里看个够；满意后再进入新赛季（届时才正式存档、升降级、退役与转会）。不满意可以重踢本季。</p></div><span class="btns"><button class="btn ghost" data-act="reset">重踢本季</button><button class="btn ghost" data-act="seeCups">查看杯赛</button><button class="btn ghost" data-act="seeAwards">查看奖项</button>${true ? `<button class="btn ghost" data-go="transfers">转会市场${(() => { const n = mktGet().offers.filter(o => o.st === 'p').length; return n ? ` · ${n} 份报价` : ''; })()}</button>` : ''}<button class="btn primary" data-act="nextSeason">进入 ${SN(SEASON + 1)} →</button></span></div>
     <div class="grid g-2" style="gap:14px;margin-top:12px"><div><div class="eyebrow" style="margin-bottom:2px">各项赛事冠军</div>${cupL}</div>
     <div><div class="eyebrow" style="margin-bottom:6px">个人奖项</div><div class="rank-list">
       <div class="rk" style="grid-template-columns:76px minmax(0,1fr)"><span class="muted">金球奖</span><span>${who(W.ballon && W.ballon[0])}${bv[0] ? ` <span class="mono dim">${bv[0].pct}%</span>` : ''}</span></div>
@@ -11903,6 +11903,7 @@ document.addEventListener('click', e => {
   if (act === 'edReset') { const e = S.edits[el.dataset.uid]; const pid = UIDPID[el.dataset.uid] ?? (el.dataset.uid.startsWith('H|') ? +el.dataset.uid.slice(2) : null); if (e && pid != null) { if (e.orig != null) PL[pid][0] = e.orig; if (e.origPos != null) PL[pid][1] = e.origPos; if (e.origNat != null) PL[pid][2] = e.origNat; } delete S.edits[el.dataset.uid]; refreshAfterEdit(); return toast('已恢复原始资料'); }
   if (act === 'doRewind') { $('#dlg').close(); return rewindTo(+el.dataset.s); }
   if (act === 'seeCups') { cupSeason = SEASON; return go('cups'); }
+  if (act === 'seeAwards') { awSeason = SEASON; return go('awards'); }
   if (act === 'mktFast') return mktFast();
   if (act === 'pqAll') return pilotAll(el.dataset.t || null);
   if (act === 'pqOk' || act === 'pqNo') return pilotDecide(el.dataset.id, act === 'pqOk');
