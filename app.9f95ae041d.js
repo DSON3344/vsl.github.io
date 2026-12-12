@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '018cbc2e92';
+const VES_BUILD = 'a32b99bec9';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -2160,7 +2160,7 @@ function sqArchFix() { if (!S || S.sqFix >= 1 || !S.archive) return; S.sqFix = 1
   S.archive.forEach(A => Object.values(A.sq || {}).forEach(L => { L.forEach(r => { const m = /^H\|(\d+)$/.exec(r[0] || ''); if (!m) return; const a = histAge(+m[1], A.s); if (typeof a === 'number' && typeof r[4] === 'number' && a < r[4]) r[4] = a; });
     const used = new Set(), dup = []; L.slice().sort((x, y) => (y[5] || 0) - (x[5] || 0)).forEach(r => { if (used.has(r[3])) dup.push(r); else used.add(r[3]); });
     dup.forEach(r => { let n = (pool[ENGINE.LINE(r[2])] || []).find(x => !used.has(x)); if (!n) { n = 33; while (used.has(n)) n++; } r[3] = n; used.add(n); }); })); }
-/* ---------- 球神（2026-12-12 依 DSON）：能力突破 95 上限的极少数球员 ----------
+/* ---------- 95 以上的球员（2026-12-12 依 DSON）：能力突破 95 上限的极少数球员，不另加标签（内部代号 god） ----------
    十个联赛（威超 + 外赛区）合计，每 20 季大约出 1–2 位。S19 起（真实名单时期结束后）才会出现。
    人选：开季时全世界能力 91 以上、21–27 岁的球员里，能力最高（年轻的稍微加分）的那一位；同一时期最多只有一位在成形。
    被选中后上限变成 96（多数）、97 或 98（极少），两季内长到位，之后照年龄自然下滑。威联赛时代的范文西是史上第一位球神。 */
@@ -9596,7 +9596,6 @@ function potStatus(p) { try {
   if (!K && p.cv == null && !p.kidBust && !p.kidBloom && !E && typeof p.age0 === 'number') { let m = Math.max(g.pot || 0, p.rating0 || 0); for (let x = 16; x <= 40; x++) { const v = rAt(x); if (v != null && v > m) m = v; } const AI = archInfo(p.uid); m = Math.max(m, AI ? AI.first : cur); P0 = m; } /* 一般球员：潜力 = 成长曲线的巅峰（含加入时的能力） */
   if (!(P0 > 0)) P0 = (() => { try { return potentialOf(p); } catch (e) { return cur; } })(); P0 = Math.max(40, Math.min(RMAX, Math.round(P0))); if (!Number.isFinite(P0)) P0 = Number.isFinite(cur) ? cur : null; if (P0 == null) return null;
   let pk = Number.isFinite(cur) ? cur : 0; const ah = archPeak(p.uid); if (Number.isFinite(ah)) pk = Math.max(pk, ah); { const wp = wlRtPeak(p); if (wp) pk = Math.max(pk, wp); } /* 威联赛时代（W01–W50）达到过的能力也算生涯巅峰（2026-12-06：范文西这类巅峰在 W 时代的球员之前被误判成低于潜力） */ for (let x = 16; x < a; x++) { const v = rAt(x); if (Number.isFinite(v)) pk = Math.max(pk, v); } if (!pk) return null; /* 有存档就用存档里真实达到过的能力 */
-  { const pid0 = (() => { try { return UIDPID[p.uid] ?? p.pid; } catch (e) { return null; } })(), GD = godOf(p.uid, pid0); if (GD) { const top = Math.max(pk, GD.w ? GD.cap : Math.min(GD.cap, pk)); return { pot: Math.max(top, P0), est: P0, kind: 'over', pk: top, txt: '球神' + (a >= 29 && cur <= top - 2 ? ` · 年龄增长下滑（巅峰 ${top}）` : ''), tip: GD.w ? `威联赛时代的球神，巅峰能力 ${GD.cap}，史上第一位突破 95 的球员` : `S${String(GD.s0).padStart(2, '0')} 起被公认为球神：能力突破 95 的极少数球员，上限 ${GD.cap}` }; } }
   let fut = pk && Number.isFinite(cur) ? cur : pk; for (let x = a + 1; x <= a + 8; x++) { const v = rAt(x); if (Number.isFinite(v)) fut = Math.max(fut, v); }
   const growing = fut > cur && a <= 31, decl = a >= 29 && cur <= pk - 2, dTxt = decl ? ` · 年龄增长下滑（巅峰 ${pk}）` : '';
   const bustNow = B && a >= B.age;
