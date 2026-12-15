@@ -219,7 +219,7 @@ const DEF_NATDIR = () => { const RG = { 东亚: ['韩国', '日本', '中国'], 
 function newSeason() {
   const teams = HIST.s1.slice();
   const fx = ENGINE.fixtures(teams.slice().sort(() => Math.random() - .5)).map(r => r.map(m => ({ ...m, c: null, r: null })));
-  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, xr2: 1, fr2: 1, xrf: 1, xq: 1, aw3: 1, xa: 1, xb: 1, bal2: 1, aw4: 1, god: 1, t2rot: 1, xeng: 1, s00: 1, eliteFrom: 1, cattrFrom: 1, lgx: 1, finx: 1, yth: 1, grd: 1, cfx: 1, bal: 1, lgp2: 1, gy: 1, asia: 1, rv: 1, cf2: 1, kg: -99, ps2: 1, kd: 1, inj2: 1, bz2: 1, tie: 1, kc2: 1, pr2: 1, xs2: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
+  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, xr2: 1, fr2: 1, xrf: 1, xq: 1, aw3: 1, xa: 1, xb: 1, bal2: 1, aw4: 1, god: 1, fin3: 1, t2rot: 1, xeng: 1, s00: 1, eliteFrom: 1, cattrFrom: 1, lgx: 1, finx: 1, yth: 1, grd: 1, cfx: 1, bal: 1, lgp2: 1, gy: 1, asia: 1, rv: 1, cf2: 1, kg: -99, ps2: 1, kd: 1, inj2: 1, bz2: 1, tie: 1, kc2: 1, pr2: 1, xs2: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
 }
 const DIRTY = new Set();
 // 本机存档：先按原样存；空间不够时改存压缩版（约原大小的 1/5），读档时自动解压
@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '8e287aaee5';
+const VES_BUILD = '86901af917';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -2195,6 +2195,7 @@ function applyGrowth() {
   try { if (S && S.xq == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.xq = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 外援名额，从下一个没开踢的赛季起 */
   try { if (S && S.xrf == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.xrf = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 外赛区卖人后补新援，从下一个没开踢的赛季起 */
   try { if (S && S.fr2 == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.fr2 = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 剧本赛季改真模拟，从下一个没开踢的赛季起 */
+  try { if (S && S.fin3 == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.fin3 = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 洲际大赛与国家队大赛决赛用完整比赛引擎，从下一个没开踢的赛季起 */
   try { if (S && S.god == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.god = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 球神（能力 95 以上），从下一个没开踢的赛季起 */
   try { if (S && S.aw4 == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.aw4 = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 金球、世界足球先生拿过的人门槛越来越高，从下一个没开踢的赛季起 */
   try { if (S && S.bal2 == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.bal2 = pr > 0 ? S.season + 1 : S.season; } } catch (e) { }
@@ -3620,9 +3621,11 @@ after.table = () => {
 };
 /* 外赛区比赛战报（2026-12-01）：比分、首发、进球人和助攻都是这场比赛模拟时就定好的；
    进球分钟、红黄牌、传球、球员评分和技术统计用跟赛季数据同一套固定种子产生，所以跟球员的赛季数据完全对得上 */
+/* 外赛区每场进球的分钟（固定种子；比赛页、纪录、球队排行共用同一份） */
+function extGoalMin2(s, m) { const used = new Set(); return m.gl.map((g, i) => { let t = 2 + Math.floor(ghash(i + '#gm|xm|' + s + '|' + m.h + m.a) * 90); while (used.has(t)) t++; used.add(t); return { min: t, side: g[0], p: g[1], as: g[2] }; }).sort((x, y) => x.min - y.min); }
 function openExtMatch(li, s, di, mi) { const L = EXT_LEAGUES[li]; if (!L) return; let o; try { o = extSeason(L, s); } catch (e) { return; } const m = (o.days[di] || [])[mi]; if (!m) return;
   const d = $('#dlg'), by = o.byUid || {}, nm = u => (by[u] && by[u].name) || '?', H = (k, i) => ghash(i + '#' + k + '|xm|' + s + '|' + m.h + m.a);
-  const used = new Set(), gm = m.gl.map((g, i) => { let t = 2 + Math.floor(H('gm', i) * 90); while (used.has(t)) t++; used.add(t); return { min: t, side: g[0], p: g[1], as: g[2] }; }).sort((x, y) => x.min - y.min);
+  const gm = extGoalMin2(s, m);
   const evs = gm.map(g => ({ ...g, type: 'goal' })); const rt = {};
   [[m.lh, 0], [m.la, 1]].forEach(([L2, sd]) => L2.forEach(u => { const b = by[u], ln = b ? b.line : 'MF', k = '|' + u + '|' + o.s + '|' + m.h + m.a; if (ghash('xyc' + k) < ({ DF: 0.16, MF: 0.13, FW: 0.08, GK: 0.03 }[ln] || 0.1)) evs.push({ type: 'yellow', side: sd, p: u, min: 10 + Math.floor(ghash('xycm' + k) * 80) }); if (ghash('xrd' + k) < 0.005) evs.push({ type: 'red', side: sd, p: u, min: 30 + Math.floor(ghash('xrdm' + k) * 60) });
     const g = m.gl.filter(x => x[1] === u).length, a = m.gl.filter(x => x[2] === u).length, dd = sd ? m.y - m.x : m.x - m.y; rt[u] = Math.max(4.5, Math.min(10, 6.3 + ((b ? b.r : 75) - 80) * 0.05 + g * 0.7 + a * 0.4 + (dd > 0 ? 0.2 : dd < 0 ? -0.2 : 0) + (ghash('xr|' + u + '|' + s + '|' + m.h + m.a) - 0.5) * 0.6)); }));
@@ -4353,6 +4356,29 @@ function physMatch(h, a, opt, forms) {
   const out = physOutcome(spec), res = ENGINE.withSeed(seed, () => ENGINE.simulate(h, a, { ...opt, fixed: out })); spec.info = { poss: out.poss, shots: out.shots };
   res.phys = 1; return { res, spec };
 }
+/* ---------- 大赛决赛用完整比赛引擎（2026-12-15 依 DSON）----------
+   世联赛、全联冠决赛，以及世界杯、各洲国家队大赛的决赛：跟威超联赛同一套引擎 + 物理模拟踢完整场，比分、进球分钟、控球、射门都由引擎决定。
+   新进度从 S01、旧进度从下一个没开踢的赛季起（S.fin3）。每场只算一次，结果存进 S.finE，之后重算赛事都直接读，所以不同设备看到的一样、也不会每次重跑。
+   外赛区球队、国家队不在引擎的球队资料里：踢这一场时临时登记首发名单，踢完马上移除。有内定冠军的赛事不走引擎（照内定）。任何一步出错都退回原来的比分公式 */
+const finEOn = s => !!(typeof S !== 'undefined' && S && S.fin3 && s >= S.fin3 && s >= 1);
+const FIN_ENG_K = new Set(['世联赛', '全联冠']);
+var ENG_TMP = {};
+function engDuel(h, a, LH, LA, seedKey) {
+  const reg = [], add = (t, L) => { if (TD[t] || !L || L.length < 11) return; const xi = L.slice(0, 11), co = {}; xi.forEach(q => co[q.pos] = co[q.pos] || slotXY(q.pos));
+    TD[t] = { roster: xi.map(q => ({ name: q.name, pos: q.pos, rating: q.r })), coords: co, style: '', color: '#888' }; PDB[t] = L.map(q => ({ name: q.name, pos: q.pos, rating: q.r, attributes: q.attr || {}, age: q.age || 26, no: '' })); ENG_TMP[t] = 1; reg.push(t); };
+  add(h, LH); add(a, LA); if ((!TD[h]) || (!TD[a])) { reg.forEach(t => { delete TD[t]; delete PDB[t]; delete ENG_TMP[t]; }); return null; }
+  ENGINE.clearCache();
+  try { const seed = 1 + Math.floor(ghash('fine|' + seedKey) * 2147483000), opt = { weather: '晴天', slot: '晚上', neutral: true };
+    const res0 = ENGINE.withSeed(seed, () => ENGINE.simulate(h, a, opt)), spec = physSpec(h, a, compact(res0), null, 'fine|' + seedKey); spec.free = true; spec.events = spec.events.filter(e => !['goal', 'pmiss', 'yellow', 'red'].includes(e.type)); spec.buff = { h: 0, a: 0 };
+    const out = physOutcome(spec), r = ENGINE.withSeed(seed, () => ENGINE.simulate(h, a, { ...opt, fixed: out })), sd = x => x === 'a' || x === 1 ? 1 : 0;
+    const g = r.events.filter(e => e.type === 'goal').map(e => [sd(e.side), e.player, e.assist || '', Math.min(90, Math.max(1, Math.round(e.m)))]);
+    const cards = r.events.filter(e => e.type === 'yellow' || e.type === 'red').map(e => [sd(e.side), e.player, e.type === 'red' ? 1 : 0, Math.round(e.m)]);
+    return { hg: r.hg, ag: r.ag, g, cards, st: [r.stats.poss[0], r.stats.shots[0], r.stats.shots[1], r.stats.onTarget[0], r.stats.onTarget[1], r.stats.corners[0], r.stats.corners[1]], motm: r.motm ? [r.motm.name, r.motm.team] : null, eng: 1 };
+  } catch (e) { console.error(e); return null; }
+  finally { reg.forEach(t => { delete TD[t]; delete PDB[t]; delete ENG_TMP[t]; }); ENGINE.clearCache(); } }
+/* 取（或第一次时算出并记下）某项赛事某季决赛的引擎结果 */
+function finEng(s, k, h, a, LH, LA) { if (!finEOn(s)) return null; S.finE = S.finE || {}; const key = s + '|' + k, c = S.finE[key]; if (c && c.h === h && c.a === a) return c.r;
+  const r = engDuel(h, a, LH, LA, key + '|' + saltOf(s) + '|' + h + '|' + a); if (!r) return null; S.finE[key] = { h, a, r }; return r; }
 function physSpec(h, a, r, fm, seed, ri) {
   const sides = {};
   [['h', h, 0], ['a', a, 1]].forEach(([sd, t, i]) => { const lu = (r.lu && r.lu[i]) || ENGINE.lineup(t).xi.map(x => [x.name, x.slot]), pl = (r.pl && r.pl[i]) || [], F = fm && fm[i] && FORMS[fm[i]];
@@ -4838,7 +4864,12 @@ function pyrAdvance(A, rel) { const P = pyrInit(); if (!P || !A || !A.pyr) retur
 let CUP_REC = null, CUPD = null;
 /* 每场杯赛记下属于哪项赛事、哪个阶段、在威超第几周踢（赛程、直播比分、赛后数据都靠它） */
 let CUP_TAG = null, CUP_LEG = 0; const cupTag = () => { if (!CUP_TAG) return null; const { wk2, ...t } = CUP_TAG; return { ...t, leg: CUP_LEG, wk: CUP_LEG === 2 && wk2 ? wk2 : t.wk }; }; /* 两回合：第二回合踢在 wk2 那周 */
-function cupMatch(a, b, rnd, neutral) { const r = cupMatch0(a, b, rnd, neutral); if (CUP_REC) CUP_REC.push([a, b, r[0], r[1], 0, cupTag(), neutral ? 1 : 0]); return r; }
+function cupMatch(a, b, rnd, neutral) { let r = cupMatch0(a, b, rnd, neutral), E = null;
+  /* 世联赛、全联冠决赛：完整比赛引擎（S.fin3 起；有内定冠军的赛事照内定） */ if (CUP_TAG && CUP_TAG.st === '决赛' && FIN_ENG_K.has(CUP_TAG.k) && finEOn(CUP_S || SEASON) && !cupFixOf(CUP_TAG.k)) { try { E = finEng(CUP_S || SEASON, CUP_TAG.k, a, b, engSq(a), engSq(b)); if (E) r = [E.hg, E.ag]; } catch (e) { console.error(e); E = null; } }
+  if (CUP_REC) CUP_REC.push([a, b, r[0], r[1], 0, cupTag(), neutral ? 1 : 0, E]); return r; }
+/* 引擎决赛用的名单：威伊士球队由引擎自己排首发；外赛区球队用杯赛同一份首发（补上能力细项）+ 替补 */
+function engSq(t) { if (TD[t]) return null; const L = extEraSquad(t), F = FDB[t] || [], by = n => F.find(p => p.name === n); const xi = L.map(q => { const p = by(q.name); return { ...q, attr: p && p.attributes, age: p && p.age }; }), used = new Set(xi.map(q => q.name));
+  const bench = F.filter(p => !used.has(p.name) && (typeof p.age !== 'number' || p.age >= 18)).sort((x, y) => y.rating - x.rating).slice(0, 7).map(p => ({ name: p.name, pos: p.pos, r: p.rating, attr: p.attributes, age: p.age })); return xi.concat(bench); }
 function cupMatch0(a, b, rnd, neutral) { const d = clubStr(a) - clubStr(b), adv = neutral ? 1 : 1.1, r = [pois(1.35 * Math.exp(0.075 * d) * adv, rnd), pois(1.35 * Math.exp(-0.075 * d) / adv, rnd)];
   const F = CUP_TAG ? cupFixOf(CUP_TAG.k) : null; if (F && a === F && r[0] <= r[1]) r[0] = r[1] + 1; else if (F && b === F && r[1] <= r[0]) r[1] = r[0] + 1; /* 内定冠军：这项赛事每场都赢 */ return r; }
 // 外赛区联赛每季的名次（按实力和随机性快速推演）
@@ -5115,19 +5146,21 @@ function cupPlayerStats(matches, rnd) {
   const P = {}, get = (t, x) => P[t + '|' + x.name] || (P[t + '|' + x.name] = { name: x.name, team: t, pos: x.pos, ...Object.fromEntries(CUP_ROW_F.map(f => [f, 0])) });
   const str = t => { try { return clubStr(t); } catch (e) { return 80; } };
   const DT = cupPlayerStats.det; let cur = null;
-  matches.forEach(([a, b, x, y, et, tag, neu], mi) => {
+  matches.forEach(([a, b, x, y, et, tag, neu, EG], mi) => {
     const G = { }; cur = null; cupPlayerStats.tag = tag;
-    [[a, x, b], [b, y, a]].forEach(([t, n, o]) => { const L = sq(t, o); G[t] = []; if (!L.length) return; if (!et) L.forEach(q => get(t, q).apps++); for (let k = 0; k < n; k++) { const sc = pk(L, gw); get(t, sc).g++; let as = null; if (rnd() < 0.75) { as = pk(L, aw, sc); get(t, as).a++; } G[t].push([L.indexOf(sc), as ? L.indexOf(as) : -1, 0]); } });
-    if (DT) { const mr = seeded('cgm|' + CUP_S + '|' + mi + '|' + a + '|' + b), [lo, hi] = et ? [91, 120] : [1, 90], gl = []; [[a, 0], [b, 1]].forEach(([t, sd]) => { const L = sq(t, sd ? a : b); (G[t] || []).forEach(([si, ai]) => gl.push([sd, (L[si] || {}).name || '', ai >= 0 ? (L[ai] || {}).name || '' : '', lo + Math.floor(mr() * (hi - lo + 1))])); }); gl.sort((u, v) => u[3] - v[3]);
+    if (EG && !et) { /* 引擎决赛：进球、助攻照引擎的结果记（名单对不上的人改记给本队首发里同位置的人） */ [[a, 0, b], [b, 1, a]].forEach(([t, sd, o]) => { const L = sq(t, o); G[t] = []; if (!L.length) return; L.forEach(q => get(t, q).apps++); EG.g.filter(z => z[0] === sd).forEach(z => { let si = L.findIndex(q => q.name === z[1]); if (si < 0) si = Math.max(0, L.findIndex(q => ENGINE.LINE(q.pos) === 'FW')); get(t, L[si]).g++; let ai = z[2] ? L.findIndex(q => q.name === z[2]) : -1; if (ai >= 0) get(t, L[ai]).a++; G[t].push([si, ai, 0]); }); }); }
+    else [[a, x, b], [b, y, a]].forEach(([t, n, o]) => { const L = sq(t, o); G[t] = []; if (!L.length) return; if (!et) L.forEach(q => get(t, q).apps++); for (let k = 0; k < n; k++) { const sc = pk(L, gw); get(t, sc).g++; let as = null; if (rnd() < 0.75) { as = pk(L, aw, sc); get(t, as).a++; } G[t].push([L.indexOf(sc), as ? L.indexOf(as) : -1, 0]); } });
+    if (DT) { const mr = seeded('cgm|' + CUP_S + '|' + mi + '|' + a + '|' + b), [lo, hi] = et ? [91, 120] : [1, 90], gl = []; [[a, 0], [b, 1]].forEach(([t, sd]) => { const L = sq(t, sd ? a : b); (G[t] || []).forEach(([si, ai], gi) => gl.push([sd, (L[si] || {}).name || '', ai >= 0 ? (L[ai] || {}).name || '' : '', EG && !et ? (EG.g.filter(z => z[0] === sd)[gi] || [0, 0, 0, 45])[3] : lo + Math.floor(mr() * (hi - lo + 1))])); }); gl.sort((u, v) => u[3] - v[3]);
       if (et) { const pr = DT[DT.length - 1]; if (pr && pr.a === a && pr.b === b) { pr.et = [x, y]; pr.goals = pr.goals.concat(gl); } }
       else { cur = { tag, a, b, x, y, neu, la: sq(a, b).map(q => [q.name, q.pos, q.r]), lb: sq(b, a).map(q => [q.name, q.pos, q.r]), goals: gl }; DT.push(cur); } }
     if (et) return;
     // 其余数据：不消耗杯赛的随机数（赛果不变），另用固定种子
     const lr = seeded('cps|' + CUP_S + saltOf(CUP_S) + '|' + mi + '|' + a + '|' + b + '|' + x + '|' + y), sd = 1 + Math.floor(lr() * 2147483000);
     const La = sq(a, b), Lb = sq(b, a); if (!La.length || !Lb.length) return;
-    const poss = Math.max(32, Math.min(68, Math.round(50 + (str(a) - str(b)) * 1.1 + (lr() - 0.5) * 8)));
-    const shots = g => g + 4 + Math.floor(lr() * 8), sa = shots(x) + Math.max(0, Math.round((poss - 50) / 6)), sb = shots(y) + Math.max(0, Math.round((50 - poss) / 6));
-    const ota = Math.max(x, Math.round(sa * (0.35 + lr() * 0.12))), otb = Math.max(y, Math.round(sb * (0.35 + lr() * 0.12)));
+    let poss = Math.max(32, Math.min(68, Math.round(50 + (str(a) - str(b)) * 1.1 + (lr() - 0.5) * 8)));
+    const shots = g => g + 4 + Math.floor(lr() * 8); let sa = shots(x) + Math.max(0, Math.round((poss - 50) / 6)), sb = shots(y) + Math.max(0, Math.round((50 - poss) / 6));
+    let ota = Math.max(x, Math.round(sa * (0.35 + lr() * 0.12))), otb = Math.max(y, Math.round(sb * (0.35 + lr() * 0.12)));
+    if (EG && EG.st) { poss = EG.st[0]; sa = Math.max(x, EG.st[1]); sb = Math.max(y, EG.st[2]); ota = Math.min(sa, Math.max(x, EG.st[3])); otb = Math.min(sb, Math.max(y, EG.st[4])); } /* 引擎决赛：控球、射门照引擎 */
     const cards = L => { const c = [], n = Math.floor(lr() * 2.6); for (let k = 0; k < n; k++) { const i = 1 + Math.floor(lr() * (L.length - 1)); c.push([i, lr() < (rvOn(SEASON) ? 0.018 : 0.04) ? 1 : 0, 20 + lr() * 70]); } return c; };
     const rowsOf = ENGINE.withSeed(sd, () => [[a, La, x, y, sa, ota, otb, poss], [b, Lb, y, x, sb, otb, ota, 100 - poss]].map(([t, L, gf, ga, sh, ot, oot, po]) => ({ t, L, gf, ga, rows: ENGINE.sideStats(L.map(q => ({ slot: q.pos, line: ENGINE.LINE(q.pos), r: q.r, attr: q.attr, min: 90, start: 1 })), { goals: G[t], pmiss: [], cards: cards(L), shots: sh, ot, oppOt: oot, gf, ga, poss: po, press: false }) })));
     let best = null;
@@ -7681,6 +7714,16 @@ const NEED = { GK: 3, DF: 8, MF: 7, FW: 5 };
 function natSquad(nat, s, pool, u21) { const real = (pool[nat] || []).slice().sort((a, b) => b.r - a.r), fill = natFill(nat, s, u21), sq = [];
   Object.entries(NEED).forEach(([ln, n]) => { const L = real.filter(p => ENGINE.LINE(p.pos) === ln), F = fill.filter(p => ENGINE.LINE(p.pos) === ln); const all = L.concat(F).sort((a, b) => b.r - a.r).slice(0, n); sq.push(...all); });
   return sq; }
+/* 国家队大赛决赛：完整比赛引擎（S.fin3 起；内定冠军的赛事照内定）。出场名单沿用原来那场，进球、比分、点球照引擎 */
+function natFinEng(M, kind, s, SQ) { if (!finEOn(s) || INTL_FIX) return null; try {
+  const pl = {}; Object.values(PDB).forEach(L => L.forEach(p => pl[p.uid] = p)); Object.values(FDB).forEach(L => L.forEach(p => { if (!pl[p.uid]) pl[p.uid] = p; }));
+  const sqOf = n => { const sq = SQ[n] || [], xi = natXI(sq), rest = sq.filter(p => !xi.includes(p)).sort((x, y) => y.r - x.r).slice(0, 7); return xi.concat(rest).map(p => ({ name: p.name, pos: p.pos, r: Math.round(p.r), attr: pl[p.uid] && pl[p.uid].attributes, age: p.age, uid: p.uid })); };
+  const LH = sqOf(M.h), LA = sqOf(M.a); if (LH.length < 11 || LA.length < 11) return null;
+  const E = finEng(s, 'nat:' + kind, M.h, M.a, LH, LA); if (!E) return null;
+  const u = (L, n) => (L.find(q => q.name === n) || {}).uid || null, ev = M.ev.filter(e => e[0] === 'app');
+  E.g.forEach(([sd, n, as, mn]) => { const L = sd ? LA : LH, su = u(L, n) || (L.find(q => ENGINE.LINE(q.pos) === 'FW') || L[0]).uid; ev.push(['g', sd, su, as ? u(L, as) : null, mn]); });
+  let pen = null, et = 0; if (E.hg === E.ag) { et = 1; const r = seeded('finp|' + s + '|' + kind + '|' + saltOf(s)); let x = 0, y = 0; for (let i = 0; i < 5; i++) { if (r() < 0.76) x++; if (r() < 0.76) y++; } while (x === y) { if (r() < 0.75) x++; if (r() < 0.75) y++; } pen = [x, y]; }
+  const w = E.hg > E.ag ? M.h : E.ag > E.hg ? M.a : pen[0] > pen[1] ? M.h : M.a; return { ...M, hg: E.hg, ag: E.ag, et, pen, w, ev, eng: E }; } catch (e) { console.error(e); return null; } }
 function natXI(sq) { const by = ln => sq.filter(p => ENGINE.LINE(p.pos) === ln).sort((a, b) => b.r - a.r); return [...by('GK').slice(0, 1), ...by('DF').slice(0, 4), ...by('MF').slice(0, 3), ...by('FW').slice(0, 3)]; }
 const natStr = sq => { const x = natXI(sq); return x.length ? x.reduce((a, p) => a + p.r, 0) / x.length : 60; };
 const natCoach = (nat, s) => coachName('nc|' + nat + '|' + Math.floor((s + Math.floor(ghash('nco|' + nat) * 4)) / 4), NN_OTHER[nat] || nat);
@@ -7717,7 +7760,7 @@ function intlRun0(kind, s) { const [lab, cf, n] = INTL_CUPS[kind], u21 = kind ==
   let cur = []; if (kind === 'euro') { const W = adv.slice(0, 6), R = adv.slice(6, 12), T = adv.slice(12); cur = [[W[0], T[3]], [R[0], R[2]], [W[1], T[2]], [W[4], R[5]], [W[2], T[1]], [R[1], R[3]], [W[3], T[0]], [W[5], R[4]]]; }
   else { const W = adv.slice(0, G), R = adv.slice(G).reverse(); for (let i = 0; i < G; i += 2) { cur.push([W[i], R[i + 1]]); } for (let i = 0; i < G; i += 2) { cur.push([W[i + 1], R[i]]); } } /* 小组第一碰别组第二，同组的要到决赛才可能再碰 */
   const RN = { 16: '1/8 决赛', 8: '1/4 决赛', 4: '半决赛', 2: '决赛' }, ko = [];
-  while (cur.length) { const rd = { rd: RN[cur.length * 2] || '淘汰赛', m: [] }, nx = []; cur.forEach(([a, b]) => { const M = natMatch(a, b, SQ[a], SQ[b], rnd, true); rec(M); rd.m.push(comp(M).concat([M.w])); nx.push(M.w); }); ko.push(rd); if (nx.length === 1) break; cur = []; for (let i = 0; i < nx.length; i += 2) cur.push([nx[i], nx[i + 1]]); }
+  while (cur.length) { const rd = { rd: RN[cur.length * 2] || '淘汰赛', m: [] }, nx = []; const isF = cur.length === 1; cur.forEach(([a, b]) => { let M = natMatch(a, b, SQ[a], SQ[b], rnd, true); if (isF && !u21) M = natFinEng(M, kind, s, SQ) || M; rec(M); rd.m.push(comp(M).concat([M.w], M.eng ? [{ st: M.eng.st, cards: M.eng.cards, motm: M.eng.motm }] : [])); nx.push(M.w); }); ko.push(rd); if (nx.length === 1) break; cur = []; for (let i = 0; i < nx.length; i += 2) cur.push([nx[i], nx[i + 1]]); }
   const fin = ko[ko.length - 1].m[0], champ = fin[7], runner = fin[0] === champ ? fin[1] : fin[0];
   const reach = {}; field.forEach(x => reach[x.n] = 0); ko.forEach((rd, i) => rd.m.forEach(m => { reach[m[0]] = i + 1; reach[m[1]] = i + 1; })); reach[champ] = ko.length + 1;
   const pinfo = {}; Object.entries(SQ).forEach(([nat, L]) => L.forEach(p => pinfo[p.uid] = { ...p, nat }));
@@ -7727,7 +7770,7 @@ function intlRun0(kind, s) { const [lab, cf, n] = INTL_CUPS[kind], u21 = kind ==
   const P = u => u && pinfo[u] ? { uid: u, pid: pinfo[u].pid, name: pinfo[u].name, nat: pinfo[u].nat, club: pinfo[u].club, g: stats[u].g, a: stats[u].a } : null;
   const sqs = {}; Object.entries(SQ).forEach(([nat, L]) => sqs[nat] = L.map(p => [p.uid, p.pid, p.name, p.club, p.pos, p.r, p.age]));
   const stt = {}; ids.forEach(u => { const o = stats[u]; stt[u] = [o.apps, o.g, o.a]; });
-  return { k: kind, lab, s, teams: field.map(x => x.n), st, sq: sqs, groups: groups.map(g => ({ n: g.n, t: g.t, tb: g.tb, m: g.m.map(m => m.slice(0, 6)) })), ko, champ, runner, boot: P(boot), mvp: P(mvp), young: P(yng), stats: stt, ...intlCo(s, boot, ids, stats, P) };
+  return { k: kind, lab, s, teams: field.map(x => x.n), st, sq: sqs, groups: groups.map(g => ({ n: g.n, t: g.t, tb: g.tb, m: g.m.map(m => m.slice(0, 7)) })), ko, champ, runner, boot: P(boot), mvp: P(mvp), young: P(yng), stats: stt, ...intlCo(s, boot, ids, stats, P) };
 }
 const intlOf = s => { if (s <= 0) return (W_INTL_NOW && W_INTL && W_INTL[s]) || null; /* S 赛季的赛事不看 W 赛季（W 资料在背景算，什么时候算好不一定，不能影响存档结果） */ const A = (S.archive || []).find(x => x.s === s); return (A && A.intl) || null; };
 function intlPreField(kind, s, cands, n) { const byN = {}; cands.forEach(x => byN[x.n] = x); const fill = names => { const f = []; names.forEach(x => { if (byN[x] && !f.includes(byN[x])) f.push(byN[x]); }); cands.forEach(x => { if (f.length < n && !f.includes(x)) f.push(x); }); return f.slice(0, n).sort((a, b) => b.st - a.st); };
@@ -7819,7 +7862,26 @@ const natBadge = (n, sz = 18) => { const c = NAT_ISO[n]; if (!c) return natBadge
 const natLink = n => `<button class="lnk" data-nat="${esc(n)}" style="display:inline-flex;gap:6px;align-items:center">${natBadge(n, 16)}<span>${esc(n)}</span></button>`;
 function ipLink(p) { /* p: [uid, pid, name, club, ...] 或 {uid, pid, name} */ const uid = Array.isArray(p) ? p[0] : p.uid, pid = Array.isArray(p) ? p[1] : p.pid, name = Array.isArray(p) ? p[2] : p.name; if (pid != null) return `<button class="lnk" data-pid="${pid}">${esc(name)}</button>`; const t = TEAM_OF_UID[uid]; return t && BY_TN[t + '|' + name] ? `<button class="lnk" data-player="${esc(t)}|${esc(name)}">${esc(name)}</button>` : esc(name); }
 let INTL_V = { s: null, k: null, tab: 'cups' };
-function intlMatchRow(T, m) { const [h, a, hg, ag, et, pen] = m; return `<div class="rk" style="grid-template-columns:minmax(0,1fr) 74px minmax(0,1fr)"><span style="text-align:right">${natLink(h)}</span><span class="mono" style="text-align:center"><b>${hg} : ${ag}</b>${et ? `<span class="dim" style="font-size:10px"> ${pen ? `点球 ${pen[0]}:${pen[1]}` : '加时'}</span>` : ''}</span><span>${natLink(a)}</span></div>`; }
+var IM_REG = [];
+function intlMatchRow(T, m) { const [h, a, hg, ag, et, pen] = m; if (IM_REG.length > 3000) IM_REG = []; const id = IM_REG.push({ T, m }) - 1; return `<div class="rk" data-im="${id}" style="grid-template-columns:minmax(0,1fr) 74px minmax(0,1fr);cursor:pointer" title="查看比赛数据"><span style="text-align:right">${natLink(h)}</span><span class="mono" style="text-align:center"><b>${hg} : ${ag}</b>${et ? `<span class="dim" style="font-size:10px"> ${pen ? `点球 ${pen[0]}:${pen[1]}` : '加时'}</span>` : ''}</span><span>${natLink(a)}</span></div>`; }
+/* 国家队比赛的数据（2026-12-15）：比分、进球者和分钟照赛事模拟；控球、射门、射正、角球、红黄牌用固定种子按两队实力补出来（不动比分）。引擎踢的决赛直接用引擎的数据 */
+function intlMatchStats(T, m) { const [h, a, hg, ag] = m, E = m[8] && m[8].st ? m[8] : null, r = seeded('ims|' + T.k + '|' + T.s + '|' + h + '|' + a + '|' + hg + ':' + ag), sa = (T.st && T.st[h]) || 80, sb = (T.st && T.st[a]) || 80;
+  if (E) return { poss: E.st[0], sh: [Math.max(hg, E.st[1]), Math.max(ag, E.st[2])], ot: [Math.max(hg, E.st[3]), Math.max(ag, E.st[4])], cr: [E.st[5] || 0, E.st[6] || 0], cards: E.cards || [], motm: E.motm ? E.motm[0] : null, eng: 1 };
+  const poss = Math.max(30, Math.min(70, Math.round(50 + (sa - sb) * 1.2 + (r() - 0.5) * 10))), sh = [hg + 5 + Math.floor(r() * 8) + Math.max(0, Math.round((poss - 50) / 5)), ag + 5 + Math.floor(r() * 8) + Math.max(0, Math.round((50 - poss) / 5))];
+  const ot = [Math.min(sh[0], Math.max(hg, Math.round(sh[0] * (0.32 + r() * 0.14)))), Math.min(sh[1], Math.max(ag, Math.round(sh[1] * (0.32 + r() * 0.14))))], cr = [Math.round(2 + sh[0] / 3 + r() * 3), Math.round(2 + sh[1] / 3 + r() * 3)];
+  const cards = []; [0, 1].forEach(sd => { const n = Math.floor(r() * 3.2); for (let k = 0; k < n; k++) cards.push([sd, '', r() < 0.03 ? 1 : 0, 15 + Math.floor(r() * 75)]); }); return { poss, sh, ot, cr, cards, motm: null, eng: 0 }; }
+function openIntlMatch(id) { const R = IM_REG[id]; if (!R) return; const { T, m } = R, [h, a, hg, ag, et, pen] = m, X = intlMatchStats(T, m), d = $('#dlg');
+  const pinfo = {}; Object.entries(T.sq || {}).forEach(([nat, L]) => L.forEach(p => pinfo[p[0]] = p)); const nm = u => u ? (pinfo[u] ? pinfo[u][2] : String(u).split('|').pop()) : '';
+  const gl = (m[6] || []).slice().sort((x, y) => x[3] - y[3]), bar = (lab, A, B) => { const t = (A + B) || 1; return `<div class="rk" style="grid-template-columns:50px minmax(0,1fr) 70px minmax(0,1fr) 50px;gap:8px"><b class="mono" style="text-align:right">${A}</b><span style="display:block;height:6px;border-radius:3px;background:var(--acc);opacity:.75;justify-self:end;width:${Math.round(100 * A / t)}%"></span><span class="dim" style="text-align:center;font-size:12px">${lab}</span><span style="display:block;height:6px;border-radius:3px;background:var(--fg-3);opacity:.6;width:${Math.round(100 * B / t)}%"></span><b class="mono">${B}</b></div>`; };
+  const yc = sd => X.cards.filter(c => c[0] === sd && !c[2]).length, rc = sd => X.cards.filter(c => c[0] === sd && c[2]).length;
+  d.innerHTML = `<div class="dlg" style="position:relative;max-width:640px"><button class="btn ghost dlg-x" data-act="close" aria-label="关闭">✕</button>
+    <div class="eyebrow">${SN(T.s)} · ${esc(T.lab || '')}</div>
+    <div class="rk" style="grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;margin:10px 0"><span style="justify-self:end">${natLink(h)}</span><b class="mono" style="font-size:26px">${hg} : ${ag}</b><span>${natLink(a)}</span></div>
+    <p class="note" style="text-align:center;margin:0 0 10px">全场结束${et ? (pen ? ` · 点球 ${pen[0]}:${pen[1]}` : ' · 加时') : ''}${X.eng ? ' · 本场由完整比赛引擎模拟' : ''}</p>
+    ${gl.length ? `<div class="rank-list" style="margin-bottom:10px">${gl.map(g => `<div class="rk" style="grid-template-columns:minmax(0,1fr) 44px minmax(0,1fr);gap:8px"><span style="text-align:right">${g[0] ? '' : `${esc(nm(g[1]))}${g[2] ? ` <span class="dim" style="font-size:11px">（${esc(nm(g[2]))}）</span>` : ''}`}</span><span class="mono dim" style="text-align:center">${g[3] > 90 && !et ? '90+' : g[3]}'</span><span>${g[0] ? `${esc(nm(g[1]))}${g[2] ? ` <span class="dim" style="font-size:11px">（${esc(nm(g[2]))}）</span>` : ''}` : ''}</span></div>`).join('')}</div>` : (hg + ag ? '<p class="note">这场的进球明细没有记录（较早的赛季）</p>' : '')}
+    <div class="rank-list">${bar('控球 %', X.poss, 100 - X.poss)}${bar('射门', X.sh[0], X.sh[1])}${bar('射正', X.ot[0], X.ot[1])}${bar('角球', X.cr[0], X.cr[1])}${bar('黄牌', yc(0), yc(1))}${rc(0) + rc(1) ? bar('红牌', rc(0), rc(1)) : ''}</div>
+    ${X.motm ? `<p class="note" style="margin-top:10px">全场最佳：${esc(X.motm)}</p>` : ''}</div>`;
+  if (!d.open) d.showModal(); }
 function intlGroupsHTML(groups, hl) { return `<div class="grid g-2" style="gap:12px;margin-top:10px">${groups.map(g => `<div><div class="eyebrow" style="margin-bottom:4px">${esc(g.n)} 组</div><div class="tw"><table><thead><tr><th class="l">球队</th><th>赛</th><th>胜</th><th>平</th><th>负</th><th>进</th><th>失</th><th>积分</th></tr></thead><tbody>${g.tb.map(r => `<tr${hl && hl(r[0]) ? ' style="background:color-mix(in srgb,var(--good) 14%,transparent)"' : ''}><td class="l">${natLink(r[0])}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td>${r[5]}</td><td>${r[6]}</td><td class="pts">${r[7]}</td></tr>`).join('')}</tbody></table></div></div>`).join('')}</div>`; }
 function intlTopScorers(T, k = 10) { const pinfo = {}; Object.entries(T.sq).forEach(([nat, L]) => L.forEach(p => pinfo[p[0]] = { p, nat })); const top = Object.keys(T.stats).filter(u => T.stats[u][1] > 0 && pinfo[u]).sort((a, b) => T.stats[b][1] - T.stats[a][1] || T.stats[b][2] - T.stats[a][2]).slice(0, k);
   return `<div class="rank-list">${top.map((u, i) => `<div class="rk" style="grid-template-columns:22px minmax(0,1fr) auto"><span class="dim mono">${i + 1}</span><span>${ipLink(pinfo[u].p)} <span class="dim">${esc(pinfo[u].nat)}</span></span><span class="mono">${T.stats[u][1]} 球</span></div>`).join('') || '<p class="note">—</p>'}</div>`; }
@@ -11898,7 +11960,7 @@ function confirmReset() {
 document.addEventListener('change', e => { if (e.target && e.target.id === 'edPers') { const n = document.getElementById('edPersNote'); if (n && PERS[e.target.value]) n.textContent = PERS[e.target.value][1]; } });
 document.addEventListener('change', e => { const el = e.target.closest && e.target.closest('[data-role]'); if (!el) return; setRole(el.dataset.t, el.dataset.role, el.value); });
 document.addEventListener('click', e => {
-  const el = e.target.closest('[data-xm],[data-pid],[data-hm],[data-statsgo],[data-tmode],[data-pmode],[data-go],[data-act],[data-team],[data-pyp],[data-player],[data-fx],[data-tbl],[data-w],[data-neutral],[data-line],[data-speed],[data-hs],[data-sm],[data-scat],[data-sline],[data-ext],[data-cupm],[data-nat],[data-campus]');
+  const el = e.target.closest('[data-xm],[data-im],[data-pid],[data-hm],[data-statsgo],[data-tmode],[data-pmode],[data-go],[data-act],[data-team],[data-pyp],[data-player],[data-fx],[data-tbl],[data-w],[data-neutral],[data-line],[data-speed],[data-hs],[data-sm],[data-scat],[data-sline],[data-ext],[data-cupm],[data-nat],[data-campus]');
   if (!el) { if (e.target === $('#dlg')) $('#dlg').close(); return; }
   if (el.dataset.nat) { e.preventDefault(); return openNation(el.dataset.nat); }
   if (el.dataset.go) { e.preventDefault(); navClose(); if (el.dataset.go === 'teams') { teamSel = null; tmSq = null; } return go(el.dataset.go, el.dataset.cup || null); }
@@ -11909,6 +11971,7 @@ document.addEventListener('click', e => {
   if (el.dataset.pmode) { PF = { ...PF, mode: el.dataset.pmode, team: '', limit: 60, sort: el.dataset.pmode === 'hist' ? 'goals' : 'rating' }; return render(); }
   if (el.dataset.cupm != null && el.dataset.cupm !== '') return cupMatchDlg(+el.dataset.cupm);
   if (el.dataset.xm) { const [li, s2, di, mi] = el.dataset.xm.split('|').map(Number); return openExtMatch(li, s2, di, mi); }
+  if (el.dataset.im != null) return openIntlMatch(+el.dataset.im);
   if (el.dataset.ext) return PYR_SET.has(el.dataset.ext) ? pyrTeamDlg(el.dataset.ext) : openExtClub(el.dataset.ext);
   if (el.dataset.pyp) return openPyrPlayer(el.dataset.pyp);
   if (el.dataset.player) { const [t, n] = el.dataset.player.split('|'); return openPlayer(t, n); }
