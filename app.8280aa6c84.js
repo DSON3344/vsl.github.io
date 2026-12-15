@@ -219,7 +219,7 @@ const DEF_NATDIR = () => { const RG = { 东亚: ['韩国', '日本', '中国'], 
 function newSeason() {
   const teams = HIST.s1.slice();
   const fx = ENGINE.fixtures(teams.slice().sort(() => Math.random() - .5)).map(r => r.map(m => ({ ...m, c: null, r: null })));
-  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, xr2: 1, fr2: 1, xrf: 1, xq: 1, aw3: 1, xa: 1, xb: 1, bal2: 1, aw4: 1, god: 1, fin3: 1, t2rot: 1, xeng: 1, s00: 1, eliteFrom: 1, cattrFrom: 1, lgx: 1, finx: 1, yth: 1, grd: 1, cfx: 1, bal: 1, lgp2: 1, gy: 1, asia: 1, rv: 1, cf2: 1, kg: -99, ps2: 1, kd: 1, inj2: 1, bz2: 1, tie: 1, kc2: 1, pr2: 1, xs2: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
+  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, xr2: 1, fr2: 1, xrf: 1, xq: 1, aw3: 1, xa: 1, xb: 1, bal2: 1, aw4: 1, god: 1, fin3: 1, frm: 1, t2rot: 1, xeng: 1, s00: 1, eliteFrom: 1, cattrFrom: 1, lgx: 1, finx: 1, yth: 1, grd: 1, cfx: 1, bal: 1, lgp2: 1, gy: 1, asia: 1, rv: 1, cf2: 1, kg: -99, ps2: 1, kd: 1, inj2: 1, bz2: 1, tie: 1, kc2: 1, pr2: 1, xs2: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
 }
 const DIRTY = new Set();
 // 本机存档：先按原样存；空间不够时改存压缩版（约原大小的 1/5），读档时自动解压
@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '0d0203be55';
+const VES_BUILD = '0e724e996e';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -1730,7 +1730,7 @@ function extRow(p, s) {
   const club = clubAt(p, s); if (!club || TD[club] || !EXT_CLUB[club]) return null;
   if (RET_S[p.uid] != null && s > RET_S[p.uid]) return null;
   const a = pAge(p, s); if (a < 17) return null;
-  const r = godR(p.uid, s, Math.min(RMAX, (s >= p.s0 ? growthOf(p).at(a) : growthOf(p).past(a)) + xrbOf(club, s))), str = EXT_CLUB[club].str; /* 球神可以超过 95 */
+  const r = godR(p.uid, s, Math.min(RMAX, (s >= p.s0 ? growthOf(p).at(a) : growthOf(p).past(a)) + xrbOf(club, s) + frmOf(p.uid, s))), str = EXT_CLUB[club].str; /* 球神可以超过 95 */
   const rnd = seeded('xr|' + p.uid + '|' + s), line = ENGINE.LINE(p.pos);
   const starter = r >= str - 4 || rnd() < 0.25;
   const apps = starter ? 27 + Math.floor(rnd() * 12) : 5 + Math.floor(rnd() * 18), starts = starter ? apps - Math.floor(rnd() * 4) : Math.floor(apps * 0.35);
@@ -2195,6 +2195,7 @@ function applyGrowth() {
   try { if (S && S.xq == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.xq = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 外援名额，从下一个没开踢的赛季起 */
   try { if (S && S.xrf == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.xrf = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 外赛区卖人后补新援，从下一个没开踢的赛季起 */
   try { if (S && S.fr2 == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.fr2 = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 剧本赛季改真模拟，从下一个没开踢的赛季起 */
+  try { if (S && S.frm == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.frm = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 每季状态浮动（全体球员，含外赛区），从下一个没开踢的赛季起 */
   try { if (S && S.fin3 == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.fin3 = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 洲际大赛与国家队大赛决赛用完整比赛引擎，从下一个没开踢的赛季起 */
   try { if (S && S.god == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.god = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 球神（能力 95 以上），从下一个没开踢的赛季起 */
   try { if (S && S.aw4 == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.aw4 = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 金球、世界足球先生拿过的人门槛越来越高，从下一个没开踢的赛季起 */
@@ -2260,7 +2261,7 @@ function applyGrowth() {
   try { applyPreseason(); } catch (e) { console.error(e); } /* S01 季前转会 */
   applyWinterDeals(SEASON);
   try { if (SEASON >= 18 && (S.teams || []).some(t => (PDB[t] || []).length < 16)) fillSquads(SEASON); } catch (e) { console.error(e); } /* 本季有球队人数严重不足（不到 16 人）：开季就补，免得比赛出错 */
-  Object.values(FDB).forEach(l => l.forEach(p => { if (typeof p.age0 !== 'number') return; p.age = pAge(p, SEASON); p.rating = growthOf(p).at(p.age); if (SEASON > 18) p.value = 'ⰵ' + valueM(p.rating, p.age) + 'M'; }));
+  Object.values(FDB).forEach(l => l.forEach(p => { if (typeof p.age0 !== 'number') return; p.age = pAge(p, SEASON); p.rating = Math.max(40, Math.min(RMAX, growthOf(p).at(p.age) + frmOf(p.uid, SEASON))); if (SEASON > 18) p.value = 'ⰵ' + valueM(p.rating, p.age) + 'M'; }));
   BY_TN = {}; TEAM_OF_UID = {}; UIDX = null;
   Object.entries(PDB).forEach(([t, list]) => list.forEach(p => {
     p.team = t; BY_TN[t + '|' + p.name] = p; if (p.uid) TEAM_OF_UID[p.uid] = t;
@@ -2567,12 +2568,16 @@ const isPending = s => s === SEASON && !!pendingArchive();
 /* 赛季表现调整：每季结束时按场上表现给球员加减能力（累积，存进进度会同步）。
    同位置线、同能力的球员场均评分该有多高先拟合出来，踢得比预期好就加分、差就减分；
    年轻球员拿到大量出场时间额外成长，老将坐板凳会掉得更快。少数人会有大爆发或大滑坡。 */
+/* 每季状态浮动（2026-12-15 依 DSON）：现实里几乎每个球员每季的能力都会上下动一点。每人每季按固定种子抽一个状态值（-2～+2，多数是 -1、0、+1），
+   不累积，所以只造成季与季之间的小起伏，不会让联赛整体变强或变弱。威伊士和外赛区球员都适用；剧本时期照剧本的球员不受影响。新进度从 S01、旧进度从下一个没开踢的赛季起（S.frm） */
+function frmOn(s) { return !!(typeof S !== 'undefined' && S && S.frm && s >= S.frm); }
+function frmOf(uid, s) { if (!uid || !frmOn(s)) return 0; const h = ghash('frm|' + uid + '|' + s); return h < 0.05 ? -2 : h < 0.33 ? -1 : h < 0.67 ? 0 : h < 0.95 ? 1 : 2; }
 function pfOf(uid) { if (typeof S === "undefined" || !S) return 0; if (uid && String(uid).startsWith('K|X|') && scrLockedUid(uid) && (SEASON < SCR_END || (ACAD_ID[String(uid).slice(2)] || {}).rx)) return 0; /* 剧本球员的能力按剧本走，不受场上表现加减 */ return ((S.pf && uid && S.pf[uid]) || 0) - (uid ? Math.round(S.gdef || 0) : 0); } /* gdef：全联赛的能力通胀校正 */
 /* 顶端压缩：85 分以上的部分按比例缩（g 越大缩得越多），保证原始能力越高、显示的能力不会越低。
    2026-11-27 修：原本是「85 以上每分扣 g/6、扣满 g 为止」，g 超过 6 后会倒挂（g=11 时原始 91 只剩 80、比原始 86 的 84 还低），
    年轻球员越练越强、显示的能力反而一季掉 5、6 分，联赛的球星也越来越少 */
 function topAdj(r) { const g = (typeof S !== 'undefined' && S && S.gtop) || 0; return g > 0 && r > 85 ? Math.round((r - 85) * g / (g + 6)) : 0; }
-function pfApply(p) { if (!p || p._pf) return; p._pf = 1; if (nm4() && scrLockedUid(p.uid) && (SEASON < SCR_END || (ACAD_ID[String(p.uid).slice(2)] || {}).rx)) return; /* 剧本球员：能力照剧本 */ let d = pfOf(p.uid); d -= topAdj(p.rating + d); /* 顶端防通胀：只压 85 分以上的，越高压得越多 */ { const z = pf0Of(p.uid); d = capGain(p.rating + z, d - z) - p.rating; } if (d > 0) { /* 防通胀：场上表现加的分不能把球员顶过潜力太多（青训小将按青训潜力，年轻球员按成长潜力，最多高出 2 分） */ let pt = null; try { const kk = p.acad && typeof ACAD_ID !== 'undefined' ? ACAD_ID[p.acad] : null; if (kk && !kk.lock) pt = kidPot(kk, SEASON); else if (typeof p.age0 === 'number' && (p.age || 30) <= 23) pt = growthOf(p).pot; } catch (e) { } if (pt != null) d = Math.min(d, Math.max(0, Math.round(pt) + 2 - p.rating)); } if (!rzEx(p) && d) d = Math.round(RZ(RZI(p.rating) + d)) - p.rating; /* 压缩后的能力上，表现加减也按同样比例 */ if (p.rating + d > RMAX) d = RMAX - p.rating; if (!d) return; p.rating = Math.max(40, Math.min(RMAX, p.rating + d)); if (p.attributes) Object.keys(p.attributes).forEach(k => p.attributes[k] = Math.max(20, Math.min(99, p.attributes[k] + d))); }
+function pfApply(p) { if (!p || p._pf) return; p._pf = 1; if (nm4() && scrLockedUid(p.uid) && (SEASON < SCR_END || (ACAD_ID[String(p.uid).slice(2)] || {}).rx)) return; /* 剧本球员：能力照剧本 */ let d = pfOf(p.uid); d -= topAdj(p.rating + d); /* 顶端防通胀：只压 85 分以上的，越高压得越多 */ { const z = pf0Of(p.uid); d = capGain(p.rating + z, d - z) - p.rating; } if (d > 0) { /* 防通胀：场上表现加的分不能把球员顶过潜力太多（青训小将按青训潜力，年轻球员按成长潜力，最多高出 2 分） */ let pt = null; try { const kk = p.acad && typeof ACAD_ID !== 'undefined' ? ACAD_ID[p.acad] : null; if (kk && !kk.lock) pt = kidPot(kk, SEASON); else if (typeof p.age0 === 'number' && (p.age || 30) <= 23) pt = growthOf(p).pot; } catch (e) { } if (pt != null) d = Math.min(d, Math.max(0, Math.round(pt) + 2 - p.rating)); } if (!rzEx(p) && d) d = Math.round(RZ(RZI(p.rating) + d)) - p.rating; /* 压缩后的能力上，表现加减也按同样比例 */ d += frmOf(p.uid, SEASON); /* 状态浮动 */ if (p.rating + d > RMAX) d = RMAX - p.rating; if (!d) return; p.rating = Math.max(40, Math.min(RMAX, p.rating + d)); if (p.attributes) Object.keys(p.attributes).forEach(k => p.attributes[k] = Math.max(20, Math.min(99, p.attributes[k] + d))); }
 /* 伤病类型：比赛里的伤按缺阵轮数定性（同样的轮数用固定种子挑一种），训练伤沿用原本的描述 */
 function injKind(dur, key, what) { const h = ghash('ik|' + key); if (dur >= 15) return '十字韧带断裂'; if (dur >= 10) return h < 0.5 ? '跟腱撕裂' : '骨折'; if (dur >= 6) return h < 0.5 ? '半月板损伤' : '膝关节韧带撕裂'; if (what) return what; return dur >= 4 ? '肌肉撕裂' : '肌肉拉伤'; }
 /* [下滑概率, 最少掉几分, 最多掉几分] */
@@ -3157,16 +3162,28 @@ function vU18() { u21Sync(); if (!ythOn(SEASON)) return `<section class="view"><
       <div class="panel"><div class="eyebrow" style="margin-bottom:8px">射手榜</div>${lst(top(q => q[1] * 1000 + q[2], 10), q => q[1], ' 球')}</div>
       ${hist.length ? `<div class="panel"><div class="eyebrow" style="margin-bottom:8px">历届冠军</div>${hist.map(([s2, h]) => `<div class="rk" style="grid-template-columns:50px minmax(0,1fr)"><span class="dim mono">${SN(+s2)}</span><span style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">${h.champ ? u21c(h.champ) + '<b>' + esc(h.champ) + '</b>' : '–'}${h.bootCo ? ` · 射手王 ${h.bootCo.map(x => esc(x[0])).join('、')}（并列，${h.bootCo[0][3]} 球）` : h.top ? ` · 射手王 ${esc(h.top[0])}（${h.top[2]} 球）` : ''}${h.mvp ? ` · 最佳球员 ${esc(h.mvp[0])}` : ''}</span></div>`).join('')}</div>` : ''}
     </div></div>${(() => { try { return u18xHTML(); } catch (e) { console.error(e); return ''; } })()}</section>`; }
-function pfPanel() { const L = S.pfLog && S.pfLog[SEASON - 1]; if (!L || !L.length || playedRounds() > 6) return '';
-  const row = x => `<div class="rk" style="grid-template-columns:minmax(0,1fr) auto"><span style="display:flex;align-items:center;gap:6px;min-width:0"><span style="display:inline-flex;flex:none">${crest(x[2], 16)}</span><button class="lnk" data-player="${esc(x[2])}|${esc(x[1])}"><b>${esc(x[1])}</b></button><span class="dim mono" style="font-size:11px">${x[5]}${x[4] ? ' · 场均 ' + x[4].toFixed(2) : ''}${x[6] ? ' · ' + esc(x[6]) : ''}</span></span><b class="mono" style="color:${x[3] > 0 ? 'var(--win,#3c9)' : 'var(--loss,#e55)'}">${x[3] > 0 ? '+' : ''}${x[3]}</b></div>`;
-  const up = L.filter(x => x[3] > 0).slice(0, 5), dn = L.filter(x => x[3] < 0).slice(0, 5);
-  return `<div class="panel"><div class="ph"><div><div class="eyebrow">${SN(SEASON - 1)} → ${SN(SEASON)} · 赛季表现调整</div><h2>踢得好加分、踢得差减分，重伤可能掉分</h2></div><button class="btn ghost" data-act="pfAll">全部 ${L.length} 人</button></div>
-    ${nm4() && SEASON === SCR_END && !L.some(x => String(x[0] || '').startsWith('K|X|')) ? `<p class="note" style="margin:0 0 10px">${SN(SCR_END)} 是剧本的最后一季：威超球员这季的能力照旧数据设定，所以 ${SN(SCR_END - 1)} 的场上表现不做加减分（也就没有退步名单）；下面只有青训和次级联赛年轻球员的训练成长。${SN(SCR_END)} 踢完后恢复正常的表现加减。</p>` : ''}
+/* 赛季能力变动（2026-12-15 改）：以前只列「表现调整」那一项（剧本时期几乎没人上榜，看起来像整个联赛只有两个人掉分）。
+   现在列出每个人这季跟上季的实际能力差：威超看上季存档名单 vs 本季名单，外赛区顶级联赛看两季的阵容；原因写表现调整、伤病、状态浮动、年龄 */
+var RCHG_C = null;
+function rateChg() { const s1 = SEASON - 1, A = (S.archive || []).find(x => x.s === s1); if (!A || !A.sq) return null; const key = SEASON + '|' + (S.archive || []).length + '|' + (S.reset || '') + '|' + MOD_VER; if (RCHG_C && RCHG_C.key === key) return RCHG_C.R;
+  const pfl = {}, out = []; ((S.pfLog && S.pfLog[s1]) || []).forEach(x => pfl[x[0]] = x);
+  const why = (uid, d, age, pfx) => { const w = []; if (pfx && pfx[3]) w.push(`${pfx[3] > 0 ? '+' : ''}${pfx[3]} ${pfx[6] || '场上表现'}`); const fd = frmOf(uid, SEASON) - frmOf(uid, s1); if (fd) w.push(`状态${fd > 0 ? '回升' : '下滑'} ${fd > 0 ? '+' : ''}${fd}`); const rest = d - (pfx ? pfx[3] : 0) - fd; if (rest > 0) w.push(age <= 23 ? '成长期' : '成长'); else if (rest < 0) w.push(age >= 30 ? '年龄增长' : '成长曲线回落'); return w.join('；'); };
+  const old = {}; Object.entries(A.sq).forEach(([t, L]) => L.forEach(([uid, name, pos, no, age, rating]) => { if (uid && Number.isFinite(rating)) old[uid] = { t, rating, age }; }));
+  Object.entries(PDB).forEach(([t, L]) => (L || []).forEach(p => { const o = p.uid && old[p.uid]; if (!o || !Number.isFinite(p.rating)) return; const d = p.rating - o.rating; out.push({ uid: p.uid, n: p.name, t, lg: '威超', r0: o.rating, r1: p.rating, d, age: p.age, why: d ? why(p.uid, d, p.age || 26, pfl[p.uid]) : '' }); }));
+  try { const Q0 = extSquadsAt(s1), M0 = {}; Object.values(Q0).forEach(L => (L || []).forEach(q => M0[q.uid] = q.r)); const Q1 = extSquadsAt(SEASON);
+    EXT_LEAGUES.forEach(L => clubsAt(L, SEASON).forEach(c => (Q1[c] || []).forEach(q => { const r0 = M0[q.uid]; if (r0 == null || !Number.isFinite(q.r)) return; const age = (q.p && q.p.age) || 26, d = q.r - r0; out.push({ uid: q.uid, n: q.name, t: c, lg: L.short, r0, r1: q.r, d, age, why: d ? why(q.uid, d, age, null) : '' }); }))); } catch (e) { console.error(e); }
+  RCHG_C = { key, R: out }; return out; }
+var RCHG_TAB = 'ves';
+function pfPanel() { if (playedRounds() > 6) return ''; const R = rateChg(); if (!R || !R.length) return '';
+  const L = R.filter(x => RCHG_TAB === 'ves' ? x.lg === '威超' : x.lg !== '威超'), up = L.filter(x => x.d > 0).sort((a, b) => b.d - a.d).slice(0, 5), dn = L.filter(x => x.d < 0).sort((a, b) => a.d - b.d).slice(0, 5), cnt = k => L.filter(x => k > 0 ? x.d > 0 : k < 0 ? x.d < 0 : !x.d).length;
+  const row = x => `<div class="rk" style="grid-template-columns:minmax(0,1fr) auto"><span style="display:flex;align-items:center;gap:6px;min-width:0"><span style="display:inline-flex;flex:none">${x.lg === '威超' ? crest(x.t, 16) : ecrest(x.t, 16)}</span><button class="lnk" data-player="${esc(x.t)}|${esc(x.n)}"><b>${esc(x.n)}</b></button><span class="dim mono" style="font-size:11px">${x.r0}→${x.r1}${x.lg !== '威超' ? ' · ' + esc(x.lg) : ''}${x.why ? ' · ' + esc(x.why) : ''}</span></span><b class="mono" style="color:${x.d > 0 ? 'var(--win,#3c9)' : 'var(--loss,#e55)'}">${x.d > 0 ? '+' : ''}${x.d}</b></div>`;
+  return `<div class="panel"><div class="ph"><div><div class="eyebrow">${SN(SEASON - 1)} → ${SN(SEASON)} · 赛季能力变动</div><h2>成长、年龄、场上表现、伤病和状态起伏</h2></div><div class="btns" style="gap:6px"><div class="seg" role="group"><button class="${RCHG_TAB === 'ves' ? 'on' : ''}" data-act="rchgTab" data-v="ves">威超</button><button class="${RCHG_TAB === 'ext' ? 'on' : ''}" data-act="rchgTab" data-v="ext">外赛区</button></div><button class="btn ghost" data-act="pfAll">全部 ${L.length} 人</button></div></div>
+    <p class="note" style="margin:0 0 10px">上升 <b style="color:var(--win,#3c9)">${cnt(1)}</b> 人 · 下降 <b style="color:var(--loss,#e55)">${cnt(-1)}</b> 人 · 持平 ${cnt(0)} 人${RCHG_TAB === 'ext' ? '（外赛区九个顶级联赛）' : ''}</p>
     <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px"><div><div class="eyebrow" style="margin-bottom:6px">进步最多</div>${up.map(row).join('') || '<p class="muted">没有</p>'}</div><div><div class="eyebrow" style="margin-bottom:6px">退步最多</div>${dn.map(row).join('') || '<p class="muted">没有</p>'}</div></div>
-    <p class="note" style="margin:10px 0 0">按场均评分跟同位置、同能力球员的预期比较；年轻球员踢得多会额外成长，老将坐板凳掉得快。年龄一季长一岁。</p></div>`; }
-function pfAllDlg() { const L = (S.pfLog && S.pfLog[SEASON - 1]) || [], d = $('#dlg');
-  d.innerHTML = `<div class="dlg" style="position:relative"><button class="btn ghost dlg-x" data-act="close" aria-label="关闭">✕</button><div class="eyebrow">${SN(SEASON - 1)} → ${SN(SEASON)}</div><h2 style="margin:4px 0 12px">赛季表现调整</h2>
-    <div class="tw"><table><thead><tr><th class="l">球员</th><th class="l">球队</th><th>上季能力</th><th>场均评分</th><th class="l">原因</th><th>调整</th></tr></thead><tbody>${L.map(x => `<tr><td class="l"><button class="lnk" data-player="${esc(x[2])}|${esc(x[1])}"><span>${esc(x[1])}</span></button></td><td class="l"><span style="display:inline-flex;align-items:center;gap:6px"><span style="display:inline-flex">${crest(x[2], 14)}</span>${esc(x[2])}</span></td><td>${x[5]}</td><td class="mono">${x[4] ? x[4].toFixed(2) : '–'}</td><td class="l" style="font-size:12px">${esc(x[6] || '')}</td><td class="mono" style="color:${x[3] > 0 ? 'var(--win,#3c9)' : 'var(--loss,#e55)'}">${x[3] > 0 ? '+' : ''}${x[3]}</td></tr>`).join('')}</tbody></table></div></div>`;
+    <p class="note" style="margin:10px 0 0">能力 = 年龄成长曲线 + 场上表现调整（威超：场均评分跟同位置、同能力球员的预期比较）+ 伤病后遗症 + 每季状态起伏。年龄一季长一岁。${nm4() && SEASON <= SCR_END ? ` 剧本时期（${SN(SCR_END)} 以前）威超球员的能力照旧数据设定。` : ''}</p></div>`; }
+function pfAllDlg() { const R = (rateChg() || []).filter(x => RCHG_TAB === 'ves' ? x.lg === '威超' : x.lg !== '威超').sort((a, b) => b.d - a.d || b.r1 - a.r1), d = $('#dlg');
+  d.innerHTML = `<div class="dlg" style="position:relative"><button class="btn ghost dlg-x" data-act="close" aria-label="关闭">✕</button><div class="eyebrow">${SN(SEASON - 1)} → ${SN(SEASON)} · ${RCHG_TAB === 'ves' ? '威超' : '外赛区顶级联赛'}</div><h2 style="margin:4px 0 12px">赛季能力变动 · ${R.length} 人</h2>
+    <div class="tw"><table><thead><tr><th class="l">球员</th><th class="l">球队</th><th>年龄</th><th>上季</th><th>本季</th><th>变动</th><th class="l">原因</th></tr></thead><tbody>${R.map(x => `<tr><td class="l"><button class="lnk" data-player="${esc(x.t)}|${esc(x.n)}"><span>${esc(x.n)}</span></button></td><td class="l"><span style="display:inline-flex;align-items:center;gap:6px"><span style="display:inline-flex">${x.lg === '威超' ? crest(x.t, 14) : ecrest(x.t, 14)}</span>${esc(x.t)}</span></td><td>${x.age || ''}</td><td>${x.r0}</td><td>${x.r1}</td><td class="mono" style="color:${x.d > 0 ? 'var(--win,#3c9)' : x.d < 0 ? 'var(--loss,#e55)' : 'var(--fg-3)'}">${x.d > 0 ? '+' : ''}${x.d}</td><td class="l" style="font-size:12px">${esc(x.why || '')}</td></tr>`).join('')}</tbody></table></div></div>`;
   if (!d.open) d.showModal(); }
 function maybeEndSeason(force) {
   if (nextRound() >= 0 || !S.fx.length) return false;
@@ -12086,6 +12103,7 @@ document.addEventListener('click', e => {
   if (act === 'autoN') { const d = $('#dlg'); d.innerHTML = `<div class="dlg"><h2 style="font-size:18px;font-weight:900">快速推演</h2><p class="muted" style="margin:0">从 ${SN(SEASON)} 当前进度开始，一季一季自动踢完，不弹赛季总结。</p><div class="btns">${[1, 3, 5, 10].map(n => `<button class="btn" data-act="autoGo" data-n="${n}">推演 ${n} 季（到 ${SN(SEASON + n)}）</button>`).join('')}</div><div class="btns" style="justify-content:flex-end"><button class="btn ghost" data-act="close">取消</button></div></div>`; if (!d.open) d.showModal(); return; }
   if (act === 'autoCfg') return autoDlg();
   if (act === 'pfAll') return pfAllDlg();
+  if (act === 'rchgTab') { RCHG_TAB = el.dataset.v === 'ext' ? 'ext' : 'ves'; return render(); }
   if (act === 'u21t') return u21TeamDlg(el.dataset.t);
   if (act === 'u18t') return u21TeamDlg(el.dataset.t, 1);
   if (act === 'teamEdit') return teamEditDlg(el.dataset.t);
