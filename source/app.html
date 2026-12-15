@@ -3208,10 +3208,15 @@ const isPending = s => s === SEASON && !!pendingArchive();
 /* 赛季表现调整：每季结束时按场上表现给球员加减能力（累积，存进进度会同步）。
    同位置线、同能力的球员场均评分该有多高先拟合出来，踢得比预期好就加分、差就减分；
    年轻球员拿到大量出场时间额外成长，老将坐板凳会掉得更快。少数人会有大爆发或大滑坡。 */
-/* 每季状态浮动（2026-12-15 依 DSON）：现实里几乎每个球员每季的能力都会上下动一点。每人每季按固定种子抽一个状态值（-2～+2，多数是 -1、0、+1），
-   不累积，所以只造成季与季之间的小起伏，不会让联赛整体变强或变弱。威伊士和外赛区球员都适用；剧本时期照剧本的球员不受影响。新进度从 S01、旧进度从下一个没开踢的赛季起（S.frm） */
+/* 每季状态浮动（2026-12-15 依 DSON）：现实里几乎每个球员每季的能力都会上下动一点。每人的状态值在 -3～+3 之间每季小幅漂移，
+   会往 0 拉回，所以只造成季与季之间的小起伏，不会让联赛整体变强或变弱。威伊士和外赛区球员都适用；剧本时期照剧本的球员不受影响。新进度从 S01、旧进度从下一个没开踢的赛季起（S.frm） */
 function frmOn(s) { return !!(typeof S !== 'undefined' && S && S.frm && s >= S.frm); }
-function frmOf(uid, s) { if (!uid || !frmOn(s)) return 0; const h = ghash('frm|' + uid + '|' + s); return h < 0.05 ? -2 : h < 0.33 ? -1 : h < 0.67 ? 0 : h < 0.95 ? 1 : 2; }
+/* 状态是有记忆的小幅漂移：起始季随机 -1/0/+1，之后每季 85% 的人上下动 1 分（偏离越多越容易往回拉，范围 -3～+3），所以多数球员每季都会有一点起伏 */
+var FRM_C;
+function frmOf(uid, s) { if (!uid || !frmOn(s)) return 0; if (!FRM_C) FRM_C = new Map(); const k = uid + '|' + s; let v = FRM_C.get(k); if (v != null) return v;
+  const s0 = Math.max(1, S.frm); if (s <= s0) { const h = ghash('frm|' + uid + '|' + s0); v = h < 0.3 ? -1 : h < 0.7 ? 0 : 1; }
+  else { const pv = frmOf(uid, s - 1), h = ghash('frs|' + uid + '|' + s); if (h < 0.15) v = pv; else { const up = Math.max(0.1, Math.min(0.9, 0.5 - pv * 0.15)); v = Math.max(-3, Math.min(3, pv + (ghash('frd|' + uid + '|' + s) < up ? 1 : -1))); } }
+  if (FRM_C.size > 300000) FRM_C.clear(); FRM_C.set(k, v); return v; }
 function pfOf(uid) { if (typeof S === "undefined" || !S) return 0; if (uid && String(uid).startsWith('K|X|') && scrLockedUid(uid) && (SEASON < SCR_END || (ACAD_ID[String(uid).slice(2)] || {}).rx)) return 0; /* 剧本球员的能力按剧本走，不受场上表现加减 */ return ((S.pf && uid && S.pf[uid]) || 0) - (uid ? Math.round(S.gdef || 0) : 0); } /* gdef：全联赛的能力通胀校正 */
 /* 顶端压缩：85 分以上的部分按比例缩（g 越大缩得越多），保证原始能力越高、显示的能力不会越低。
    2026-11-27 修：原本是「85 以上每分扣 g/6、扣满 g 为止」，g 超过 6 后会倒挂（g=11 时原始 91 只剩 80、比原始 86 的 84 还低），
@@ -5578,6 +5583,7 @@ function extSquadsAt(s) { const key = s + '|' + saltOf(s) + '|' + (S && S.reset 
     let r; if (p.kid) { if (kidRetired(p.kid, s)) return; try { r = kidRating(p.kid, s); } catch (e) { r = p.rating; } } else { try { r = s >= p.s0 ? growthOf(p).at(a) : growthOf(p).past(a); } catch (e) { r = p.rating; } if (p.vesOut && s > ((p.stints[1] || [])[1] || 0) && retiresAt(p, a, r)) return; } /* 刚转去的那季至少踢一季再退役 */ (kr ? (KRM[c] = KRM[c] || []) : (M[c] = M[c] || [])).push({ uid: p.uid, name: p.name, pos: p.pos, line: ENGINE.LINE(p.pos), r, p }); });
   const A0 = s < SEASON ? (S.archive || []).find(x => x.s === s) : null, pre = {}; if (A0 && A0.xsq) Object.keys(KRM).forEach(c => { pre[c] = (M[c] || []).slice(); });
   try { extFill(M, s); } catch (e) { console.error(e); }
+  if (frmOn(s)) Object.values(M).forEach(L => L.forEach(q => { const f = frmOf(q.uid, s); if (f && Number.isFinite(q.r)) q.r = Math.max(40, Math.min(RMAX, q.r + f)); })); /* 每季状态浮动 */
   try { xrbApply(M, s); } catch (e) { console.error(e); } /* 虚实结合：真实名单时期（S18 以前）按梯队把能力往上加 */
   if (A0 && A0.xsq) Object.keys(KRM).forEach(c => { const e = A0.xsq[c]; if (!e || xsqSig(xsqSort(M[c] || [])) === e[0]) return; try { const M2 = { [c]: pre[c].concat(KRM[c]) }; extFill(M2, s); if (M2[c] && xsqSig(xsqSort(M2[c])) === e[0]) M[c] = M2[c]; } catch (x) { console.error(x); } }); /* 这季是用旧规则踢的（存下的名单里还有他）：照当时的名单 */
   if (s < SEASON) { const A = A0; if (A && A.xsq) try { xsqApply(M, A.xsq); } catch (e) { console.error(e); } } /* 已经踢完的赛季：能力、位置照当季的快照 */
