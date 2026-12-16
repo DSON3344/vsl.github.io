@@ -128,7 +128,7 @@ const ENGINE = (() => {
   const setTeamMod = f => { teamMod = f; };
   let injHook = null; const setInjHook = f => { injHook = f; };
   let refHook = null; const setRefHook = f => { refHook = f; };
-  let scoreHook = null, pickHook = null, rateHook = null; const setScoreHook = f => { scoreHook = f; }, setPickHook = f => { pickHook = f; }, setRateHook = f => { rateHook = f; }; /* 内定：比分、进球 / 助攻人选的调整（由网页那边决定） */
+  let scoreHook = null, pickHook = null, rateHook = null, subHook = null; const setSubHook = f => { subHook = f; }; /* 细项（点球、扑点球）：由网页那边给，没给就用大属性 */ const setScoreHook = f => { scoreHook = f; }, setPickHook = f => { pickHook = f; }, setRateHook = f => { rateHook = f; }; /* 内定：比分、进球 / 助攻人选的调整（由网页那边决定） */
   function condition(team, weather, slot, opp) {
     const P = HISTORY.profiles[team] || {};
     const parse = s => (s || '').split(/[；;]/).map(x => x.trim());
@@ -217,6 +217,7 @@ const ENGINE = (() => {
   // 点球手：场上射门能力最好的球员（前锋优先）
   function penTaker(on) {
     const c = on.filter(s => s.line !== 'GK'); if (!c.length) return on[0];
+    if (subHook) { const sb = s => { const b = s.p ? subHook(s.p) : null; return b && b.点球 != null ? b.点球 : null; }; if (c.some(s => sb(s) != null)) return c.reduce((b, s) => { const v0 = sb(s), v = (v0 != null ? v0 : shoOf(s) - 3) + s.rating * 0.1; return v > b.v ? { s, v } : b; }, { s: c[0], v: -1 }).s; }
     return c.reduce((b, s) => { const v = shoOf(s) + (/ST/.test(s.slot) ? 4 : /AM|W/.test(s.slot) ? 2 : 0) + s.rating * 0.2; return v > b.v ? { s, v } : b; }, { s: c[0], v: -1 }).s;
   }
   // 伤病休战轮数：多数是一两轮的小伤，偶尔长期伤停
@@ -427,9 +428,11 @@ const ENGINE = (() => {
     } else addGoals('h', hg), addGoals('a', ag);
     // 罚丢的点球
     ['h', 'a'].forEach(side => {
-      if (FX || rnd() >= 0.032) return;
+      if (FX) return; let pf = 1, ps = 0; if (subHook) { try { const o0 = onPitch(side, 45), t0 = o0.length ? penTaker(o0) : null, g0 = onPitch(side === 'h' ? 'a' : 'h', 45).find(x => x.line === 'GK'), b = t0 && t0.p ? subHook(t0.p) : null, gb = g0 && g0.p ? subHook(g0.p) : null;
+        if (b && b.点球 != null) pf = Math.max(0.5, Math.min(1.7, 1 + (78 - b.点球) / 35 + (gb && gb.扑点球 != null ? (gb.扑点球 - 68) / 50 : 0))); if (gb && gb.扑点球 != null) ps = Math.max(-0.15, Math.min(0.15, (gb.扑点球 - 68) / 150)); } catch (e) { } } /* 罚丢点球的几率：主罚的点球细项越高越少罚丢，对方门将扑点球越好越多 */
+      if (rnd() >= 0.032 * pf) return;
       const m = minute(), on = onPitch(side, m); if (!on.length) return;
-      const tk = penTaker(on), saved = rnd() < 0.62;
+      const tk = penTaker(on), saved = rnd() < 0.62 + ps;
       const og = onPitch(side === 'h' ? 'a' : 'h', m).find(x => x.line === 'GK');
       const txt = saved ? PMISS_TXT[0](tk.name, og && og.name) : PMISS_TXT[1 + Math.floor(rnd() * 2)](tk.name);
       events.push({ m, type: 'pmiss', side, team: T[side], player: tk.name, saved: saved ? 1 : 0, txt });
@@ -512,6 +515,6 @@ const ENGINE = (() => {
   function clearCache() { Object.keys(lineupCache).forEach(k => delete lineupCache[k]); Object.keys(strengthCache).forEach(k => delete strengthCache[k]); }
   // 用固定种子跑一段（杯赛球员数据要可重现）
   function withSeed(sd, fn) { const old = seed; seed = sd; try { return fn(); } finally { seed = old; } }
-  return { tune, withSeed, setTeamMod, setInjHook, setRefHook, setScoreHook, setPickHook, setRateHook, setTeamAdj, clearCache, roleOf, ROLE_ZH, matchRating, sideStats, lineup, pickXI, strengthOf, fitCost, subCost, setHomeBoost, setDerby, isDerby, setHot, strength, condition, expected, probabilities, simulate, quickScore, fixtures, randomConditions, WEATHERS, SLOTS, LINE, clean };
+  return { tune, withSeed, setSubHook, setTeamMod, setInjHook, setRefHook, setScoreHook, setPickHook, setRateHook, setTeamAdj, clearCache, roleOf, ROLE_ZH, matchRating, sideStats, lineup, pickXI, strengthOf, fitCost, subCost, setHomeBoost, setDerby, isDerby, setHot, strength, condition, expected, probabilities, simulate, quickScore, fixtures, randomConditions, WEATHERS, SLOTS, LINE, clean };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE;
