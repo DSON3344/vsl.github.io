@@ -2311,7 +2311,7 @@ const EXT_RN = {};
 function extDedup() { const own = new Map(), X = [];
   try { for (let i = 0; i < HIST_N0; i++) { const h = HIST.players[i]; if (h && !own.has(h[0])) own.set(h[0], 'H|' + i); } } catch (e) { } /* 历史球员的名字也算占用：外赛区新人不跟退役名宿同名 */
   Object.entries(PDB).forEach(([t, L]) => (L || []).forEach(p => { if (!p) return; if (String(p.uid || '').startsWith('X|')) X.push([t, p]); else own.set(p.name, p.uid || ('t|' + t + '|' + p.name)); })); /* 威超系的本土球员优先保留名字 */
-  const fix = (p, t, vesSide) => { if (!p || !p.uid) return; if (p.pinNm) { own.set(p.name, p.uid); return; } const old = p.name; const R0 = EXT_RN[p.uid]; if (R0 && p.name === R0.from) p.name = R0.to; /* 你手动改过名字的就不再动 */ try { p.name = xNm(p.uid, p.name, p.nat); } catch (e) { } const o = own.get(p.name); if (o && o !== p.uid && !(String(o).startsWith('H|') && UIDPID[p.uid] === +String(o).slice(2))) { const r = seeded('xdn|' + p.uid); let n2 = p.name; for (let k = 0; k < 160 && own.has(n2); k++) n2 = ddName(surExt(oneName(p.nat, r, k), r, k > 60 ? k - 60 : 0)); if (!own.has(n2)) { EXT_RN[p.uid] = { from: p.name, to: n2 }; p.name = n2; try { YOUTH_USED.add(n2); } catch (e) { } } }
+  const fix = (p, t, vesSide) => { if (!p || !p.uid) return; if (p.pinNm) { own.set(p.name, p.uid); return; } const old = p.name; const R0 = EXT_RN[p.uid]; if (R0 && p.name === R0.from) p.name = R0.to; /* 你手动改过名字的就不再动 */ try { p.name = xNm(p.uid, p.name, p.nat); } catch (e) { } const o = own.get(p.name); if (o && o !== p.uid && !(String(o).startsWith('H|') && UIDPID[p.uid] === +String(o).slice(2))) { const r = seeded('xdn|' + p.uid); let n2 = p.name; for (let k = 0; k < 160 && own.has(n2); k++) n2 = ddName(surExt(oneName(p.nat, r, k), r, k > 60 ? k - 60 : 0)); if (!own.has(n2)) { EXT_RN[p.uid] = { from: p.name, to: n2, d: 1 }; p.name = n2; try { YOUTH_USED.add(n2); } catch (e) { } } }
     own.set(p.name, p.uid); if (vesSide && p.name !== old && BY_TN) { delete BY_TN[t + '|' + old]; BY_TN[t + '|' + p.name] = p; } };
   X.forEach(([t, p]) => fix(p, t, true)); Object.keys(EXT_CLUB).forEach(c => (FDB[c] || []).forEach(p => fix(p, c, false))); }
 let EXTP = [], RET_S = {};
@@ -2836,6 +2836,8 @@ function xgRestore() { if (XG_OFF || !XG_CK) return 0; for (const k of [SEASON, 
       if (o.SZ && o.SZ.length) { const Z = new Map(); try { SYNTH_LO.forEach(l => l.forEach(p => { if (p.uid) Z.set(p.uid, p); })); (SYNTH_X || []).forEach(p => { if (p.uid && !Z.has(p.uid)) Z.set(p.uid, p); }); } catch (e) { } const SZ = new Set(o.SZ), sw = p => p && SZ.has(p.uid) && Z.has(p.uid) ? Z.get(p.uid) : p; EXTP = EXTP.map(sw); Object.keys(FDB).forEach(c => { FDB[c] = FDB[c].map(sw); }); }
       if (o.SH && o.SH.length) { const U = new Map(); EXTP.forEach(p => U.set(p.uid, p)); Object.values(FDB).forEach(l => l.forEach(p => { if (!U.has(p.uid)) U.set(p.uid, p); })); const SHS = new Set(o.SH); Object.values(PDB).forEach(L2 => L2.forEach((p, i) => { if (p && SHS.has(p.uid) && U.has(p.uid)) L2[i] = U.get(p.uid); })); } return k; } catch (e) { console.error(e); XG_CK = null; return 0; } } return 0; }
 function applyGrowth() {
+  try { Object.keys(EXT_RN).forEach(k => { if (EXT_RN[k] && EXT_RN[k].d) delete EXT_RN[k]; }); } catch (e) { }
+  try { SYNTH_LO.clear(); SYNTH_X = null; SYNTH_TAKEN = null; } catch (e) { } /* 下级球队、补位球员每次重新产生（固定种子），不沿用上一次被改动过的物件 */ /* 2026-12-16：撞名改名每次照当下名单重新决定（以前上一次的改名会一直留着，连着玩跟重开网页的名字、能力就不一样） */
   try { genEnsure(); } catch (e) { console.error(e); }
   applyHistOverrides();
   applyPLNames();
@@ -3211,6 +3213,7 @@ function compactSave(s) {
 }
 function pendingArchive() {
   if (!S || !S.fx.length || nextRound() >= 0) return null;
+  if ((S.archive || []).some(x => x.s === SEASON)) return null; /* 2026-12-16：这季已经存档了（换季进行到一半）：不要再做一份「待存档」，以前会用空的首发名单盖掉往季资料，连着玩跟重开网页的结果就不一样 */
   const key = SEASON + '|' + saltOf(SEASON) + '|' + (S.reset || '') + '|' + S.teams.join(',');
   if (PEND && PEND.key === key) return PEND.A;
   const A = makeArchive(); let CD0 = null; { const keep = CUPD; CUPD = {}; try { A.cups = simulateCups(SEASON); } finally { CD0 = CUPD; CUPD = keep; } } /* 顺便收下威冠逐轮比分，给威冠金靴、助攻王用 */
@@ -3607,15 +3610,22 @@ function xuAge(k, s) { return (ythOn(k.y) ? 15 : 16) + s - k.y; } /* S.yth 起�
 function xuRating(k, s) { const c = k.id.split('|')[1], str = (EXT_CLUB[c] && EXT_CLUB[c].str) || 75; if (k.star && xaOn(s)) return Math.round(Math.max(40, k.potS - Math.max(0, str - 80) * 0.3 - Math.max(0, 21 - xuAge(k, s)) * 5)); return Math.round(Math.max(35, k.pot - Math.max(0, str - 78) * 0.5 - (23 - xuAge(k, s)) * 4.5)); }
 /* XU_FIRST 移到档案开头定义（开机时就会用到，原本在这里定义会报「初始化前使用」） */ void 0; /* 梯队球员练到这个能力就已经在一线队踢球（跟威超一样，升上一线队的不算 U21 梯队） */
 /* 真实的青训球员（S.xa 起，2026-12-10 依 DSON）：真实名单里认出是这队青训出身的人，在他进一线队之前（15–21 岁）先放在这队梯队；找不到真实资料的位置照旧用虚构梯队球员 */
-var XRK = null, XRK_N = -1, XRK_A = null, XRK_SEEN = null;
-function xrKids(c, s) { if (!xaOn(s)) return []; if (!XRK || XRK_A !== EXTP || EXTP.length < XRK_N) { XRK = {}; XRK_N = EXTP.length; XRK_A = EXTP; XRK_SEEN = new Set(); EXTP.concat(typeof LEG0 !== 'undefined' ? LEG0 : []).forEach(p => { if (!p.home || p.homeS == null || XRK_SEEN.has(p.uid)) return; XRK_SEEN.add(p.uid); (XRK[p.home] = XRK[p.home] || []).push(p); }); }
-  else if (XRK_N !== EXTP.length) { for (let i = XRK_N; i < EXTP.length; i++) { const p = EXTP[i]; if (!p || !p.home || p.homeS == null || XRK_SEEN.has(p.uid)) continue; XRK_SEEN.add(p.uid); (XRK[p.home] = XRK[p.home] || []).push(p); } XRK_N = EXTP.length; } /* 2026-12-16：名单只是多了人时只补新加的（以前每多一人就把上万名球员整个重扫一遍，季初要多花好几秒） */
-  const out = []; (XRK[c] || []).forEach(p => { if (s >= p.homeS) return; let a; try { a = pAge(p, s); } catch (e) { return; } if (a < 15 || a > 21) return; let r; try { r = growthOf(p).past(a); } catch (e) { r = p.rating - (p.homeS - s) * 4; } r = Math.round(Math.max(40, Math.min(r, (p.rating || 70) - (p.homeS - s) * 3)));
+var XRK = null, XRK_N = -1, XRK_A = null, XRK_SEEN = null, XRK_LG = null;
+/* 真实青训球员索引：外赛区名单部分（按名单顺序、同一人只算第一次）+ 传奇名单部分（不跟外赛区名单重复）。
+   名单只是多了人时只补新加的；补到哪一队，就把那一队的梯队快取清掉（结果跟每次整个重建完全一样，只是快） */
+function xrkSync() { if (!XRK_LG) { XRK_LG = {}; const sn = new Set(); (typeof LEG0 !== 'undefined' ? LEG0 : []).forEach(p => { if (!p.home || p.homeS == null || sn.has(p.uid)) return; sn.add(p.uid); (XRK_LG[p.home] = XRK_LG[p.home] || []).push(p); }); }
+  const add = (p, drop) => { if (!p || !p.home || p.homeS == null || XRK_SEEN.has(p.uid)) return; XRK_SEEN.add(p.uid); (XRK[p.home] = XRK[p.home] || []).push(p); if (drop) xuDropClub(p.home); };
+  if (!XRK || XRK_A !== EXTP || EXTP.length < XRK_N) { XRK = {}; XRK_N = EXTP.length; XRK_A = EXTP; XRK_SEEN = new Set(); EXTP.forEach(p => add(p, false)); XU_C.clear(); }
+  else if (XRK_N !== EXTP.length) { for (let i = XRK_N; i < EXTP.length; i++) add(EXTP[i], true); XRK_N = EXTP.length; } }
+function xrkOf(c) { const a = XRK[c] || [], b = XRK_LG[c] || []; return b.length ? a.concat(b.filter(p => !XRK_SEEN.has(p.uid))) : a; }
+function xuDropClub(c) { const pre = c + '|'; for (const k of [...XU_C.keys()]) if (k.startsWith(pre)) XU_C.delete(k); }
+function xrKids(c, s) { if (!xaOn(s)) return []; xrkSync();
+  const out = []; xrkOf(c).forEach(p => { if (s >= p.homeS) return; let a; try { a = pAge(p, s); } catch (e) { return; } if (a < 15 || a > 21) return; let r; try { r = growthOf(p).past(a); } catch (e) { r = p.rating - (p.homeS - s) * 4; } r = Math.round(Math.max(40, Math.min(r, (p.rating || 70) - (p.homeS - s) * 3)));
     out.push({ id: 'XR|' + p.uid, name: p.name, nat: p.nat, pos: p.pos, line: ENGINE.LINE(p.pos), y: s - a + 15, age: a, r, up: false, real: 1, pot: p.realR || p.rating }); }); return out; }
 /* 2026-12-16：梯队快取只清那一队（以前每有一名外赛区梯队球员升上一线队就把全部球队的快取清掉，季初几百次升队要重算几百遍，第一轮要卡 30 多秒） */
 function xuDrop(id) { const m = /^XU\|([^|]+)\|/.exec(String(id || '')); if (!m) { XU_C.clear(); return; } const pre = m[1] + '|'; for (const k of [...XU_C.keys()]) if (k.startsWith(pre)) XU_C.delete(k); }
 var XU_SCANA = null; /* var：开站早期 applyGrowth 就会用到（let 会 TDZ） */
-function extU21Kids(c, s) { if (XU_SCANN !== EXTP.length || XU_SCANA !== EXTP) { const from = XU_SCANA === EXTP && EXTP.length > XU_SCANN && XU_SCANN >= 0 ? XU_SCANN : 0; XU_SCANN = EXTP.length; XU_SCANA = EXTP; for (let i = from; i < EXTP.length; i++) { const p = EXTP[i]; if (p && p.u21 && !XU_PROMO.has(p.u21)) { XU_PROMO.set(p.u21, p.s0); xuDrop(p.u21); } } } /* 只扫新加进来的球员 */ /* 从快照还原时 XU_PROMO 是空的：从一线队名单补回谁已经升上去 */ const key = c + '|' + s; if (XU_C.has(key)) return XU_C.get(key); if (XU_C.size > 3000) XU_C.clear(); const out = [];
+function extU21Kids(c, s) { if (XU_SCANN !== EXTP.length || XU_SCANA !== EXTP) { const from = XU_SCANA === EXTP && EXTP.length > XU_SCANN && XU_SCANN >= 0 ? XU_SCANN : 0; XU_SCANN = EXTP.length; XU_SCANA = EXTP; for (let i = from; i < EXTP.length; i++) { const p = EXTP[i]; if (p && p.u21 && !XU_PROMO.has(p.u21)) { XU_PROMO.set(p.u21, p.s0); xuDrop(p.u21); } } } /* 只扫新加进来的球员 */ /* 从快照还原时 XU_PROMO 是空的：从一线队名单补回谁已经升上去 */ try { if (xaOn(s)) xrkSync(); } catch (e) { } const key = c + '|' + s; if (XU_C.has(key)) return XU_C.get(key); if (XU_C.size > 3000) XU_C.clear(); const out = [];
   try { xrKids(c, s).forEach(k => out.push(k)); } catch (e) { console.error(e); }
   for (let y = s - 6; y <= s; y++) xuIntake(c, y).forEach(k => { const a = xuAge(k, s); if (a > 21) return; const pr = XU_PROMO.get(k.id); if (pr != null && pr <= s) return; const r = xuRating(k, s); out.push({ ...k, age: a, r, up: r >= XU_FIRST }); });
   XU_C.set(key, out); return out; }
@@ -10948,7 +10958,7 @@ function synthExt() { if (SYNTH_X) return SYNTH_X; SYNTH_X = []; const POS = ['G
   Object.entries(EXT_CLUB).forEach(([c, X]) => { if (X.alias || !X.str || X.lo) return; if (xr2On() && EXT_R2.clubs[c]) return; /* 现实名单 v2 的 22 队：历史名单用真实履历和名宿，不再补「历史外援」 */ synthClub(c, X).forEach(o => SYNTH_X.push(o)); });
   /* 去重名（2026-11）：这批历史外援原本只在自己队里去重，跟别队、威超、剧本球员撞名的有好几百个。
      编号（uid）都不一样，确认是不同的人 → 后出现的改名。改名用独立的随机种子，不影响他们的能力、年龄等其他资料；编号不变，旧记录照样认得 */
-  const taken = new Set(); try { Object.values(FDB0).forEach(L => L.forEach(p => taken.add(p.name))); LEG0.forEach(p => taken.add(p.name)); (PL || []).forEach(x => { if (x && x[0]) taken.add(x[0]); }); ((typeof SCRIPT !== 'undefined' && SCRIPT.P) || []).forEach(p => taken.add(p.n)); } catch (e) { }
+  const taken = new Set(); try { Object.values(FDB0).forEach(L => L.forEach(p => taken.add(p.name))); LEG0.forEach(p => taken.add(p.name)); (PL || []).forEach((x, i) => { if (x && x[0] && i < HIST_N0) taken.add(x[0]); }); /* 2026-12-16：只避开固定的历史名单（模拟时期才登记的人会因先后不同而变，连着玩跟重开网页取的名字就不一样） */ ((typeof SCRIPT !== 'undefined' && SCRIPT.P) || []).forEach(p => taken.add(p.n)); } catch (e) { }
   const seenU = new Map(); SYNTH_X.forEach(o => { const prev = seenU.get(o.name); if (taken.has(o.name) && prev !== o.uid) { const r = seeded('zxn|' + o.uid); let n2 = o.name; for (let k = 0; k < 160 && taken.has(n2); k++) n2 = ddName(surExt(oneName(o.nat, r, k), r, k > 60 ? k - 60 : 0)); if (!taken.has(n2)) { o.name = n2; o.renamed = 1; } } taken.add(o.name); try { YOUTH_USED.add(o.name); } catch (e) { } seenU.set(o.name, o.uid); });
   SYNTH_TAKEN = taken; return SYNTH_X; }
 /* 一支外赛区球队系统补的 20 人（固定种子） */
