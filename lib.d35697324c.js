@@ -1,3 +1,4 @@
+function mkEngine(TEAMS_DATA, PLAYER_DATABASE, HISTORY) {
 /* ===== VES League 比赛模拟引擎 =====
    依赖全局：PLAYER_DATABASE, TEAMS_DATA, HISTORY */
 const ENGINE = (() => {
@@ -518,3 +519,6 @@ const ENGINE = (() => {
   return { tune, withSeed, setSubHook, setTeamMod, setInjHook, setRefHook, setScoreHook, setPickHook, setRateHook, setTeamAdj, clearCache, roleOf, ROLE_ZH, matchRating, sideStats, lineup, pickXI, strengthOf, fitCost, subCost, setHomeBoost, setDerby, isDerby, setHot, strength, condition, expected, probabilities, simulate, quickScore, fixtures, randomConditions, WEATHERS, SLOTS, LINE, clean };
 })();
 if (typeof module !== 'undefined') module.exports = ENGINE;
+
+return ENGINE; }
+const ENGINE = mkEngine(TEAMS_DATA, PLAYER_DATABASE, HISTORY); /* 引擎做成工厂：外赛区逐场模拟另开一份（Web Worker 里），不碰威超的资料 */
