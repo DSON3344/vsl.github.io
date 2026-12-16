@@ -2819,6 +2819,22 @@ function godPick(s) { if (!godOn(s)) return; S.gods = S.gods || []; S.godChk = S
   const q = R(), cap = q < 0.08 ? 98 : q < 0.35 ? 97 : 96; S.gods.push({ k: best.p.uid, n: best.p.name, t: best.p.team, s0: s, a0: best.p.age, r0: best.p.rating, cap, gap: cap - best.p.rating }); }
 function godApply(s) { if (!S || !S.gods || !S.gods.length) return; const one = p => { if (!p || !p.uid) return; const G = godOf(p.uid); if (!G || G.w) return; const r0 = p.rating, r1 = godVal(G, s, r0), d = r1 - r0; if (!(d > 0)) return; p.rating = r1; p.god = 1; const A = p.attributes; if (A) Object.keys(A).forEach(k => { if (typeof A[k] === 'number') A[k] = Math.min(99, A[k] + d); }); if (s > 18 && typeof p.age === 'number') p.value = 'ⰵ' + valueM(p.rating, p.age) + 'M'; };
   Object.values(PDB).forEach(L => L.forEach(one)); Object.values(FDB).forEach(L => L.forEach(one)); }
+/* ===== 推算存档点（2026-12-16）=====
+   applyGrowth 每次都从 S18 一路推算外赛区的退役、青训、转会到本季，赛季越多越慢（S32 每次约 1 秒，每季开季要做 4–5 次）。
+   现在每次推算完记下「本季开季」和「上季开季」那一刻的状态（只存在内存），下次输入没变就直接接着算：
+   同一季里只算 0 季，进到下一季只补 1 季。输入 = 推算时真正读到的存档栏位（编辑、外赛区转会窗、几个规则开关），变了就整段重算，保证结果一样。 */
+var XG_CK = null, XG_OFF = false;
+function xgFp(k) { if (!S) return ''; const mk = {}; Object.keys(S.market || {}).forEach(key => { const w = key[0] === 'w', n = +(w ? key.slice(1) : key); if (w ? n <= k : n <= k - 1) mk[key] = S.market[key]; }); const xw = {}; Object.keys(S.xwin || {}).forEach(key => { if (+key <= k - 1) xw[key] = S.xwin[key]; });
+  const js = JSON.stringify([S.reset || '', S.edits || null, S.yth, S.xa, S.ps2, S.bal2, S.natDir || null, S.nm2, S.grd, S.xr2, S.bal, S.xb, S.xrf, mk, xw, (S.archive || []).filter(a => a.s < k).length, Object.keys(TD).length, Object.keys(PDB0).length]);
+  return js.length + ':' + ghash(js) + ':' + ghash('b|' + js); }
+function xgTake() { return { FDB, EXTP, RET_S, RETIRED_UID, TR_LOG, YOUTH_USED, YOUTH_UID, XU_PROMO, ACAD, ACAD_ID, ACAD_GEN, RET_LOG, ABROAD }; } /* 只存 applyGrowth 开头会清空重来的东西；跨次累积的（改名表、名字快取）不动 */
+function xgCapture(k) { if (XG_OFF) return; try { if (!XG_CK) XG_CK = new Map(); const fp = xgFp(k), o = XG_CK.get(k); if (o && o.fp === fp) return; const X = new Set(EXTP); Object.values(FDB).forEach(l => l.forEach(p => X.add(p))); const SH = []; Object.values(PDB).forEach(l => l.forEach(p => { if (X.has(p) && p.uid) SH.push(p.uid); })); const ZL = new Set(); try { SYNTH_LO.forEach(l => l.forEach(p => ZL.add(p))); (SYNTH_X || []).forEach(p => ZL.add(p)); } catch (e) { } const SZ = [...X].filter(p => ZL.has(p) && p.uid).map(p => p.uid); /* 下级球队、补位球员是快取里的同一个物件，还原时也要用回那个物件 */ /* 同时在威超名单和外赛区名单里的同一个人（同一个物件），还原后要接回去 */
+    XG_CK.set(k, { fp, s: k, SH, SZ, d: snapCopy(xgTake()) }); [...XG_CK.keys()].forEach(x => { if (x < SEASON - 1 || x > SEASON) XG_CK.delete(x); }); } catch (e) { console.error(e); } }
+function xgRestore() { if (XG_OFF || !XG_CK) return 0; for (const k of [SEASON, SEASON - 1]) { const o = XG_CK.get(k); if (!o || o.fp !== xgFp(k)) continue; try { const D = snapCopy(o.d);
+      Object.keys(FDB).forEach(c => delete FDB[c]); Object.assign(FDB, D.FDB); EXTP = D.EXTP; RET_S = D.RET_S; snapInto(RETIRED_UID, D.RETIRED_UID); TR_LOG = D.TR_LOG; snapInto(YOUTH_USED, D.YOUTH_USED); snapInto(YOUTH_UID, D.YOUTH_UID); snapInto(XU_PROMO, D.XU_PROMO); XU_C.clear();
+      ACAD = D.ACAD; ACAD_ID = D.ACAD_ID; ACAD_GEN = D.ACAD_GEN; RET_LOG = D.RET_LOG; ABROAD = D.ABROAD;
+      if (o.SZ && o.SZ.length) { const Z = new Map(); try { SYNTH_LO.forEach(l => l.forEach(p => { if (p.uid) Z.set(p.uid, p); })); (SYNTH_X || []).forEach(p => { if (p.uid && !Z.has(p.uid)) Z.set(p.uid, p); }); } catch (e) { } const SZ = new Set(o.SZ), sw = p => p && SZ.has(p.uid) && Z.has(p.uid) ? Z.get(p.uid) : p; EXTP = EXTP.map(sw); Object.keys(FDB).forEach(c => { FDB[c] = FDB[c].map(sw); }); }
+      if (o.SH && o.SH.length) { const U = new Map(); EXTP.forEach(p => U.set(p.uid, p)); Object.values(FDB).forEach(l => l.forEach(p => { if (!U.has(p.uid)) U.set(p.uid, p); })); const SHS = new Set(o.SH); Object.values(PDB).forEach(L2 => L2.forEach((p, i) => { if (p && SHS.has(p.uid) && U.has(p.uid)) L2[i] = U.get(p.uid); })); } return k; } catch (e) { console.error(e); XG_CK = null; return 0; } } return 0; }
 function applyGrowth() {
   try { genEnsure(); } catch (e) { console.error(e); }
   applyHistOverrides();
@@ -2866,7 +2882,9 @@ function applyGrowth() {
   Object.entries(FDB0).forEach(([c, l]) => FDB[c] = l.map(p => { const q = JSON.parse(JSON.stringify(p)); q.rating0 = q.rating; q.age0 = q.age; q.s0 = 18; q.sa = Math.max(1, 35 - q.age); q.aa = q.age - (18 - q.sa); /* 外赛区资料：17 岁（或 S01）那季当准点，之后两季一岁 */ q.stints = q.career ? q.career.map(x => x.slice()) : [[c, -99]]; q.cEnd = 18 + 1 + Math.floor(ghash('xc|' + q.uid) * 4); EXTP.push(q); return q; })); LEG0.forEach(L => { const q = JSON.parse(JSON.stringify(L)); EXTP.push(q); RET_S[q.uid] = q.retS; }); /* 名宿：照履历出现在 S17 以前的名单 */
   // S01–S17 从外赛区签来、到 S18 还在威超球队的球员，带进 S18 的名单
   { const M = extMoves(); Object.entries(M).forEach(([uid, Lm]) => { const to = extTeamAt(Lm, 18); if (!to || !PDB[to]) return; for (const c of Object.keys(FDB)) { const i = (FDB[c] || []).findIndex(q => q.uid === uid); if (i < 0) continue; const q = FDB[c].splice(i, 1)[0]; q.team = to; q.fromClub = c; (q.stints = q.stints || [[c, -99]]).push([to, 18]); q.cEnd = 18 + 1 + Math.floor(ghash('xc18|' + uid) * 3); const used = new Set(PDB[to].map(x => x.no)); let no = q.no && !used.has(q.no) ? q.no : 30; while (used.has(no)) no++; q.no = no; PDB[to].push(q); break; } }); }
-  for (let s = 18; s < SEASON; s++) {
+  let XG_S0 = 18; { const k = xgRestore(); if (k) XG_S0 = k; } /* 有对得上的存档点：从那一季接着算 */
+  for (let s = XG_S0; s < SEASON; s++) {
+    if (s === SEASON - 1 && s > XG_S0) xgCapture(s); /* 记下「上季开季」 */
     if (SEASON < HIST_END) { /* 全程自主模拟：威超球队每季的名单由 setupHistoric 从上一季延续推算，这里只推进外赛区的新老交替和青训招生 */
       Object.entries(FDB).forEach(([c, l]) => l.slice().forEach(p => { if (typeof p.age0 !== 'number' || s < p.s0) return; const a = pAge(p, s), r = growthOf(p).at(a); if (!retiresAt(p, a, r)) return; l.splice(l.indexOf(p), 1); RET_S[p.uid] = s; RETIRED_UID.add(p.uid); if (EXT_CLUB[c]) { const y = extYouth(c, p, s + 1); l.push(y); EXTP.push(y); } }));
       acadNext(s + 1); try { extWindow(s, TR_LOG[s] = TR_LOG[s] || []); } catch (e) { console.error(e); } /* 外赛区各队之间的转会（全程自主模拟也要跑） */
@@ -2902,6 +2920,7 @@ function applyGrowth() {
     fillSquads(s + 1, log.youth);
     applyLateDeals(s, TR_LOG[s]);
   }
+  if (SEASON > 18) xgCapture(SEASON); /* 记下「本季开季」 */
   try { applyPreseason(); } catch (e) { console.error(e); } /* S01 季前转会 */
   applyWinterDeals(SEASON);
   try { if (SEASON >= 18 && (S.teams || []).some(t => (PDB[t] || []).length < 16)) fillSquads(SEASON); } catch (e) { console.error(e); } /* 本季有球队人数严重不足（不到 16 人）：开季就补，免得比赛出错 */
@@ -3224,10 +3243,12 @@ function gxApply(p) { if (!p || !godXCap(p.uid)) return; const r0 = p.rating, r1
 function frmOn(s) { return !!(typeof S !== 'undefined' && S && S.frm && s >= S.frm); }
 /* 状态是有记忆的小幅漂移：起始季随机 -1/0/+1，之后每季 85% 的人上下动 1 分（偏离越多越容易往回拉，范围 -3～+3），所以多数球员每季都会有一点起伏 */
 var FRM_C;
-function frmOf(uid, s) { if (!uid || !frmOn(s)) return 0; if (!FRM_C) FRM_C = new Map(); const k = uid + '|' + s; let v = FRM_C.get(k); if (v != null) return v;
-  const s0 = Math.max(1, S.frm); if (s <= s0) { const h = ghash('frm|' + uid + '|' + s0); v = h < 0.3 ? -1 : h < 0.7 ? 0 : 1; }
-  else { const pv = frmOf(uid, s - 1), h = ghash('frs|' + uid + '|' + s); if (h < 0.15) v = pv; else { const up = Math.max(0.1, Math.min(0.9, 0.5 - pv * 0.15)); v = Math.max(-3, Math.min(3, pv + (ghash('frd|' + uid + '|' + s) < up ? 1 : -1))); } }
-  if (FRM_C.size > 300000) FRM_C.clear(); FRM_C.set(k, v); return v; }
+function frmOf(uid, s) { if (!uid || !frmOn(s)) return 0; if (!FRM_C) FRM_C = new Map(); const s0 = Math.max(1, S.frm); let A = FRM_C.get(uid); if (!A || A.s0 !== s0) { if (FRM_C.size > 200000) FRM_C.clear(); A = []; A.s0 = s0; FRM_C.set(uid, A); }
+  /* 2026-12-16：每人一条数列，按季往后接着算（以前每季一个快取键，三十多季就超过上限被整个清空，每次都要从头递推） */
+  if (A.b == null) { const h = ghash('frm|' + uid + '|' + s0); A.b = h < 0.3 ? -1 : h < 0.7 ? 0 : 1; } if (s <= s0) return A.b; if (A[s] != null) return A[s];
+  let k = s - 1; while (k > s0 && A[k] == null) k--; let pv = k <= s0 ? A.b : A[k];
+  for (let j = Math.max(k, s0) + 1; j <= s; j++) { let v; const h = ghash('frs|' + uid + '|' + j); if (h < 0.15) v = pv; else { const up = Math.max(0.1, Math.min(0.9, 0.5 - pv * 0.15)); v = Math.max(-3, Math.min(3, pv + (ghash('frd|' + uid + '|' + j) < up ? 1 : -1))); } A[j] = v; pv = v; }
+  return A[s]; }
 function pfOf(uid) { if (typeof S === "undefined" || !S) return 0; if (uid && String(uid).startsWith('K|X|') && scrLockedUid(uid) && (SEASON < SCR_END || (ACAD_ID[String(uid).slice(2)] || {}).rx)) return 0; /* 剧本球员的能力按剧本走，不受场上表现加减 */ return ((S.pf && uid && S.pf[uid]) || 0) - (uid ? Math.round(S.gdef || 0) : 0); } /* gdef：全联赛的能力通胀校正 */
 /* 顶端压缩：85 分以上的部分按比例缩（g 越大缩得越多），保证原始能力越高、显示的能力不会越低。
    2026-11-27 修：原本是「85 以上每分扣 g/6、扣满 g 为止」，g 超过 6 后会倒挂（g=11 时原始 91 只剩 80、比原始 86 的 84 还低），
