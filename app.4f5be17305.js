@@ -219,7 +219,7 @@ const DEF_NATDIR = () => { const RG = { 东亚: ['韩国', '日本', '中国'], 
 function newSeason() {
   const teams = HIST.s1.slice();
   const fx = ENGINE.fixtures(teams.slice().sort(() => Math.random() - .5)).map(r => r.map(m => ({ ...m, c: null, r: null })));
-  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, xr2: 1, fr2: 1, xrf: 1, xq: 1, aw3: 1, xa: 1, xb: 1, bal2: 1, aw4: 1, god: 1, fin3: 1, frm: 1, gx: 1, gsq: 1, sub2: 1, sub3: 1, xsim: 1, t2rot: 1, xeng: 1, s00: 1, eliteFrom: 1, cattrFrom: 1, lgx: 1, finx: 1, yth: 1, grd: 1, cfx: 1, bal: 1, lgp2: 1, gy: 1, asia: 1, rv: 1, cf2: 1, kg: -99, ps2: 1, kd: 1, inj2: 1, bz2: 1, tie: 1, kc2: 1, pr2: 1, xs2: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
+  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, xr2: 1, fr2: 1, xrf: 1, xq: 1, aw3: 1, xa: 1, xb: 1, bal2: 1, aw4: 1, god: 1, fin3: 1, frm: 1, gx: 1, gsq: 1, sub2: 1, sub3: 1, xsim: 1, gnk: 1, t2rot: 1, xeng: 1, s00: 1, eliteFrom: 1, cattrFrom: 1, lgx: 1, finx: 1, yth: 1, grd: 1, cfx: 1, bal: 1, lgp2: 1, gy: 1, asia: 1, rv: 1, cf2: 1, kg: -99, ps2: 1, kd: 1, inj2: 1, bz2: 1, tie: 1, kc2: 1, pr2: 1, xs2: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
 }
 const DIRTY = new Set();
 // 本机存档：先按原样存；空间不够时改存压缩版（约原大小的 1/5），读档时自动解压
@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '880b79644e';
+const VES_BUILD = 'f8761ef301';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -506,7 +506,11 @@ function xstarMap() { if (XSTAR) return XSTAR; XSTAR = new Map(); try { const T 
 const xsTgt = uid => uid ? (xstarMap().get(uid) || XSTAR_Y.get(uid) || 0) : 0;
 function xsLift(p, g) { if (!p || !p.uid) return 0; const t = xsTgt(p.uid); if (!t) return 0; return Math.max(0, Math.min(8, t - RZ(g.pot))); }
 const xsRamp = a => a >= 24 ? 1 : a <= 18 ? 0.4 : 0.4 + 0.6 * (a - 18) / 6;
-function growthOfR(p) { if (p._g) return p._g; let g = growthOf0(p); const AD = ageEdD(p);
+/* 2026-12-16：成长曲线改用球员建立时的名字（gnm）当种子，之后改名不再影响能力（以前同一个人在改名前后算出来会差 1 分，重新整理前后能力不一样）。旧存档从下个新赛季开始 */
+function gnkOn() { return !!(S && S.gnk != null && SEASON >= S.gnk); }
+function gnOf(p) { return p.gnm && gnkOn() ? p.gnm : p.name; }
+function growthOfR(p) { const k = gnkOn(); if (p._g && p._gG !== k) p._g = null; const g = growthOfR0(p); p._gG = k; return g; }
+function growthOfR0(p) { if (p._g) return p._g; let g = growthOf0(p); const AD = ageEdD(p);
   if (AD) { const e = S.edits[p.uid], aN = typeof e.ageA === 'number' ? e.ageA : (pAge(p, SEASON)), g0 = g; /* 改年龄：现在的能力不变，以后按新年龄的成长 / 衰退走 */
     const at = a => a <= aN ? g0.at(a - AD) : Math.max(40, Math.min(RMAX, Math.round(g0.at(aN - AD) + g0.at(a) - g0.at(aN))));
     g = p._g = { pot: Math.max(g0.pot, at(aN)), at, past: a => a <= aN ? g0.past(a - AD) : at(a) }; }
@@ -517,14 +521,14 @@ function growthOfR(p) { if (p._g) return p._g; let g = growthOf0(p); const AD = 
 function growthOf0(p) {
   if (p._g) return p._g;
   if (p.cv != null && rrOf(p.cv)) { const off = typeof p.cv === 'number' ? wlAgeOff(p.cv) : 0, at = a => Math.min(RMAX, rateAtR(p.cv, a - off) + Math.round(mbAt(p, a))); return (p._g = { pot: peakR(p.cv), at, past: at }); }
-  const A0 = p.age0, R0 = p.rating0, h = ghash('pot|' + p.name);
+  const A0 = p.age0, R0 = p.rating0, GN = gnOf(p), h = ghash('pot|' + GN);
   const PE = persOf(p), pot = p.potFix ? Math.max(R0, p.potFix) : A0 < 25 ? Math.min(94, Math.max(R0, R0 + Math.round((25 - A0) * (p.youth ? 0.9 + h * 1.1 : 0.4 + h * 0.7)) + (PERS_POT[PE] || 0))) : R0, on = 31 + (PERS_AGE[PE] || 0);
-  const dec = a => { let d = 0; for (let y = on; y <= a; y++) d += 0.6 + (y - on) * 0.45 + ghash(p.name + 'd' + y) * 0.5; return d; };
+  const dec = a => { let d = 0; for (let y = on; y <= a; y++) d += 0.6 + (y - on) * 0.45 + ghash(GN + 'd' + y) * 0.5; return d; };
   const at = a => {
     if (a <= A0) return R0;
     let r = A0 < 26 ? R0 + (pot - R0) * Math.min(1, (a - A0) / (26 - A0)) : R0;
     r -= dec(a) - dec(Math.max(A0, on - 1));
-    r += (ghash(p.name + '|' + a) - 0.5) * 1.2;
+    r += (ghash(GN + '|' + a) - 0.5) * 1.2;
     return Math.max(50, Math.min(RMAX, Math.round(r + mbAt(p, a))));
   };
   // 过去的能力（S18 之前的赛季）：倒推回巅峰期，再往前是成长期
@@ -537,7 +541,7 @@ function growthOf0(p) {
   return (p._g = { pot, at, past });
 }
 // 退役：34–36 岁（顶级球员多踢一年、门将多踢两年），33 岁后评分跌破 74 也会挂靴
-function retiresAt(p, age, rating) { const lim = 34 + Math.floor(ghash('ret|' + p.name) * 3) + (p.rating0 >= 88 ? 1 : 0) + (p.pos === 'GK' ? 2 : 0); return age >= lim || (age >= 33 && rating < 74) || age >= 39; }
+function retiresAt(p, age, rating) { const lim = 34 + Math.floor(ghash('ret|' + gnOf(p)) * 3) + (p.rating0 >= 88 ? 1 : 0) + (p.pos === 'GK' ? 2 : 0); return age >= lim || (age >= 33 && rating < 74) || age >= 39; }
 /* ---------- 能力重新推演（build_rerate.js 生成的 RERATE）：旧资料只留名字、位置、国籍、年龄和每季在哪队 ----------
    S18 初始阵容的能力、属性、身价全部按同一条能力曲线重算；部分球员因伤病或个人原因没能兑现天赋 */
 const curveP = (P, pAge, a) => a < pAge ? P - Math.pow(pAge - a, 1.2) * 0.8 : a <= pAge + 2 ? P : P - Math.pow(a - pAge - 2, 1.45) * 0.85;
@@ -634,6 +638,15 @@ const FORM_VAR = {}, FORM_BASE = {};
 const DBPID = {}; HIST.players.forEach((p, i) => { if (p && p[3]) DBPID[p[3] + '|' + p[0]] = i; });
 // 球员身份：uid 不随转会改变；UIDPID 把 uid 对到历史数据里的球员编号
 const UIDPID = {}, PID_UID = {};
+const HS = {}, PL = HIST.players, HIST_LAST = 0, HIST_N0 = HIST.players.length; /* 2026-12-16：提前宣告：开网页时第一次推算在原本宣告的位置之前（以前那时一用就出错被略过，整个世界跟连着玩算的不一样） */
+var HIST_NS = HIST.players.length; /* 固定历史名单的人数（开站后才登记的人编号都排在后面）；用 var 是因为开网页第一次推算就要用 */
+const SEASONS = [], HPS = {}, PSEASONS = {}; /* 往季登记表：提前宣告（开网页第一次推算时还是空的，之后登记往季再填） */
+/* 以下几项提前宣告：开网页第一次推算就会用到 */
+const INVESTORS = ['海湾主权投资基金', '北美私募 Apex 资本', '东方科技集团', '本地地产大亨', '欧洲能源巨头', '亚洲电商集团', '美国体育娱乐集团', '中东王室财团', '北欧航运家族', '新加坡投资财团'];
+const CLUB_TIER = { S: ['猛龙', '罗联', '威龙', '猎豹', '威尔福特', '狂蜂'], 'A+': ['龙王宫殿', '切狐', '猛虎'], A: ['泽尼联', '华尔兹', '金狮', '沃特梅兹', '阿尔法骑士'],
+  B: ['蜜蜂', '花豹', '森利西亚虎', '威廉斯', '岚', '普雷斯顿', '科摩多尊龙', '炎狼', '罗杰剧院', '威尔顿联', '飞鹰', '雷克夏', '拉普兰德'] };
+const TIER_P = { pull: 0.35, cap: 4.5, off: { S: 3.6, 'A+': 1.2, A: 0.6, B: -1.5 } };
+const LW_INV = '美国体育娱乐集团', NA_NATS = new Set(['美国', '加拿大', '墨西哥']); /* 提前宣告：开网页第一次推算就会用到 */
 const linkUid = (uid, pid) => { UIDPID[uid] = pid; PID_UID[pid] = uid; };
 Object.entries(DBPID).forEach(([k, i]) => linkUid('D|' + k, i));
 /* 父子同姓（2026-11）：儿子改成「名字缩写·姓」以前的编号（旧存档里的往季记录用的）照样认得是他 */
@@ -646,7 +659,7 @@ const valueM = (r, age, s) => { const base = 15 * Math.exp(0.17 * (RX(r) - 80));
 function contractInit(p, t) { const h = ghash(t + '|' + p.name), age = p.age0; return 18 + (age >= 33 ? (h < 0.7 ? 0 : 1) : age >= 30 ? Math.floor(h * 4) : age <= 21 ? 2 + Math.floor(h * 3) : Math.floor(h * 6)); }
 // 某季的威超球队（用来判断转会去向是不是威超球队）
 const leagueAt = s => s === SEASON ? S.teams : ((S.archive || []).find(A => A.s === s) || {}).teams || S.teams;
-const YOUTH_USED = new Set(); Object.values(PDB0).forEach(l => l.forEach(p => YOUTH_USED.add(p.name))); HIST.players.forEach(p => p && YOUTH_USED.add(p[0]));
+const YOUTH_USED = new Set(); Object.values(PDB0).forEach(l => l.forEach(p => YOUTH_USED.add(p.name))); HIST.players.forEach(p => p && YOUTH_USED.add(p[0])); var YOUTH_BASE0 = [...YOUTH_USED]; /* 2026-12-16：已用名字的起点固定用开站资料（以前取第一次推算那一刻的，跟打开网页时在哪一季有关） */
 /* ---------- 外赛区联赛（全部是化名） ---------- */
 // 外赛区联赛与球队（全部是化名）。数字是球队实力
 // 外赛区联赛与球队（全部是化名）。数字是球队实力，赛区实力：星煌 ≥ 威超 > 鹰超 > 犀甲 ≥ 得甲 ≥ 壹甲 > 阀甲 > 列国 > 西亚 ≥ 东海职联
@@ -1566,7 +1579,7 @@ function extPlayer(club, name, pos, nat, age, rating, rnd) {
   const ht = Math.round(line === 'GK' ? 186 + rnd() * 10 : line === 'DF' ? 180 + rnd() * 12 : line === 'MF' ? 172 + rnd() * 14 : 175 + rnd() * 14);
   const nos = { GK: [1, 13, 31], DF: [2, 3, 4, 5, 6, 15, 23, 24], MF: [6, 8, 10, 14, 16, 18, 20, 21], FW: [7, 9, 11, 17, 19, 27] }[line];
   const cGP = Math.max(0, Math.round((age - 17) * 34 * (0.6 + rnd() * 0.4)));
-  return { no: nos[Math.floor(rnd() * nos.length)], team: club, pos, nat, name, rating, height: ht, weight: Math.round(ht - 105 + rnd() * 12), age, cGP, cG: Math.round(cGP * (line === 'FW' ? 0.38 : line === 'MF' ? 0.1 : line === 'DF' ? 0.03 : 0)), cA: Math.round(cGP * (line === 'GK' ? 0.01 : line === 'FW' ? 0.14 : 0.1)), tGP: 0, tG: 0, tA: 0, value: 'ⰵ' + valueM(rating, age) + 'M', attributes, uid: 'X|' + club + '|' + name, ext: 1 };
+  return { no: nos[Math.floor(rnd() * nos.length)], team: club, pos, nat, name, rating, height: ht, weight: Math.round(ht - 105 + rnd() * 12), age, cGP, cG: Math.round(cGP * (line === 'FW' ? 0.38 : line === 'MF' ? 0.1 : line === 'DF' ? 0.03 : 0)), cA: Math.round(cGP * (line === 'GK' ? 0.01 : line === 'FW' ? 0.14 : 0.1)), tGP: 0, tG: 0, tA: 0, value: 'ⰵ' + valueM(rating, age) + 'M', attributes, uid: 'X|' + club + '|' + name, gnm: name, ext: 1 }; /* gnm：成长 / 退休用建立时的名字算（改名后能力不再跟着变；以前改名前后算出来会差 1 分） */
 }
 /* ---------- 海外豪门现实名单 v2（2026-12，依 DSON，只套用到新存档 S.xr2）----------
    鹰超 Big 6、犀甲三强、壹甲七队、得甲三强、阀甲三强共 22 队：S17 = 2025/26 现实名单；S16 以前按每名球员的真实履历倒推，另外补上 2009/10 起效力过这些球队、已退役或离开的名宿。
@@ -1668,10 +1681,11 @@ if (xr2On()) { const gs = R2_SHIFT.length ? R2_SHIFT.reduce((a, b) => a + b, 0) 
 const FDB = {};
 /* 外赛区同名：编号不同的两个人撞了名字 → 按外赛区球队的固定顺序，先出现的保留，后面的改名（按编号固定生成，同一人每次都改成同一个名字） */
 const EXT_RN = {};
-function extDedup() { const own = new Map(), X = [];
-  try { for (let i = 0; i < HIST_N0; i++) { const h = HIST.players[i]; if (h && !own.has(h[0])) own.set(h[0], 'H|' + i); } } catch (e) { } /* 历史球员的名字也算占用：外赛区新人不跟退役名宿同名 */
+var XD_ADD = new Set(); /* 上一轮撞名改出来、记进已用名单的名字：每轮重新判断前先拿掉（不然改过又改回的名字会留在已用名单里，次数不同结果就不同） */
+function extDedup() { const own = new Map(), X = []; let EDN = null; try { EDN = edAll(); } catch (e) { } try { XD_ADD.forEach(n => YOUTH_USED.delete(n)); } catch (e) { } XD_ADD.clear();
+  try { for (let i = 0; i < HIST_NS; i++) { const h = HIST.players[i]; if (h && !own.has(h[0])) own.set(h[0], 'H|' + i); } } catch (e) { } /* 历史球员的名字也算占用：外赛区新人不跟退役名宿同名 */
   Object.entries(PDB).forEach(([t, L]) => (L || []).forEach(p => { if (!p) return; if (String(p.uid || '').startsWith('X|')) X.push([t, p]); else own.set(p.name, p.uid || ('t|' + t + '|' + p.name)); })); /* 威超系的本土球员优先保留名字 */
-  const fix = (p, t, vesSide) => { if (!p || !p.uid) return; if (p.pinNm) { own.set(p.name, p.uid); return; } const old = p.name; const R0 = EXT_RN[p.uid]; if (R0 && p.name === R0.from) p.name = R0.to; /* 你手动改过名字的就不再动 */ try { p.name = xNm(p.uid, p.name, p.nat); } catch (e) { } const o = own.get(p.name); if (o && o !== p.uid && !(String(o).startsWith('H|') && UIDPID[p.uid] === +String(o).slice(2))) { const r = seeded('xdn|' + p.uid); let n2 = p.name; for (let k = 0; k < 160 && own.has(n2); k++) n2 = ddName(surExt(oneName(p.nat, r, k), r, k > 60 ? k - 60 : 0)); if (!own.has(n2)) { EXT_RN[p.uid] = { from: p.name, to: n2, d: 1 }; p.name = n2; try { YOUTH_USED.add(n2); } catch (e) { } } }
+  const fix = (p, t, vesSide) => { if (!p || !p.uid) return; if (p.pinNm || (EDN && EDN[p.uid] && EDN[p.uid].name)) { own.set(p.name, p.uid); return; } /* 你手动改过名字的不动 */ const old = p.name; if (p.xn0 == null) p.xn0 = p.name; else p.name = p.xn0; /* 2026-12-16：每次都从原本的名字重新判断（以前改过一次的名字下次再撞名会再改一次，改几次要看这里被叫了几次，连着玩跟重新整理的结果不同） */ const R0 = EXT_RN[p.uid]; if (R0 && !R0.d && p.name === R0.from) { p.name = R0.to; try { YOUTH_USED.add(R0.to); } catch (e) { } } /* 跟直接改名时一样记成已用 */ /* 你手动改过名字的就不再动 */ try { p.name = xNm(p.uid, p.name, p.nat); } catch (e) { } const o = own.get(p.name); if (o && o !== p.uid && !(String(o).startsWith('H|') && UIDPID[p.uid] === +String(o).slice(2))) { const r = seeded('xdn|' + p.uid); let n2 = p.name; for (let k = 0; k < 160 && own.has(n2); k++) n2 = ddName(surExt(oneName(p.nat, r, k), r, k > 60 ? k - 60 : 0)); if (!own.has(n2)) { EXT_RN[p.uid] = { from: p.name, to: n2, d: 1 }; p.name = n2; try { if (!YOUTH_USED.has(n2)) { YOUTH_USED.add(n2); XD_ADD.add(n2); } } catch (e) { } } }
     own.set(p.name, p.uid); if (vesSide && p.name !== old && BY_TN) { delete BY_TN[t + '|' + old]; BY_TN[t + '|' + p.name] = p; } };
   X.forEach(([t, p]) => fix(p, t, true)); Object.keys(EXT_CLUB).forEach(c => (FDB[c] || []).forEach(p => fix(p, c, false))); }
 let EXTP = [], RET_S = {};
@@ -1982,13 +1996,16 @@ let SCR_ED_N = null;
 const scrEdMoved = (u, e) => { if (!nm4() || !/^K\|A\|/.test(u) || !e) return false; if (!SCR_ED_N) SCR_ED_N = new Set(SCRIPT.P.map(p => p.n)); return SCR_ED_N.has(e.name) || SCR_ED_N.has(e.orig); };
 let XN_ST = null, XN_US = null;
 /* 外赛区来的人（X|…）名字跟威超历史球员撞了：换一个编出来的姓（每次都一样） */
-function xNm(uid, name, nat) { if (!/^X\|/.test(String(uid || ''))) return name; const R0 = EXT_RN[uid]; if (R0 && name === R0.from) return R0.to; if (R0) return name;
-  if (!XN_ST) { const s = new Set(); for (let i = 0; i < HIST_N0; i++) if (HIST.players[i]) s.add(HIST.players[i][0]); XN_ST = s; } if (!XN_ST.has(name)) return name;
-  if (!XN_US) { XN_US = new Set(XN_ST); HIST.players.forEach(p => p && XN_US.add(p[0])); } const used = XN_US; /* 只建一次，不再每个撞名的人都复制一份几千人的名单 */ const r = seeded('xdn|' + uid); for (let k = 0; k < 160; k++) { const c = ddName(surExt(oneName(nat || '巴西', r, k), r, k > 60 ? k - 60 : 0)); if (!used.has(c)) { EXT_RN[uid] = { from: name, to: c }; used.add(c); try { YOUTH_USED.add(c); } catch (e) { } return c; } } EXT_RN[uid] = { from: name, to: name }; return name; } /* 找不到新名字也记下来，不然每次都要再试 160 次（开机时会被叫十几轮） */
+function xNm(uid, name, nat) { if (!/^X\|/.test(String(uid || ''))) return name;
+  if (!XN_ST) { const s = new Set(); for (let i = 0; i < HIST_NS; i++) if (HIST.players[i]) s.add(HIST.players[i][0]); XN_ST = s; } if (!XN_ST.has(name)) { const R0 = EXT_RN[uid]; return R0 && !R0.d && name === R0.from ? R0.to : name; }
+  /* 2026-12-16：跟历史球员撞名时改的新名字只看球员代号和固定的历史名单决定（以前还看「目前用过哪些名字」，连着玩跟重开网页会取到不同的名字） */
+  const k = uid + '|' + name; if (!XNM_C) XNM_C = new Map(); let c = XNM_C.get(k); if (c == null) { const r = seeded('xdn|' + uid); c = name; for (let i = 0; i < 160; i++) { const c2 = ddName(surExt(oneName(nat || '巴西', r, i), r, i > 60 ? i - 60 : 0)); if (!XN_ST.has(c2)) { c = c2; break; } } XNM_C.set(k, c); }
+  if (!EXT_RN[uid] || EXT_RN[uid].d || EXT_RN[uid].from !== name) EXT_RN[uid] = { from: name, to: c }; try { YOUTH_USED.add(c); } catch (e) { } return c; }
+var XNM_C = null;
 function applyPLNames() {
-  try { Object.entries(EXT_RN).forEach(([uid, r]) => { const pid = UIDPID[uid]; if (pid != null && pid >= HIST_N0 && HIST.players[pid] && HIST.players[pid][0] === r.from) HIST.players[pid][0] = r.to; });
+  try { Object.entries(EXT_RN).forEach(([uid, r]) => { const pid = UIDPID[uid]; if (pid != null && pid >= HIST_NS && HIST.players[pid] && HIST.players[pid][0] === r.from) HIST.players[pid][0] = r.to; });
     /* 已经离开（退役/不在名单上）的外赛区球员：名字跟威超历史球员撞了也改掉 */
-    for (let i = HIST_N0; i < HIST.players.length; i++) { const P = HIST.players[i], u = PID_UID[i]; if (P && u) P[0] = xNm(u, P[0], P[2]); } } catch (e) { }
+    for (let i = HIST_NS; i < HIST.players.length; i++) { const P = HIST.players[i], u = PID_UID[i]; if (P && u) P[0] = xNm(u, P[0], P[2]); } } catch (e) { }
   Object.entries(edAll()).forEach(([uid, e]) => { const pid = UIDPID[uid] ?? (uid.startsWith('H|') ? +uid.slice(2) : null); if (pid != null && HIST.players[pid]) { const P = HIST.players[pid]; if (e.orig == null) e.orig = P[0]; P[0] = (!e.name || e.name === e.orig) ? (DUP_FIX[e.orig] || e.name || e.orig) : e.name;
     if (e.origPos == null) e.origPos = P[1]; if (e.origNat == null) e.origNat = P[2]; P[1] = (e.ret && e.pos) || e.origPos; P[2] = (e.ret && e.nat) || e.origNat; } });
   /* 剧本存档：剧本球员占用的编号以剧本名字为准。旧资料里同编号的另一个人（例如龙王宫殿原本的「杰米」后来被改名）留下的改名，不能把剧本球员的数据记到别人名下 */
@@ -2006,13 +2023,13 @@ function pinNames(rec) { let PS; try { PS = PSEASONS; } catch (e) { return; } co
   const auto = u => /^(X|K)\|/.test(String(u || ''));
   const pin = (t, L, dom) => { const names = new Set(L.map(p => p.name)); L.forEach(p => { if (!p || !p.uid || (E[p.uid] && E[p.uid].name)) return; const pid = UIDPID[p.uid], arch = pid != null && PL[pid] && (PS[pid] || []).length;
       /* 有往季记录：照记录上的名字；没有：照这个存档第一次见到他时的名字（存进 S.nmPin，之后不再变） */
-      let nm = arch ? PL[pid][0] : NP[p.uid]; if (!nm) { if (rec && dom && auto(p.uid)) NP[p.uid] = p.name; return; }
-      if (nm === p.name || names.has(nm) || (G.has(nm) && G.get(nm) !== p.uid)) { if (nm === p.name) { p.pinNm = 1; if (rec && dom && auto(p.uid) && NP[p.uid] !== nm) NP[p.uid] = nm; } return; }
+      let nm = auto(p.uid) && NP[p.uid] ? NP[p.uid] : arch ? PL[pid][0] : NP[p.uid]; if (auto(p.uid) && NP[p.uid] && arch && PL[pid][0] !== NP[p.uid]) PL[pid][0] = NP[p.uid]; /* 2026-12-16：自动取名的球员以存档里固定的名字为准（往季记录的名字会因登记先后不同而变），往季记录也跟着用这个名字 */ if (!nm) { if (rec && dom && auto(p.uid)) NP[p.uid] = p.name; return; }
+      if (nm === p.name || names.has(nm) || (G.has(nm) && G.get(nm) !== p.uid)) { if (nm === p.name) { p.pinNm = 1; if (rec && dom && auto(p.uid) && NP[p.uid] !== nm) NP[p.uid] = nm; try { YOUTH_USED.add(nm); } catch (e) { } } return; } /* 名字已经是固定的那个：也记成已用（以前只有这次才改名的才记，改名早晚不同结果就不同） */
       if (WA_NAT_SET.has(p.nat) && String(p.uid).startsWith('K|A|') && !WA_NAT_SET.has(waNatOf(nm))) { /* 西亚青训规则修好之前进青训、名字已经固定的孩子：国籍改成西亚，名字也换成合乎国籍的新名字（DSON 2026-11 决定）；往季记录跟着用新名字 */
         NAME_AL[t + '|' + nm] = p.name; BY_TN[t + '|' + nm] = p; if (pid != null && PL[pid]) PL[pid][0] = p.name; if (rec && dom) NP[p.uid] = p.name; p.pinNm = 1; return; }
       const old = p.name; NAME_AL[t + '|' + old] = nm; if (dom && TD[t]) TD[t].roster.forEach(r => { if (r.name === old) r.name = nm; }); names.delete(old); names.add(nm); p.name = nm; p.pinNm = 1; BY_TN[t + '|' + nm] = p; BY_TN[t + '|' + old] = p; if (rec && dom && auto(p.uid)) NP[p.uid] = nm; try { YOUTH_USED.add(nm); } catch (e) { } }); };
   const n0 = Object.keys(NAME_AL).length; Object.entries(PDB).forEach(([t, L]) => pin(t, L || [], true)); Object.entries(FDB).forEach(([c, L]) => pin(c, L || [], false));
-  if (Object.keys(NAME_AL).length !== n0) { try { extDedup(); Object.entries(FDB).forEach(([c, l]) => (l || []).forEach(p => { BY_TN[c + '|' + p.name] = p; if (p.uid) TEAM_OF_UID[p.uid] = c; })); } catch (e) { console.error(e); } } /* 固定名字以后，跟没有往季记录的外赛区球员撞名的，由他们改名 */
+  if (true || Object.keys(NAME_AL).length !== n0) { try { extDedup(); /* 2026-12-16：固定名字以后一律再整理一次撞名（以前只有这次有新改名才做，连着玩时往往跳过，跟重新整理后的名字不同） */ Object.entries(FDB).forEach(([c, l]) => (l || []).forEach(p => { BY_TN[c + '|' + p.name] = p; if (p.uid) TEAM_OF_UID[p.uid] = c; })); } catch (e) { console.error(e); } } /* 固定名字以后，跟没有往季记录的外赛区球员撞名的，由他们改名 */
   if (rec) try { healAl(); } catch (e) { console.error(e); } }
 /* 这季已经踢过的比赛里，同一个人可能用过别的名字（以前名字会跳）：名单上找不到、别处也没有这个名字的人，
    如果这队只有一位同线、自动取名、而且现在的名字还没在这季比赛出现过的球员，就认定是他 */
@@ -2183,17 +2200,17 @@ function godApply(s) { if (!S || !S.gods || !S.gods.length) return; const one = 
    applyGrowth 每次都从 S18 一路推算外赛区的退役、青训、转会到本季，赛季越多越慢（S32 每次约 1 秒，每季开季要做 4–5 次）。
    现在每次推算完记下「本季开季」和「上季开季」那一刻的状态（只存在内存），下次输入没变就直接接着算：
    同一季里只算 0 季，进到下一季只补 1 季。输入 = 推算时真正读到的存档栏位（编辑、外赛区转会窗、几个规则开关），变了就整段重算，保证结果一样。 */
-var XG_CK = null, XG_OFF = false;
+var XG_CK = null, XG_OFF = true; /* 2026-12-16：存档点验证时发现接着算会跟从头算差几名球员，先关掉（宁可慢一点也要零误差） */
 function xgFp(k) { if (!S) return ''; const mk = {}; Object.keys(S.market || {}).forEach(key => { const w = key[0] === 'w', n = +(w ? key.slice(1) : key); if (w ? n <= k : n <= k - 1) mk[key] = S.market[key]; }); const xw = {}; Object.keys(S.xwin || {}).forEach(key => { if (+key <= k - 1) xw[key] = S.xwin[key]; });
   const js = JSON.stringify([S.reset || '', S.edits || null, S.yth, S.xa, S.ps2, S.bal2, S.natDir || null, S.nm2, S.grd, S.xr2, S.bal, S.xb, S.xrf, mk, xw, (S.archive || []).filter(a => a.s < k).length, Object.keys(TD).length, Object.keys(PDB0).length]);
   return js.length + ':' + ghash(js) + ':' + ghash('b|' + js); }
-function xgTake() { return { FDB, EXTP, RET_S, RETIRED_UID, TR_LOG, YOUTH_USED, YOUTH_UID, XU_PROMO, ACAD, ACAD_ID, ACAD_GEN, RET_LOG, ABROAD }; } /* 只存 applyGrowth 开头会清空重来的东西；跨次累积的（改名表、名字快取）不动 */
+function xgTake() { return { FDB, EXTP, RET_S, RETIRED_UID, TR_LOG, YOUTH_USED, YOUTH_UID, XU_PROMO, ACAD, ACAD_ID, ACAD_GEN, RET_LOG, ABROAD, SYNTH_LO, SYNTH_X, SYNTH_TAKEN }; } /* 下级 / 补位球员的快取也一起存（跟名单里是同一批物件） */ /* 只存 applyGrowth 开头会清空重来的东西；跨次累积的（改名表、名字快取）不动 */
 function xgCapture(k) { if (XG_OFF) return; try { if (!XG_CK) XG_CK = new Map(); const fp = xgFp(k), o = XG_CK.get(k); if (o && o.fp === fp) return; const X = new Set(EXTP); Object.values(FDB).forEach(l => l.forEach(p => X.add(p))); const SH = []; Object.values(PDB).forEach(l => l.forEach(p => { if (X.has(p) && p.uid) SH.push(p.uid); })); const ZL = new Set(); try { SYNTH_LO.forEach(l => l.forEach(p => ZL.add(p))); (SYNTH_X || []).forEach(p => ZL.add(p)); } catch (e) { } const SZ = [...X].filter(p => ZL.has(p) && p.uid).map(p => p.uid); /* 下级球队、补位球员是快取里的同一个物件，还原时也要用回那个物件 */ /* 同时在威超名单和外赛区名单里的同一个人（同一个物件），还原后要接回去 */
     XG_CK.set(k, { fp, s: k, SH, SZ, d: snapCopy(xgTake()) }); [...XG_CK.keys()].forEach(x => { if (x < SEASON - 1 || x > SEASON) XG_CK.delete(x); }); } catch (e) { console.error(e); } }
-function xgRestore() { if (XG_OFF || !XG_CK) return 0; for (const k of [SEASON, SEASON - 1]) { const o = XG_CK.get(k); if (!o || o.fp !== xgFp(k)) continue; try { const D = snapCopy(o.d);
+function xgRestore() { if (XG_OFF || !XG_CK) return 0; for (const k of [SEASON]) { /* 2026-12-16：只在同一季里接着用（跨季从上季存档点补一季的做法，验证时发现少数球员会跟从头算的不同，为了零误差先不用） */ const o = XG_CK.get(k); if (!o || o.fp !== xgFp(k)) continue; try { const D = snapCopy(o.d);
       Object.keys(FDB).forEach(c => delete FDB[c]); Object.assign(FDB, D.FDB); EXTP = D.EXTP; RET_S = D.RET_S; snapInto(RETIRED_UID, D.RETIRED_UID); TR_LOG = D.TR_LOG; snapInto(YOUTH_USED, D.YOUTH_USED); snapInto(YOUTH_UID, D.YOUTH_UID); snapInto(XU_PROMO, D.XU_PROMO); XU_C.clear();
       ACAD = D.ACAD; ACAD_ID = D.ACAD_ID; ACAD_GEN = D.ACAD_GEN; RET_LOG = D.RET_LOG; ABROAD = D.ABROAD;
-      if (o.SZ && o.SZ.length) { const Z = new Map(); try { SYNTH_LO.forEach(l => l.forEach(p => { if (p.uid) Z.set(p.uid, p); })); (SYNTH_X || []).forEach(p => { if (p.uid && !Z.has(p.uid)) Z.set(p.uid, p); }); } catch (e) { } const SZ = new Set(o.SZ), sw = p => p && SZ.has(p.uid) && Z.has(p.uid) ? Z.get(p.uid) : p; EXTP = EXTP.map(sw); Object.keys(FDB).forEach(c => { FDB[c] = FDB[c].map(sw); }); }
+      snapInto(SYNTH_LO, D.SYNTH_LO || new Map()); SYNTH_X = D.SYNTH_X || null; SYNTH_TAKEN = D.SYNTH_TAKEN || null;
       if (o.SH && o.SH.length) { const U = new Map(); EXTP.forEach(p => U.set(p.uid, p)); Object.values(FDB).forEach(l => l.forEach(p => { if (!U.has(p.uid)) U.set(p.uid, p); })); const SHS = new Set(o.SH); Object.values(PDB).forEach(L2 => L2.forEach((p, i) => { if (p && SHS.has(p.uid) && U.has(p.uid)) L2[i] = U.get(p.uid); })); } return k; } catch (e) { console.error(e); XG_CK = null; return 0; } } return 0; }
 function applyGrowth() {
   try { Object.keys(EXT_RN).forEach(k => { if (EXT_RN[k] && EXT_RN[k].d) delete EXT_RN[k]; }); } catch (e) { }
@@ -2206,7 +2223,7 @@ function applyGrowth() {
   applyOv18();
   Object.keys(ROSTER0).forEach(t => { TD[t].roster = ROSTER0[t].map(r => ({ ...r })); { TD[t].style = STYLE0[t]; TD[t].coords = COORDS0[t]; TD[t].formNow = null; } });
   MOD_VER_SEASON++; TAC_KEY = null;
-  if (!YOUTH_BASE) YOUTH_BASE = [...YOUTH_USED]; YOUTH_USED.clear(); YOUTH_BASE.forEach(n => YOUTH_USED.add(n)); YOUTH_UID.clear();
+  if (!YOUTH_BASE) YOUTH_BASE = YOUTH_BASE0 || [...YOUTH_USED]; YOUTH_USED.clear(); YOUTH_BASE.forEach(n => YOUTH_USED.add(n)); try { XD_ADD.clear(); } catch (e) { } YOUTH_UID.clear();
   RETIRED_UID.clear(); RET_LOG = {}; TR_LOG = {}; ABROAD = {}; RET_S = {}; ENGINE.clearCache(); Object.keys(AWARD_CACHE).forEach(k => delete AWARD_CACHE[k]);
   acadInit(); loans18(); kidsCarry18();
   try { scrPfFix(); } catch (e) { console.error(e); }
@@ -2237,6 +2254,7 @@ function applyGrowth() {
   try { if (S && S.gy == null) { let done = false; try { done = S.fx.length > 0 && S.fx.every(R => R.every(m => m.r)); } catch (e) { } S.gy = done ? S.season + 1 : S.season; } } catch (e) { }
   try { if (S && S.bal == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.bal = pr > 0 ? S.season + 1 : S.season; } } catch (e) { }
   try { if (S && S.cfx == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.cfx = pr > 0 ? S.season + 1 : S.season; } } catch (e) { }
+  try { if (S && S.gnk == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.gnk = pr > 0 ? S.season + 1 : S.season; } } catch (e) { }
   try { if (S && S.t2rot == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.t2rot = pr > 0 ? S.season + 1 : S.season; } if (S && S.grd == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.grd = pr > 0 ? S.season + 1 : S.season; } if (S && S.yth == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.yth = pr > 0 ? S.season + 1 : S.season; } if (S && S.finx == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.finx = pr > 0 ? S.season + 1 : S.season; } if (S && S.lgx == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.lgx = pr > 0 ? S.season + 1 : S.season; } if (S && S.cattrFrom == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.cattrFrom = pr > 0 ? S.season + 1 : S.season; } if (S && S.eliteFrom == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.eliteFrom = pr > 0 ? S.season + 1 : S.season; } /* 名帅：旧进度从还没开踢的赛季起 */ if (S && S.xeng == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.xeng = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 威冠联赛轮换：旧进度从还没开踢的赛季起才生效 */
   try { winGhostFix(); } catch (e) { console.error(e); }
   try { if (xferMigrate()) { HSQ0 = null; HSQ_RR = 0; setTimeout(() => { GROWN = 0; applyGrowth(); (S.xfer || []).filter(x => x.fixMig && x.s === SEASON).forEach(x => kidPlace(x.uid, x.to)); save(); }, 0); } } catch (e) { console.error(e); }
@@ -2286,6 +2304,7 @@ function applyGrowth() {
   try { applyPreseason(); } catch (e) { console.error(e); } /* S01 季前转会 */
   applyWinterDeals(SEASON);
   try { if (SEASON >= 18 && (S.teams || []).some(t => (PDB[t] || []).length < 16)) fillSquads(SEASON); } catch (e) { console.error(e); } /* 本季有球队人数严重不足（不到 16 人）：开季就补，免得比赛出错 */
+  { const clr = p => { if (p && p._g) { delete p._g; delete p._gz; delete p._gzB; delete p._gl; delete p._glB; } }; Object.values(FDB).forEach(l => l.forEach(clr)); EXTP.forEach(clr); Object.values(PDB).forEach(l => l.forEach(clr)); } /* 2026-12-16：成长曲线快取可能是球员资料还没补齐时算的（例：先建人、后补潜力），定能力前统一重算，结果才不受先后影响 */
   Object.values(FDB).forEach(l => l.forEach(p => { if (typeof p.age0 !== 'number') return; p.age = pAge(p, SEASON); p.rating = Math.max(40, Math.min(RMAX, growthOf(p).at(p.age) + frmOf(p.uid, SEASON))); gxApply(p); if (SEASON > 18) p.value = 'ⰵ' + valueM(p.rating, p.age) + 'M'; }));
   BY_TN = {}; TEAM_OF_UID = {}; UIDX = null;
   Object.entries(PDB).forEach(([t, list]) => list.forEach(p => {
@@ -2362,7 +2381,8 @@ function snapStage(id, run, take, put) { const ik = SNAP_K + '|' + id, k = SNAP_
 /* 快照晚几秒才写（不跟开站抢时间）；网页在那之前就关掉也照样写进去 */
 const SNAP_PEND = []; let SNAP_PT = 0; function snapFlush() { SNAP_PT = 0; while (SNAP_PEND.length) { const [ik, v] = SNAP_PEND.shift(); try { idbQ(ik, v); } catch (e) { } } }
 try { addEventListener('pagehide', () => { snapFlush(); idbQFlush(); }); } catch (e) { }
-SNAP_HIT = snapStage('g', () => applyGrowth(), () => ({ HSQ_MAX, PERS_C, SCR_CAP, TEAM_OF_UID, TR_LOG, ABROAD, BY_TN, EXT_SHIFT, LOANS_C, ACAD_ID, KLAST, ACAD, ACQ_C, KID_MEMO_K, KID_MEMO, SYNTH_TAKEN, EXTP, RET_S, HSQ_RR, HSQ0, GROWN, PADJ, SCR_ED_PID, SCR_ED_N, YOUTH_BASE, MOD_VER, MOD_VER_SEASON, RET_LOG, H, TD, PDB, ALL_TEAMS, LOGO, CREST_COL, RR_B, ROSTER0, COORDS0, STYLE0, FORM_OF0, RETIRED_UID, YOUTH_USED, YOUTH_UID, KAB_C, KAB_AT, PYR_SET, SYNTH_LO, FDB, EXT_RN, XYN, HIST }), D => { HSQ_MAX = D.HSQ_MAX; PERS_C = D.PERS_C; SCR_CAP = D.SCR_CAP; TEAM_OF_UID = D.TEAM_OF_UID; TR_LOG = D.TR_LOG; ABROAD = D.ABROAD; BY_TN = D.BY_TN; EXT_SHIFT = D.EXT_SHIFT; LOANS_C = D.LOANS_C; ACAD_ID = D.ACAD_ID; KLAST = D.KLAST; ACAD = D.ACAD; ACQ_C = D.ACQ_C; KID_MEMO_K = D.KID_MEMO_K; KID_MEMO = D.KID_MEMO; SYNTH_TAKEN = D.SYNTH_TAKEN; EXTP = D.EXTP; RET_S = D.RET_S; HSQ_RR = D.HSQ_RR; HSQ0 = D.HSQ0; GROWN = D.GROWN; PADJ = D.PADJ; SCR_ED_PID = D.SCR_ED_PID; SCR_ED_N = D.SCR_ED_N; YOUTH_BASE = D.YOUTH_BASE; MOD_VER = D.MOD_VER; MOD_VER_SEASON = D.MOD_VER_SEASON; RET_LOG = D.RET_LOG; snapInto(H, D.H); snapInto(TD, D.TD); snapInto(PDB, D.PDB); snapInto(ALL_TEAMS, D.ALL_TEAMS); snapInto(LOGO, D.LOGO); snapInto(CREST_COL, D.CREST_COL); snapInto(RR_B, D.RR_B); snapInto(ROSTER0, D.ROSTER0); snapInto(COORDS0, D.COORDS0); snapInto(STYLE0, D.STYLE0); snapInto(FORM_OF0, D.FORM_OF0); snapInto(RETIRED_UID, D.RETIRED_UID); snapInto(YOUTH_USED, D.YOUTH_USED); snapInto(YOUTH_UID, D.YOUTH_UID); snapInto(KAB_C, D.KAB_C); snapInto(KAB_AT, D.KAB_AT); snapInto(PYR_SET, D.PYR_SET); snapInto(SYNTH_LO, D.SYNTH_LO); snapInto(FDB, D.FDB); snapInto(EXT_RN, D.EXT_RN); snapInto(XYN, D.XYN); snapInto(HIST, D.HIST); });
+SNAP_HIT = snapStage('g', () => applyGrowth(), () => ({ XD_ADD, HSQ_MAX, PERS_C, SCR_CAP, TEAM_OF_UID, TR_LOG, ABROAD, BY_TN, EXT_SHIFT, LOANS_C, ACAD_ID, KLAST, ACAD, ACQ_C, KID_MEMO_K, KID_MEMO, SYNTH_TAKEN, EXTP, RET_S, HSQ_RR, HSQ0, GROWN, PADJ, SCR_ED_PID, SCR_ED_N, YOUTH_BASE, MOD_VER, MOD_VER_SEASON, RET_LOG, H, TD, PDB, ALL_TEAMS, LOGO, CREST_COL, RR_B, ROSTER0, COORDS0, STYLE0, FORM_OF0, RETIRED_UID, YOUTH_USED, YOUTH_UID, KAB_C, KAB_AT, PYR_SET, SYNTH_LO, FDB, EXT_RN, XYN, HIST }), D => { HSQ_MAX = D.HSQ_MAX; PERS_C = D.PERS_C; SCR_CAP = D.SCR_CAP; TEAM_OF_UID = D.TEAM_OF_UID; TR_LOG = D.TR_LOG; ABROAD = D.ABROAD; BY_TN = D.BY_TN; EXT_SHIFT = D.EXT_SHIFT; LOANS_C = D.LOANS_C; ACAD_ID = D.ACAD_ID; KLAST = D.KLAST; ACAD = D.ACAD; ACQ_C = D.ACQ_C; KID_MEMO_K = D.KID_MEMO_K; KID_MEMO = D.KID_MEMO; SYNTH_TAKEN = D.SYNTH_TAKEN; EXTP = D.EXTP; RET_S = D.RET_S; HSQ_RR = D.HSQ_RR; HSQ0 = D.HSQ0; GROWN = D.GROWN; PADJ = D.PADJ; SCR_ED_PID = D.SCR_ED_PID; SCR_ED_N = D.SCR_ED_N; YOUTH_BASE = D.YOUTH_BASE; MOD_VER = D.MOD_VER; MOD_VER_SEASON = D.MOD_VER_SEASON; RET_LOG = D.RET_LOG; snapInto(H, D.H); snapInto(TD, D.TD); snapInto(PDB, D.PDB); snapInto(ALL_TEAMS, D.ALL_TEAMS); snapInto(LOGO, D.LOGO); snapInto(CREST_COL, D.CREST_COL); snapInto(RR_B, D.RR_B); snapInto(ROSTER0, D.ROSTER0); snapInto(COORDS0, D.COORDS0); snapInto(STYLE0, D.STYLE0); snapInto(FORM_OF0, D.FORM_OF0); snapInto(RETIRED_UID, D.RETIRED_UID); snapInto(YOUTH_USED, D.YOUTH_USED); snapInto(YOUTH_UID, D.YOUTH_UID); if (D.XD_ADD) snapInto(XD_ADD, D.XD_ADD); snapInto(KAB_C, D.KAB_C); snapInto(KAB_AT, D.KAB_AT); snapInto(PYR_SET, D.PYR_SET); snapInto(SYNTH_LO, D.SYNTH_LO); snapInto(FDB, D.FDB); snapInto(EXT_RN, D.EXT_RN); snapInto(XYN, D.XYN); snapInto(HIST, D.HIST); });
+var YU_G = [...YOUTH_USED], XD_G = [...XD_ADD]; /* 2026-12-16：推算完那一刻的已用名字；往季登记时加进去的名字，连着玩时下次推算会清掉，开网页也照样还原（不然之后新人取名会跟连着玩不同） */
 
 /* ---------- 统计 ---------- */
 function table(upto = 38, fx = S.fx, teams = S.teams) {
@@ -2434,12 +2454,11 @@ function clubStats(fx = S.fx, teams = S.teams) {
 const finishC = c => ({ ...c, possAvg: c.p ? c.poss / c.p : 0, pacc: c.ps ? c.pc / c.ps * 100 : 0 });
 
 /* ---------- 历史数据（S01–S17 推演） ---------- */
-const HS = {}, PL = HIST.players, HIST_LAST = 0, HIST_N0 = HIST.players.length;
+/* HS、PL 已提前宣告（开网页第一次推算就会用到） */
 // 同名同队的历史球员（S01 起资料库里的人）：存档里认不出 uid 时，用名字 + 效力过的球队找回同一个人，避免一人变两人
-let HIST_TEAM_PIDS = null;
+var HIST_TEAM_PIDS = null;
 function histPidByName(team, name) { if (!HIST_TEAM_PIDS) { HIST_TEAM_PIDS = {}; Object.values(HIST.squads || {}).forEach(T => Object.entries(T).forEach(([t, l]) => l.forEach(([pid]) => (HIST_TEAM_PIDS[t] = HIST_TEAM_PIDS[t] || new Set()).add(pid)))); }
-  const c = []; for (let i = 0; i < HIST_N0; i++) if (PL[i] && PL[i][0] === name) c.push(i); if (!c.length) return null; const inT = c.filter(i => (HIST_TEAM_PIDS[team] && HIST_TEAM_PIDS[team].has(i)) || PL[i][3] === team); return inT.length === 1 ? inT[0] : c.length === 1 ? c[0] : null; }
-const SEASONS = [];
+  const c = []; for (let i = 0; i < HIST_NS; i++) if (PL[i] && PL[i][0] === name) c.push(i); if (!c.length) return null; const inT = c.filter(i => (HIST_TEAM_PIDS[team] && HIST_TEAM_PIDS[team].has(i)) || PL[i][3] === team); return inT.length === 1 ? inT[0] : c.length === 1 ? c[0] : null; }
 const ranking = s => HS[s].table.map(r => r.team);
 const CUR_PID = {}; PL.forEach((p, i) => { if (p && p[3]) CUR_PID[p[3] + '|' + p[0]] = i; }); Object.entries(HIST.rosterLinks || {}).forEach(([k, i]) => CUR_PID[k] = i);
 const CUR_TEAM_OF = {}; Object.entries(HIST.rosterLinks || {}).forEach(([k, i]) => CUR_TEAM_OF[i] = k.split('|')[0]); PL.forEach((p, i) => { if (p && p[6]) CUR_TEAM_OF[i] = p[6]; });
@@ -2459,7 +2478,6 @@ const pidTeam = pid => TEAM_OF_UID[PID_UID[pid]] || null;
 const plink = (team, name, pid) => { const id = pid != null ? pid : pidOf(team, name); return id != null ? `data-pid="${id}"` : `data-player="${esc(team)}|${esc(name)}"`; };
 const SN = s => 'S' + String(s).padStart(2, '0');
 function rowObj(r) { const [pid, team, apps, min, g, a, y, rc, sh, ot, tk, sv, cs, motm, rs10, kp = 0, int = 0, ps = 0, pc = 0, pg = 0, pm = 0, starts = apps, da = 0, ds = 0] = r; const p = PL[pid]; return finishP({ pid, name: p[0], pos: p[1], line: ENGINE.LINE(p[1]), team, apps, starts, min, g, a, y, r: rc, sh, ot, tk, sv, cs, motm, rs: rs10 / 10, kp, int, ps, pc, pg, pm, da, ds }); }
-const HPS = {};
 const liveStats = () => playerStats().map(p => ({ ...p, pid: (p.uid && UIDPID[p.uid] != null) ? UIDPID[p.uid] : pidOf(p.team, p.name) }));
 const SUMF = ['apps', 'starts', 'min', 'g', 'a', 'y', 'r', 'sh', 'ot', 'tk', 'sv', 'cs', 'motm', 'rs', 'kp', 'int', 'ps', 'pc', 'pg', 'pm', 'da', 'ds'];
 const sumRows = rows => { const o = Object.fromEntries(SUMF.map(f => [f, 0])); rows.forEach(r => SUMF.forEach(f => o[f] += f === 'rs' && r.rs == null && r.avg ? r.avg * (r.apps || 0) : r[f] || 0)); return finishP(o); }; /* 估算的赛季只有场均评分：按出场数补回评分总和，合计的场均评分才不会被拉低 */
@@ -2485,7 +2503,7 @@ function clubsFor(season) {
   }
   return histClubs(season);
 }
-const PSEASONS = {}; SEASONS.forEach(s => HPS[s].forEach(p => (PSEASONS[p.pid] = PSEASONS[p.pid] || []).push([s, p]))); try { pinNames(); } catch (e) { }
+SEASONS.forEach(s => HPS[s].forEach(p => (PSEASONS[p.pid] = PSEASONS[p.pid] || []).push([s, p]))); try { pinNames(); } catch (e) { }
 let PIN_T = null; const pinLater = () => { clearTimeout(PIN_T); PIN_T = setTimeout(() => { try { syncAllPlayers(); if (typeof render === 'function') render(); } catch (e) { console.error(e); } }, 1200); }; pinLater(); /* 载入完（往季记录也都读进来）以后固定一次名字 */
 function personSeasons(pid) { const l = (PSEASONS[pid] || []).slice(); const lv = liveStats().find(x => x.pid === pid); if (lv) l.push([SEASON, lv]); return l; }
 
@@ -2498,9 +2516,9 @@ function pidFor(team, name, slot, rating, uid) {
   let id = uid ? null : CUR_PID[team + '|' + name];
   if (id == null && !uid) { const h = histPidByName(team, name); /* 只认 ID：带 ID 的记录不按名字去找别人 */ if (h != null) { /* 外赛区来的球员（X|…）不按名字认人：外赛区常有跟威超历史球员同名的人 */ if (uid && PID_UID[h] == null) linkUid(uid, h); return h; } }
   if (id == null && uid) { const info = BY_TN[team + '|' + name] || {}; let nm = xNm(uid, name, info.nat);
-    if (PL.some(x => x && x[0] === nm)) { /* 新来的人跟已经有档案的人同名：给新来的人编一个新姓（场上的那位一起改） */ const r = seeded('pdn|' + uid); for (let k = 0; k < 200; k++) { const c = ddName(surExt(oneName(info.nat || PL.find(x => x && x[0] === nm)[2] || '巴西', r, k), r, k > 60 ? k - 60 : 0)); if (!PL.some(x => x && x[0] === c) && !YOUTH_USED.has(c)) { EXT_RN[uid] = { from: name, to: c }; const o = BY_TN[team + '|' + name]; if (o && o.uid === uid) { o.name = c; delete BY_TN[team + '|' + name]; BY_TN[team + '|' + c] = o; } nm = c; break; } } }
+    if (PL.some((x, i) => i < HIST_NS && x && x[0] === nm)) { /* 新来的人跟已经有档案的人同名：给新来的人编一个新姓（场上的那位一起改）；2026-12-16 起只比对固定的历史名单（登记先后不同就会改不同的人） */ const r = seeded('pdn|' + uid); for (let k = 0; k < 200; k++) { const c = ddName(surExt(oneName(info.nat || PL.find(x => x && x[0] === nm)[2] || '巴西', r, k), r, k > 60 ? k - 60 : 0)); if (!PL.some((x, i) => i < HIST_NS && x && x[0] === c)) { EXT_RN[uid] = { from: name, to: c }; const o = BY_TN[team + '|' + name]; if (o && o.uid === uid) { o.name = c; delete BY_TN[team + '|' + name]; BY_TN[team + '|' + c] = o; } nm = c; break; } } }
     try { YOUTH_USED.add(nm); } catch (e) { } id = PL.length; PL.push([nm, info.pos || String(slot || '').replace(/-.*/, ''), info.nat || '', team, 'd', 1, '', info.rating0 || info.rating || rating || 0]); linkUid(uid, id); return id; }
-  if (id == null) { /* 没带 uid 的记录：先找已有档案的同名球员（同队优先），别把同一个人拆成两份 */ const c = []; for (let i = HIST_N0; i < PL.length; i++) if (PL[i] && PL[i][0] === name) c.push(i); Object.entries(EXT_RN).forEach(([u, r]) => { if (r.from === name && UIDPID[u] != null && !c.includes(UIDPID[u])) c.push(UIDPID[u]); });
+  if (id == null) { /* 没带 uid 的记录：先找已有档案的同名球员（同队优先），别把同一个人拆成两份 */ const c = []; for (let i = HIST_NS; i < PL.length; i++) if (PL[i] && PL[i][0] === name) c.push(i); Object.entries(EXT_RN).forEach(([u, r]) => { if (r.from === name && UIDPID[u] != null && !c.includes(UIDPID[u])) c.push(UIDPID[u]); });
     const inT = c.filter(i => PL[i][3] === team); const h = inT.length === 1 ? inT[0] : c.length === 1 ? c[0] : null; if (h != null) { CUR_PID[team + '|' + name] = h; return h; } }
   if (id == null) { const info = (PDB[team] || []).find(p => p.name === name) || {}; id = PL.length; PL.push([name, info.pos || String(slot || '').replace(/-.*/, ''), info.nat || '', team, 'd', 1, '', info.rating || rating || 0]); CUR_PID[team + '|' + name] = id; }
   return id;
@@ -2549,6 +2567,7 @@ function registerArchive(A, preview) {
 }
 snapStage('a', () => S.archive.forEach(A => registerArchive(A)), () => ({ PDB, UIDPID, PID_UID, BY_TN, YOUTH_USED, EXT_RN, NAME_AL, HS, PL, SEASONS, HPS, PSEASONS, HIST }),
   D => { BY_TN = D.BY_TN; pinLater(); /* 原本登记往季时会排一次稍后整理，这里照样排 */ snapInto(PL, D.PL); D.HIST.players = PL; /* PL 就是 HIST.players，要保持同一个阵列 */ snapInto(HIST, D.HIST); snapInto(PDB, D.PDB); snapInto(UIDPID, D.UIDPID); snapInto(PID_UID, D.PID_UID); snapInto(YOUTH_USED, D.YOUTH_USED); snapInto(EXT_RN, D.EXT_RN); snapInto(NAME_AL, D.NAME_AL); snapInto(HS, D.HS); snapInto(SEASONS, D.SEASONS); snapInto(HPS, D.HPS); snapInto(PSEASONS, D.PSEASONS); });
+try { if (YU_G) { YOUTH_USED.clear(); YU_G.forEach(n => YOUTH_USED.add(n)); YU_G = null; XD_ADD = new Set(XD_G || []); XD_G = null; } } catch (e) { }
 setTimeout(() => { if (maybeEndSeason()) render(); }, 0);
 // 升级：从威超以外的球队里挑 3 支（实力越强越有机会）
 function pickPromoted(n, exclude) {
@@ -2701,7 +2720,7 @@ function injHistory(p) { if (!p || !S) return []; const uid = p.uid, nm = p.name
   return out.sort((a, b) => (b.s ?? -99) - (a.s ?? -99) || (b.ri ?? -1) - (a.ri ?? -1)); }
 function INJ_SEV(k) { return ({ '十字韧带断裂': [0.75, 3, 7], '跟腱撕裂': [0.55, 2, 6], '骨折': [0.4, 2, 4], '膝关节韧带撕裂': [0.35, 1, 4], '半月板损伤': [0.3, 1, 3], '肩膀脱臼': [0.15, 1, 2], '肌肉撕裂': [0.1, 1, 2], '背部劳损': [0.08, 1, 2] })[k] || [0.03, 1, 1]; }
 /* ---------- 球员性格：每人一种，跟着球员一辈子（按球员身份固定算出来） ---------- */
-function persKey(x) { if (x == null) return ''; if (typeof x === 'string') return x; const pid = x.uid != null ? UIDPID[x.uid] : null; return pid != null ? 'p' + pid : x.acad ? 'K|' + x.acad : String(x.uid || x.name || ''); }
+function persKey(x) { if (x == null) return ''; if (typeof x === 'string') return x; let pid = x.uid != null ? UIDPID[x.uid] : null; if (pid == null && x.uid) { const m = /^H\|(\d+)$/.exec(String(x.uid)); if (m) pid = +m[1]; } return pid != null && pid < HIST_NS ? 'p' + pid : x.acad ? 'K|' + x.acad : String(x.uid || x.name || ''); } /* 2026-12-16：只认固定历史名单的编号；开站后才登记的编号会因登记先后不同而变（以前同一个人连着玩跟重新整理后性格不一样，能力也跟着差） */
 const OFF_IDX = new WeakMap();
 function offIdx(MK) { let c = OFF_IDX.get(MK); const n = (MK.offers || []).length; if (!c || c.n !== n) { const m = new Map(); (MK.offers || []).forEach(o => { const L = m.get(o.uid); if (L) L.push(o); else m.set(o.uid, [o]); }); c = { n, m }; OFF_IDX.set(MK, c); } return c.m; }
 /* 性格可以在「编辑资料」里改（存在 S.edits[uid].pers），改了就以你选的为准 */
@@ -4824,7 +4843,11 @@ const CUP_TROPHY = { 世联赛: '世联赛冠军', 全联冠: '全联冠', 世�
 const LEAGUE_OF_SHORT = {}; EXT_LEAGUES.forEach(L => LEAGUE_OF_SHORT[L.short] = L);
 // 球队在第 s 季的实力：威超球队用当季首发评分，外赛区按设定实力（每季有小幅波动）
 let CUP_S = null, CUP_QUOTA = null;
-const xiAvgAt = (t, s) => { const l = HS[s] && HS[s].xi && HS[s].xi[t]; return l ? l.reduce((a, x) => a + x[2], 0) / l.length : null; };
+/* 2026-12-16：改成函数宣告并在往季登记前也能从存档读：开网页时第一次推算比往季登记还早（以前这时读不到，外赛区补强的参考值退回预设，整个世界跟连着玩算出来的不一样） */
+function xiAvgAt(t, s) { let l = null; try { const h = HS[s]; if (h && h.xi) l = h.xi[t] || null; } catch (e) { } if (!l) l = xiArchAt(t, s); return l && l.length ? l.reduce((a, x) => a + x[2], 0) / l.length : null; }
+var XIA_C = null, XIA_K = null, XIA_N = -1;
+function archOf(s) { const AR = (S && S.archive) || []; if (XIA_K !== AR || XIA_N !== AR.length) { XIA_C = new Map(); AR.forEach(A => { if (A && A.s != null) XIA_C.set(A.s, A); }); XIA_K = AR; XIA_N = AR.length; } return XIA_C.get(s) || null; }
+function xiArchAt(t, s) { const A = archOf(s); return A && A.xi ? A.xi[t] || null : null; }
 // 外赛区实力跟着威超顶级球队的水平浮动（威超强队老化、换血时，外赛区不会原地不动地变成更强），并整体比威超略低一点
 function domTop(s) { const k = s + '|' + GROWN + '|' + SEASON + (cupFrozen(s) ? '|f' : ''); if (DOM_CACHE[k] != null) return DOM_CACHE[k]; const v = Object.keys(TD).map(t => domStrAt(t, s)).sort((a, b) => b - a).slice(0, 4); return DOM_CACHE[k] = v.reduce((a, b) => a + b, 0) / v.length; }
 /* 本季杯赛用的实力在开季时定格（S.cstr），之后整季的杯赛赛果都按这份实力推演：赛季中可以一轮一轮揭晓，季末存档的结果也跟赛季中看到的一样 */
@@ -4888,7 +4911,7 @@ function domStrAt(t, s) {
   return ENGINE.strength(t).ovr;
 }
 const clubStr = t => clubStrAt(t, CUP_S);
-const pois = (l, rnd) => { const L = Math.exp(-l); let k = 0, p = 1; do { k++; p *= rnd(); } while (p > L); return k - 1; };
+function pois(l, rnd) { const L = Math.exp(-l); let k = 0, p = 1; do { k++; p *= rnd(); } while (p > L); return k - 1; } /* 函数宣告：开网页第一次推算就会用到 */
 /* ---------- 联赛金字塔：威超 20 > 威冠 20 > 威甲 24 > 威乙 28 > 威丙 32 > 业余 64 ----------
    只有 27 家持有威超执照的俱乐部有完整球员名单、能踢威超；其余 161 队只有名字和实力值，按球队踢（像杯赛一样快）。
    威冠前 3 名升威超（下级球队会自动生成完整名单），最后 4 名降威甲。其余各级之间升 4 降 4。
@@ -4919,7 +4942,7 @@ function pyrDedupe(P, excl) { const seen = new Set(excl || []); PYR_TIERS.forEac
 function pyrTierOf(t) { if (S.teams.includes(t)) return '威超'; const P = pyrInit(); if (!P) return null; for (const k in P.T) if (P.T[k].includes(t)) return k; return null; }
 function pyrMembers(k) { const P = pyrInit(); if (!P) return []; return (P.T[k] || []).filter(t => !S.teams.includes(t)); }
 function pyrMatch(a, b, rnd, neutral) { const d0 = pyrStrAny(a) - pyrStrAny(b), d = d0 / (1 + Math.abs(d0) / 15), adv = neutral ? 1 : 1.15; /* 强弱差距收敛（同威超的调整）：大比分少一些 */ return [pois(1.35 * Math.exp(0.08 * d) * adv, rnd), pois(1.35 * Math.exp(-0.08 * d) / adv, rnd)]; }
-const pyrTable = (T, days) => { const R = {}; T.forEach(t => R[t] = [t, 0, 0, 0, 0, 0, 0]); days.forEach(day => day.forEach(([a, b, x, y]) => { const A = R[a], B = R[b]; if (!A || !B) return; A[5] += x; A[6] += y; B[5] += y; B[6] += x; if (x > y) { A[1] += 3; A[2]++; B[4]++; } else if (x < y) { B[1] += 3; B[2]++; A[4]++; } else { A[1]++; B[1]++; A[3]++; B[3]++; } })); return Object.values(R).sort((p, q) => q[1] - p[1] || (q[5] - q[6]) - (p[5] - p[6]) || q[5] - p[5] || (p[0] < q[0] ? -1 : 1)); };
+function pyrTable(T, days) { const R = {}; T.forEach(t => R[t] = [t, 0, 0, 0, 0, 0, 0]); days.forEach(day => day.forEach(([a, b, x, y]) => { const A = R[a], B = R[b]; if (!A || !B) return; A[5] += x; A[6] += y; B[5] += y; B[6] += x; if (x > y) { A[1] += 3; A[2]++; B[4]++; } else if (x < y) { B[1] += 3; B[2]++; A[4]++; } else { A[1]++; B[1]++; A[3]++; B[3]++; } })); return Object.values(R).sort((p, q) => q[1] - p[1] || (q[5] - q[6]) - (p[5] - p[6]) || q[5] - p[5] || (p[0] < q[0] ? -1 : 1)); } /* 函数宣告：开网页第一次推算就会用到 */
 /* 本季下面四级的全部比赛（固定种子，同一份进度在哪台设备上算都一样） */
 function pyrSeason() { const P = pyrInit(); if (!P) return null; const key = SEASON + '|' + saltOf(SEASON) + '|' + (S.reset || '') + '|' + P.k; if (PYR_C && PYR_C.key === key) return PYR_C.R; const R = {};
   PYR_LOW.forEach(k => { const T = P.T[k].slice(), rnd = seeded('pyr|' + k + '|' + key), po = PYR_PO[k]; let FX = ENGINE.fixtures(T.slice().sort(() => rnd() - 0.5)); if (po) FX = FX.slice(0, T.length - 1);
@@ -5180,7 +5203,7 @@ function extDcPlayer(club, uid, s) { if (s > SEASON) return null; const g = extL
     const out = {}; Object.entries(o[ck]).forEach(([k, R]) => { if (R[uid]) out[k] = R[uid]; }); return out; } catch (e) { return null; } }
 /* 外赛区每场的场上数据：从 S.xeng 那季起用比赛引擎（跟威冠联赛、杯赛同一套）逐人算射门、传球、抢断、扑救、红黄牌和评分；
    比分、首发、进球和助攻照赛季模拟不变。之前的赛季维持原来的算法，已经揭晓的数据和奖项不会变 */
-const xEngOn = s => !!(S && S.xeng != null && s >= S.xeng);
+function xEngOn(s) { return !!(S && S.xeng != null && s >= S.xeng); } /* 函数宣告：开网页第一次推算就会用到 */
 function extMatchStats(o, m) { const by = o.byUid || {}, key = o.s + '|' + saltOf(o.s) + '|' + m.h + '|' + m.a, lr = seeded('xesr|' + key);
   const side = Lu => Lu.map(u => { const b = by[u] || {}; return { u, slot: b.pos || 'CM', line: b.line || 'MF', r: b.r || 75, attr: b.p && b.p.attributes }; }), A = side(m.lh), B = side(m.la), ME = m.e && m.st; /* 引擎踢的场次：控球、射门、红黄牌、出场时间都用引擎的 */
   const avg = X => X.reduce((t, q) => t + q.r, 0) / Math.max(1, X.length), poss = ME ? m.st.poss : Math.max(32, Math.min(68, Math.round(50 + (avg(A) - avg(B)) * 1.1 + (lr() - 0.5) * 8)));
@@ -5566,7 +5589,8 @@ function wlAgeOff(pid) { if (typeof WL_W0 === 'undefined' || !WL_W0) return 0; c
 function histAgeE(pid) { if (typeof S === 'undefined' || !S || !S.edits || typeof PID_UID === 'undefined') return null; const e = S.edits[PID_UID[pid] || 'H|' + pid]; return e && e.dAge ? e : null; } /* 手动改过年龄的历史球员 */
 /* 旧资料有些人的出生年份对不上（例：S04 就在威超进球、算出来才 11 岁）。按他实际第一次在联赛出场的赛季，至少要 16 岁，不够就整体往大调（2026-12-12） */
 var HAF = null, HAF_K = '';
-function histAgeFix(pid) { let k; try { k = SEASONS.length + '|' + SEASON + '|' + Object.keys(HPS).length; } catch (e) { return 0; } if (!HAF || HAF_K !== k) { HAF = { first: {}, fix: {} }; HAF_K = k; SEASONS.forEach(y => (HPS[y] || []).forEach(r => { if (r.pid != null && r.apps > 0 && HAF.first[r.pid] == null) HAF.first[r.pid] = y; })); }
+var HAF_A = null;
+function histAgeFix(pid) { const AR = (S && S.archive) || []; const k = AR.length + '|' + SEASON; if (!HAF || HAF_K !== k || HAF_A !== AR) { HAF = { first: {}, fix: {} }; HAF_K = k; HAF_A = AR; const NMM = new Map(); AR.slice().sort((a, b) => a.s - b.s).forEach(A => (A.ps || []).forEach(r => { if (!(r[2] > 0)) return; const u = r[22]; let id = null; if (u) { const m = /^H\|(\d+)$/.exec(u); id = m ? +m[1] : (UIDPID[u] != null && UIDPID[u] < HIST_NS ? UIDPID[u] : null); } else { const nk = r[1] + '|' + r[0]; if (NMM.has(nk)) id = NMM.get(nk); else { try { id = histPidByName(r[1], r[0]); } catch (e) { } NMM.set(nk, id); } } if (id != null && id < HIST_NS && HAF.first[id] == null) HAF.first[id] = A.s; })); } /* 2026-12-16：直接从存档的往季数据算（开网页第一次推算时往季还没登记，以前这时一律当 0，跟连着玩算的年龄不同） */
   if (HAF.fix[pid] != null) return HAF.fix[pid]; const fa = HAF.first[pid]; let f = 0; if (fa != null) { const c = curveAge(pid, fa); if (c != null) { const a = c + wlAgeOff(pid) + (+((histAgeE(pid) || {}).dAge) || 0); if (a < 16) f = 16 + Math.floor(ghash('haf|' + pid) * 2) - a; } } return (HAF.fix[pid] = f); }
 function histAge(pid, s) { const c = curveAge(pid, s); return c == null ? null : c + wlAgeOff(pid) + (+((histAgeE(pid) || {}).dAge) || 0) + histAgeFix(pid); }
 /* 改过年龄的球员：改的那季以前的能力照旧；之后每季的升降按新年龄的能力曲线走（现在的能力不变） */
@@ -7033,13 +7057,13 @@ function coachDevSeason(s) { if (!cattrOn(s) || !S) return; S.cdev = S.cdev || {
 
 const TEAM_NAT = t => { const n = (PDB0[t] || []).map(p => p.nat).filter(Boolean); return n[Math.floor(ghash('tn|' + t) * n.length)] || '英格兰'; };
 function genCoach(t, s, k) { const id = 'G|' + t + '|' + s + '|' + k; if (!COACH_REG[id]) { const nat = TEAM_NAT(t); COACH_REG[id] = { id, name: coachName(id, nat), nat, rep: Math.round(Math.max(60, Math.min(84, clubBaseApprox(t) - 8 + ghash(id) * 10))), infl: Math.round(58 + ghash(id + 'i') * 24), clubs: new Set(), kind: '职业教练' }; } return id; }
-const CBA_C = {}; const clubBaseApprox = t => { if (CBA_C[t] != null) return CBA_C[t]; const v = (PDB0[t] || []).map(p => p.rating).sort((a, b) => b - a).slice(0, 11); return (CBA_C[t] = v.length ? v.reduce((a, b) => a + b, 0) / v.length : 78); };
+var CBA_C = null; function clubBaseApprox(t) { if (!CBA_C) CBA_C = {}; if (CBA_C[t] != null) return CBA_C[t]; const v = (PDB0[t] || []).map(p => p.rating).sort((a, b) => b - a).slice(0, 11); return (CBA_C[t] = v.length ? v.reduce((a, b) => a + b, 0) / v.length : 78); } /* 函数宣告：开网页第一次推算就会用到 */
 function leagueTableAt(s, upto) {
   if (HS[s] && HS[s].rounds) { const T = HS[s].teams, P = {}; T.forEach(t => P[t] = { team: t, pts: 0, gd: 0, gf: 0 }); HS[s].rounds.slice(0, upto).forEach(rd => rd.forEach(m => { const h = P[T[m[0]]], a = P[T[m[1]]]; h.gf += m[2]; a.gf += m[3]; h.gd += m[2] - m[3]; a.gd += m[3] - m[2]; h.pts += m[2] > m[3] ? 3 : m[2] === m[3] ? 1 : 0; a.pts += m[3] > m[2] ? 3 : m[2] === m[3] ? 1 : 0; })); return Object.values(P).sort((a, b) => b.pts - a.pts || b.gd - a.gd || b.gf - a.gf).map(r => r.team); }
   if (s === SEASON && playedRounds() >= upto) return table(upto).map(r => r.team);
   return null;
 }
-const teamsInSeason = s => HS[s] ? HS[s].teams : s === SEASON ? S.teams : null;
+function teamsInSeason(s) { if (HS[s]) return HS[s].teams; const A = archOf(s); return A && A.teams ? A.teams : s === SEASON ? S.teams : null; } /* 往季还没登记（开网页第一次推算）时从存档读 */
 /* U21 主帅：跟一线队主帅不同的人，每 5 季一个任期；被提拔到一线队后，梯队换新人 */
 const u21CoachId = (t, s) => 'U21|' + t + '|' + Math.floor((s - 1) / 5);
 function regU21Coach(t, s, id) { if (COACH_REG[id]) return id; const nat = (() => { try { return TEAM_NAT(t); } catch (e) { return '英格兰'; } })(); COACH_REG[id] = { id, name: coachName(id, nat), nat, rep: Math.round(64 + ghash(id + 'r') * 12), infl: Math.round(55 + ghash(id + 'i') * 15), clubs: new Set([t]), kind: 'U21 提拔', since: s }; return id; }
@@ -7162,7 +7186,7 @@ function coachCareer(id) {
 }
 /* ---------- 出道前经历：来威超之前（或威联赛时代之外）在外赛区的履历，按球员编号固定生成 ---------- */
 // 球员编号：历史球员按资料库序号，其他（青训、外援）按 uid 固定生成
-const plyId = (pid, uid) => pid != null && pid < HIST_N0 ? 'PLY-' + String(pid + 1).padStart(6, '0') : 'PLY-' + Math.floor(ghash('ply|' + (uid || pid)) * 0xffffff).toString(16).toUpperCase().padStart(6, '0');
+const plyId = (pid, uid) => pid != null && pid < HIST_NS ? 'PLY-' + String(pid + 1).padStart(6, '0') : 'PLY-' + Math.floor(ghash('ply|' + (uid || pid)) * 0xffffff).toString(16).toUpperCase().padStart(6, '0');
 const kLabel = k => k >= 1 ? SN(k) : 'W' + String(50 + k).padStart(2, '0');
 const PRE_C = {};
 function preCareer(pid) {
@@ -7610,11 +7634,9 @@ function ensureTactics() {
   ENGINE.clearCache(); MOD_VER++;
 }
 /* ---------- 资本入主 / 撤资（少见）：入主后几季实力逐步上升，撤资后陷入动荡 ---------- */
-const LW_INV = '美国体育娱乐集团', NA_NATS = new Set(['美国', '加拿大', '墨西哥']);
-const INVESTORS = ['海湾主权投资基金', '北美私募 Apex 资本', '东方科技集团', '本地地产大亨', '欧洲能源巨头', '亚洲电商集团', '美国体育娱乐集团', '中东王室财团', '北欧航运家族', '新加坡投资财团'];
-let CAP_CACHE = null;
+var CAP_CACHE = null;
 function capitalHistory() {
-  const key = SEASON + '|' + SEASONS.length + '|' + JSON.stringify((S && S.salt) || {}); if (CAP_CACHE && CAP_CACHE.key === key) return CAP_CACHE;
+  const key = SEASON + '|' + ((S && S.archive) || []).length + '|' + JSON.stringify((S && S.salt) || {}); if (CAP_CACHE && CAP_CACHE.key === key) return CAP_CACHE; /* 2026-12-16：用存档里的往季数（开网页第一次推算时往季还没登记，读 SEASONS 会出错） */
   const own = {}, ev = [], LW = '龙王宫殿', lwS = TD[LW] ? 3 + Math.floor(ghash('lwtk|' + saltOf(1)) * 9) : 99; /* 龙王宫殿：S03–S11 之间某季金主入驻，之后不撤资 */
   for (let s = 2; s <= SEASON; s++) {
     if (s === lwS && !own[LW]) { own[LW] = { inv: LW_INV, since: s, perm: 1 }; ev.push({ s, team: LW, kind: 'in', inv: LW_INV }); continue; } /* DSON 指定：龙王宫殿由北美（美国）资本掌控 */
@@ -8617,9 +8639,6 @@ function teamMorale(t) {
   return (MOD_CACHE[k] = { abil: Math.max(-4.5, Math.min(elC ? 6 : 4.5, abil)), mor: Math.max(-5, Math.min(5, mor)), med, bounce, lv, ppg, played, coach: c, room: dressingRoom(t, c) });
 }
 // 威超梯队（DSON 设定）：比赛时把球队实力往所属梯队的水平拉，球员能力不变
-const CLUB_TIER = { S: ['猛龙', '罗联', '威龙', '猎豹', '威尔福特', '狂蜂'], 'A+': ['龙王宫殿', '切狐', '猛虎'], A: ['泽尼联', '华尔兹', '金狮', '沃特梅兹', '阿尔法骑士'],
-  B: ['蜜蜂', '花豹', '森利西亚虎', '威廉斯', '岚', '普雷斯顿', '科摩多尊龙', '炎狼', '罗杰剧院', '威尔顿联', '飞鹰', '雷克夏', '拉普兰德'] };
-const TIER_P = { pull: 0.35, cap: 4.5, off: { S: 3.6, 'A+': 1.2, A: 0.6, B: -1.5 } };
 function clubTier(t) { for (const k in CLUB_TIER) if (CLUB_TIER[k].includes(t)) return k; return null; }
 var TIER_C = { k: null, m: {} };
 /* ---------- 威超梯队标准（DSON 设定）：球队最强阵首发均分 S 级 84.5–88、A+ 80–84、A 79–83、B 75–79（2026-11 参考 FC 重新定分） ----------
@@ -10318,7 +10337,7 @@ function synthExt() { if (SYNTH_X) return SYNTH_X; SYNTH_X = []; const POS = ['G
   Object.entries(EXT_CLUB).forEach(([c, X]) => { if (X.alias || !X.str || X.lo) return; if (xr2On() && EXT_R2.clubs[c]) return; /* 现实名单 v2 的 22 队：历史名单用真实履历和名宿，不再补「历史外援」 */ synthClub(c, X).forEach(o => SYNTH_X.push(o)); });
   /* 去重名（2026-11）：这批历史外援原本只在自己队里去重，跟别队、威超、剧本球员撞名的有好几百个。
      编号（uid）都不一样，确认是不同的人 → 后出现的改名。改名用独立的随机种子，不影响他们的能力、年龄等其他资料；编号不变，旧记录照样认得 */
-  const taken = new Set(); try { Object.values(FDB0).forEach(L => L.forEach(p => taken.add(p.name))); LEG0.forEach(p => taken.add(p.name)); (PL || []).forEach((x, i) => { if (x && x[0] && i < HIST_N0) taken.add(x[0]); }); /* 2026-12-16：只避开固定的历史名单（模拟时期才登记的人会因先后不同而变，连着玩跟重开网页取的名字就不一样） */ ((typeof SCRIPT !== 'undefined' && SCRIPT.P) || []).forEach(p => taken.add(p.n)); } catch (e) { }
+  const taken = new Set(); try { Object.values(FDB0).forEach(L => L.forEach(p => taken.add(p.name))); LEG0.forEach(p => taken.add(p.name)); (PL || []).forEach((x, i) => { if (x && x[0] && i < HIST_NS) taken.add(x[0]); }); /* 2026-12-16：只避开固定的历史名单（模拟时期才登记的人会因先后不同而变，连着玩跟重开网页取的名字就不一样） */ ((typeof SCRIPT !== 'undefined' && SCRIPT.P) || []).forEach(p => taken.add(p.n)); } catch (e) { }
   const seenU = new Map(); SYNTH_X.forEach(o => { const prev = seenU.get(o.name); if (taken.has(o.name) && prev !== o.uid) { const r = seeded('zxn|' + o.uid); let n2 = o.name; for (let k = 0; k < 160 && taken.has(n2); k++) n2 = ddName(surExt(oneName(o.nat, r, k), r, k > 60 ? k - 60 : 0)); if (!taken.has(n2)) { o.name = n2; o.renamed = 1; } } taken.add(o.name); try { YOUTH_USED.add(o.name); } catch (e) { } seenU.set(o.name, o.uid); });
   SYNTH_TAKEN = taken; return SYNTH_X; }
 /* 一支外赛区球队系统补的 20 人（固定种子） */
