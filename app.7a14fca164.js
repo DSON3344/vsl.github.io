@@ -219,7 +219,7 @@ const DEF_NATDIR = () => { const RG = { 东亚: ['韩国', '日本', '中国'], 
 function newSeason() {
   const teams = HIST.s1.slice();
   const fx = ENGINE.fixtures(teams.slice().sort(() => Math.random() - .5)).map(r => r.map(m => ({ ...m, c: null, r: null })));
-  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, xr2: 1, fr2: 1, xrf: 1, xq: 1, aw3: 1, xa: 1, xb: 1, bal2: 1, aw4: 1, god: 1, fin3: 1, frm: 1, gx: 1, t2rot: 1, xeng: 1, s00: 1, eliteFrom: 1, cattrFrom: 1, lgx: 1, finx: 1, yth: 1, grd: 1, cfx: 1, bal: 1, lgp2: 1, gy: 1, asia: 1, rv: 1, cf2: 1, kg: -99, ps2: 1, kd: 1, inj2: 1, bz2: 1, tie: 1, kc2: 1, pr2: 1, xs2: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
+  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, xr2: 1, fr2: 1, xrf: 1, xq: 1, aw3: 1, xa: 1, xb: 1, bal2: 1, aw4: 1, god: 1, fin3: 1, frm: 1, gx: 1, gsq: 1, t2rot: 1, xeng: 1, s00: 1, eliteFrom: 1, cattrFrom: 1, lgx: 1, finx: 1, yth: 1, grd: 1, cfx: 1, bal: 1, lgp2: 1, gy: 1, asia: 1, rv: 1, cf2: 1, kg: -99, ps2: 1, kd: 1, inj2: 1, bz2: 1, tie: 1, kc2: 1, pr2: 1, xs2: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
 }
 const DIRTY = new Set();
 // 本机存档：先按原样存；空间不够时改存压缩版（约原大小的 1/5），读档时自动解压
@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '787544b3b8';
+const VES_BUILD = '6ff4fbcece';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -1215,7 +1215,7 @@ function lgPlan() { const s = SEASON; if (!nm4() || s > 16 || frOn(s) || !S.fx |
     if (!opts.length) break; const [i, up] = opts[Math.floor(rnd() * opts.length)], [h, a] = fx[i]; let [x, y] = res[i];
     const o = Math.sign(x - y), side = up ? (h === A ? 1 : -1) : (h === B ? -1 : 1); res[i] = score(Math.max(-1, Math.min(1, o + side))); }
   LGP_IT = it; S.lgp = { s, v: LV, res: Object.fromEntries(fx.map(([h, a], i) => [h + '|' + a, res[i]])) }; return S.lgp; }
-ENGINE.setScoreHook((h, a, hg, ag, opt) => { if (!opt || !opt.ctx || !S || !S.teams || !S.teams.includes(h) || !S.teams.includes(a)) return null;
+ENGINE.setScoreHook((h, a, hg, ag, opt) => { if (ENG_NEUTRAL || !opt || !opt.ctx || !S || !S.teams || !S.teams.includes(h) || !S.teams.includes(a)) return null;
   if (nm4() && SEASON <= 16) { const LP = lgPlan(), r = LP && LP.res[h + '|' + a]; if (r) { const o = r.slice(); try { const bt = bzOn() && BZ.tgt[SEASON] ? bzTeamAt(SEASON) : null; if (bt && (h === bt || a === bt)) { const me = h === bt ? 0 : 1; const hz = ghash('bzg|' + SEASON + '|' + h + '|' + a); if (o[me] > o[1 - me] && hz < 0.8) o[me]++; else if (o[me] === o[1 - me] && hz < 0.35) { o[0]++; o[1]++; } } } catch (e) { } return o; } } /* 巴扎南德巅峰季：球队赢球时多进一球（胜负不变），数据才撑得起 30+20 */ /* 剧本：照排好的赛果 */ const X = fixLg(); if (!X) return null; const F = X.F; let x = hg, y = ag;
   /* 先帮内定金靴 / 助攻王的球队多进球，再套联赛冠军的规则（冠军优先） */
   const push = (team, d) => { if (d == null || d > 1 || (X.rem > 8 && d > -X.rem * 0.4)) return; const add = Math.max(1, Math.ceil((2 - d) / Math.max(1, X.rem))); if (team === h) x += add; else if (team === a) y += add; };
@@ -1254,7 +1254,7 @@ const KEY_CAP0 = { 'S++': 58, 'S+': 38, 'S': 30, 'A+': 25, 'A': 20 }, KEY_CAP2 =
 const KEY_CAP = new Proxy({}, { get: (o, t) => (S && S.kc2 && SEASON >= S.kc2 ? KEY_CAP2 : KEY_CAP0)[t] });
 let SCR_TL = null;
 function scrTally(name) { const k = SEASON + '|' + playedRounds(); if (!SCR_TL || SCR_TL.k !== k) { const g = {}; try { liveStats().forEach(x => { g[x.name] = (g[x.name] || 0) + (x.g || 0); }); } catch (e) { } SCR_TL = { k, g }; } return SCR_TL.g[name] || 0; }
-ENGINE.setRateHook((team, name) => { const X = FIXC && FIXC.F === fixOf(SEASON) ? FIXC : fixLg(); const st = X && X.stars && X.stars[name]; if (!st) { const kt = scrKey(team, name); return kt ? KEY_B[kt] : scrCore(name) ? 0.2 : legKey(name); } return st.some(x => x === 'mvp' || x === 'ballon' || x === 'world') ? 0.45 : 0.35; });
+ENGINE.setRateHook((team, name) => { if (ENG_NEUTRAL) return null; const X = FIXC && FIXC.F === fixOf(SEASON) ? FIXC : fixLg(); const st = X && X.stars && X.stars[name]; if (!st) { const kt = scrKey(team, name); return kt ? KEY_B[kt] : scrCore(name) ? 0.2 : legKey(name); } return st.some(x => x === 'mvp' || x === 'ballon' || x === 'world') ? 0.45 : 0.35; });
 const fixTeamBoost = t => { const X = fixLg(); if (!X || X.F.lg !== t || X.gap == null) return 0; return X.gap < 0 ? Math.min(5, 1.5 + -X.gap * 0.3) : X.gap < 4 ? 1 : 0; };
 const cupFixOf = k => { const F = fixOf(CUP_S != null ? CUP_S : SEASON); return F && F.cups && F.cups[k] || null; };
 let INTL_FIX = null;
@@ -2195,6 +2195,7 @@ function applyGrowth() {
   try { if (S && S.xq == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.xq = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 外援名额，从下一个没开踢的赛季起 */
   try { if (S && S.xrf == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.xrf = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 外赛区卖人后补新援，从下一个没开踢的赛季起 */
   try { if (S && S.fr2 == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.fr2 = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 剧本赛季改真模拟，从下一个没开踢的赛季起 */
+  try { if (S && S.gsq == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.gsq = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 外赛区比赛用的阵容也套用 95 以上球员的能力 */
   try { if (S && S.gx == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.gx = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 真实名单时期的球神（梅希），从下一个没开踢的赛季起 */
   try { if (S && S.frm == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.frm = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 每季状态浮动（全体球员，含外赛区），从下一个没开踢的赛季起 */
   try { if (S && S.fin3 == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.fin3 = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 洲际大赛与国家队大赛决赛用完整比赛引擎，从下一个没开踢的赛季起 */
@@ -4391,12 +4392,19 @@ function physMatch(h, a, opt, forms) {
    外赛区球队、国家队不在引擎的球队资料里：踢这一场时临时登记首发名单，踢完马上移除。有内定冠军的赛事不走引擎（照内定）。任何一步出错都退回原来的比分公式 */
 const finEOn = s => !!(typeof S !== 'undefined' && S && S.fin3 && s >= S.fin3 && s >= 1);
 const FIN_ENG_K = new Set(['世联赛', '全联冠']);
-var ENG_TMP = {};
+var ENG_TMP = {}, ENG_NEUTRAL = false, ENG_ADJ = {}; /* 2026-12-16：决赛时关掉只有威伊士球队才有的加成（梯队托底、主帅、士气、卫冕压力等），否则外赛区球队吃亏 */
 function engDuel(h, a, LH, LA, seedKey) {
-  const reg = [], add = (t, L) => { if (TD[t] || !L || L.length < 11) return; const xi = L.slice(0, 11), co = {}; xi.forEach(q => co[q.pos] = co[q.pos] || slotXY(q.pos));
-    TD[t] = { roster: xi.map(q => ({ name: q.name, pos: q.pos, rating: q.r })), coords: co, style: '', color: '#888' }; PDB[t] = L.map(q => ({ name: q.name, pos: q.pos, rating: q.r, attributes: q.attr || {}, age: q.age || 26, no: '' })); ENG_TMP[t] = 1; reg.push(t); };
+  const reg = [], add = (t, L) => { if (TD[t] || !L || L.length < 11) return;
+    /* 2026-12-16 修：临时登记的球队要排成正常的 4-3-3（1 门将、4 后卫分左右、3 中场、3 前锋），以前照杯赛名单的位置直接放，常常缺边后卫、两个后腰挤在一起，引擎里会被打穿 */
+    const by = ln => L.filter(q => ENGINE.LINE(q.pos) === ln).sort((x, y) => y.r - x.r), used = new Set(), take = (ln, n) => { const o = by(ln).filter(q => !used.has(q.name)).slice(0, n); o.forEach(q => used.add(q.name)); return o; };
+    let gk = take('GK', 1), df = take('DF', 4), mf = take('MF', 3), fw = take('FW', 3); const fill = (arr, n) => { while (arr.length < n) { const q = L.filter(x => !used.has(x.name) && ENGINE.LINE(x.pos) !== 'GK').sort((x, y) => y.r - x.r)[0]; if (!q) break; used.add(q.name); arr.push(q); } return arr; };
+    gk = gk.length ? gk : fill([], 1); df = fill(df, 4); mf = fill(mf, 3); fw = fill(fw, 3);
+    const side = (arr, slots, lk, rk) => { const A = arr.slice(), out = []; const li = A.findIndex(q => lk.test(q.pos)); const Lq = li >= 0 ? A.splice(li, 1)[0] : null; const ri = A.findIndex(q => rk.test(q.pos)); const Rq = ri >= 0 ? A.splice(ri, 1)[0] : null; const order = [Lq || A.shift()].concat(A.splice(0, slots.length - 2), [Rq || A.shift()]); return order.filter(Boolean).map((q, i) => ({ ...q, slot: slots[i] })); };
+    const xi = [{ ...gk[0], slot: 'GK' }].concat(side(df, ['LB', 'LCB', 'RCB', 'RB'], /^L/, /^R/), side(mf, ['LCM', 'CDM', 'RCM'], /^L/, /^R/), side(fw, ['LW', 'ST', 'RW'], /^L/, /^R/)).filter(q => q && q.name);
+    if (xi.length < 11) return; const co = {}; xi.forEach(q => co[q.slot] = slotXY(q.slot)); const rest = L.filter(q => !xi.some(x => x.name === q.name));
+    TD[t] = { roster: xi.map(q => ({ name: q.name, pos: q.slot, rating: q.r })), coords: co, style: '', color: '#888' }; L = xi.map(q => ({ ...q, pos: q.slot })).concat(rest).map(q => { let at = q.attr; try { at = attrsFor(q.pos, q.r, q.attr, q.pos); } catch (e) { } return { ...q, attr: at }; }); /* 外赛区 / 国家队球员的能力细项照威伊士同一套位置模板重算（保留个人特点），不然细项偏低、引擎里会吃亏 */ PDB[t] = L.map(q => ({ name: q.name, pos: q.pos, rating: q.r, attributes: q.attr || {}, age: q.age || 26, no: '' })); ENG_TMP[t] = 1; reg.push(t); };
   add(h, LH); add(a, LA); if ((!TD[h]) || (!TD[a])) { reg.forEach(t => { delete TD[t]; delete PDB[t]; delete ENG_TMP[t]; }); return null; }
-  ENGINE.clearCache();
+  ENGINE.clearCache(); ENG_NEUTRAL = true; ENG_ADJ = {}; [h, a].forEach(t => { try { ENG_ADJ[t] = Math.max(-6, Math.min(6, clubStr(t) - ENGINE.strength(t).xiAvg)); } catch (e) { ENG_ADJ[t] = 0; } });
   try { const seed = 1 + Math.floor(ghash('fine|' + seedKey) * 2147483000), opt = { weather: '晴天', slot: '晚上', neutral: true };
     const res0 = ENGINE.withSeed(seed, () => ENGINE.simulate(h, a, opt)), spec = physSpec(h, a, compact(res0), null, 'fine|' + seedKey); spec.free = true; spec.events = spec.events.filter(e => !['goal', 'pmiss', 'yellow', 'red'].includes(e.type)); spec.buff = { h: 0, a: 0 };
     const out = physOutcome(spec), r = ENGINE.withSeed(seed, () => ENGINE.simulate(h, a, { ...opt, fixed: out })), sd = x => x === 'a' || x === 1 ? 1 : 0;
@@ -4404,7 +4412,7 @@ function engDuel(h, a, LH, LA, seedKey) {
     const cards = r.events.filter(e => e.type === 'yellow' || e.type === 'red').map(e => [sd(e.side), e.player, e.type === 'red' ? 1 : 0, Math.round(e.m)]);
     return { hg: r.hg, ag: r.ag, g, cards, st: [r.stats.poss[0], r.stats.shots[0], r.stats.shots[1], r.stats.onTarget[0], r.stats.onTarget[1], r.stats.corners[0], r.stats.corners[1]], motm: r.motm ? [r.motm.name, r.motm.team] : null, eng: 1 };
   } catch (e) { console.error(e); return null; }
-  finally { reg.forEach(t => { delete TD[t]; delete PDB[t]; delete ENG_TMP[t]; }); ENGINE.clearCache(); } }
+  finally { ENG_NEUTRAL = false; ENG_ADJ = {}; reg.forEach(t => { delete TD[t]; delete PDB[t]; delete ENG_TMP[t]; }); ENGINE.clearCache(); } }
 /* 取（或第一次时算出并记下）某项赛事某季决赛的引擎结果 */
 function finEng(s, k, h, a, LH, LA) { if (!finEOn(s)) return null; S.finE = S.finE || {}; const key = s + '|' + k, c = S.finE[key]; if (c && c.h === h && c.a === a) return c.r;
   const r = engDuel(h, a, LH, LA, key + '|' + saltOf(s) + '|' + h + '|' + a); if (!r) return null; S.finE[key] = { h, a, r }; return r; }
@@ -4952,6 +4960,7 @@ function extSquadsAt(s) { const key = s + '|' + saltOf(s) + '|' + (S && S.reset 
   try { extFill(M, s); } catch (e) { console.error(e); }
   if (frmOn(s)) Object.values(M).forEach(L => L.forEach(q => { const f = frmOf(q.uid, s); if (f && Number.isFinite(q.r)) q.r = Math.max(40, Math.min(RMAX, q.r + f)); })); /* 每季状态浮动 */
   Object.values(M).forEach(L => L.forEach(q => { if (godXCap(q.uid)) q.r = gxAdj(q.uid, s, q.r); })); /* 真实名单时期的球神 */
+  if (S && S.gsq && s >= S.gsq && S.gods && S.gods.length) Object.values(M).forEach(L => L.forEach(q => { q.r = godR(q.uid, s, q.r); })); /* 2026-12-16 修：95 以上的球员以前只在资料页显示超过 95，外赛区实际比赛用的阵容还是 95 */
   try { xrbApply(M, s); } catch (e) { console.error(e); } /* 虚实结合：真实名单时期（S18 以前）按梯队把能力往上加 */
   if (A0 && A0.xsq) Object.keys(KRM).forEach(c => { const e = A0.xsq[c]; if (!e || xsqSig(xsqSort(M[c] || [])) === e[0]) return; try { const M2 = { [c]: pre[c].concat(KRM[c]) }; extFill(M2, s); if (M2[c] && xsqSig(xsqSort(M2[c])) === e[0]) M[c] = M2[c]; } catch (x) { console.error(x); } }); /* 这季是用旧规则踢的（存下的名单里还有他）：照当时的名单 */
   if (s < SEASON) { const A = A0; if (A && A.xsq) try { xsqApply(M, A.xsq); } catch (e) { console.error(e); } } /* 已经踢完的赛季：能力、位置照当季的快照 */
@@ -8468,6 +8477,7 @@ function tierCal(force, i) {
 function seasonFortune(t, s) { const rnd = seeded('fort|' + t + '|' + s + saltOf(s)); let f = (rnd() + rnd() - 1) * 2.4; if (rnd() < 0.1) f -= 3.2; return clubTier(t) === 'S' ? f * 0.6 : f; }
 let ENG_TUNED = null; function engTune() { const k = rvOn(SEASON) ? 1 : 0; if (ENG_TUNED === k) return; ENG_TUNED = k; try { ENGINE.tune(k ? { rk: 0.45, y2: 0.8 } : { rk: 1, y2: 0.65 }); } catch (e) { } }
 function tierAdj(t) {
+  if (ENG_NEUTRAL) return 0; /* 大赛决赛（引擎）两队一视同仁 */
   engTune(); const tr = clubTier(t); if (!tr || !S || !S.teams || !S.teams.includes(t)) return 0;
   const k = SEASON + '|' + MOD_VER + '|' + TIER_P.pull; if (TIER_C.k !== k) { TIER_C.k = k; TIER_C.m = {}; const L = S.teams.map(x => ENGINE.strength(x).xiAvg); TIER_C.mean = L.reduce((a, b) => a + b, 0) / L.length; }
   if (TIER_C.m[t] != null) return TIER_C.m[t];
@@ -8484,6 +8494,7 @@ ENGINE.setInjHook(t => { try { const on = injOn(SEASON), own = TD[t] && ownOn(SE
 /* 每名球员的受伤倾向：[受伤几率倍数, 受伤时是大伤的几率] */
 function INJ_PF(x) { const p = x && (x.p || x); if (p && p.name === BZ.name && bzOn() && SEASON <= 11) return [0, 0]; /* 巴扎南德巅峰前不会随机受伤（重伤照剧情在 S12） */ return isGlass(p) ? [1.7, 0.15] : [0.97, 0.012]; }
 ENGINE.setTeamMod((t, opp) => {
+  if (ENG_NEUTRAL) { const d = ENG_ADJ[t]; return d ? [{ txt: '大赛决赛', d: +d.toFixed(2) }] : []; } /* 决赛：两队实力差照杯赛模型（含各种平衡规则）对齐 */
   if (!TD[t] || !S || !S.fx) return [];
   const M = teamMorale(t), out = [];
   // 以弱博强：对手明显更强时小球队斗志高昂；实力明显占优的一方略有轻敌
