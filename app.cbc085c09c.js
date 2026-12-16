@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '0f6d02ab2f';
+const VES_BUILD = '787544b3b8';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -2571,10 +2571,10 @@ const isPending = s => s === SEASON && !!pendingArchive();
    年轻球员拿到大量出场时间额外成长，老将坐板凳会掉得更快。少数人会有大爆发或大滑坡。 */
 /* 每季状态浮动（2026-12-15 依 DSON）：现实里几乎每个球员每季的能力都会上下动一点。每人的状态值在 -3～+3 之间每季小幅漂移，
    会往 0 拉回，所以只造成季与季之间的小起伏，不会让联赛整体变强或变弱。威伊士和外赛区球员都适用；剧本时期照剧本的球员不受影响。新进度从 S01、旧进度从下一个没开踢的赛季起（S.frm） */
-/* 真实名单时期的球神（2026-12-16 依 DSON）：现实里的梅西远强过同期其他球星，网站里本来跟其他人一样封顶 95。
+/* 真实名单时期的球神（2026-12-16 依 DSON）：现实里的梅西、C罗远强过同期其他球星，网站里本来跟其他人一样封顶 95。
    他的成长曲线照旧，但 88 分以上的部分按比例放大，巅峰时到 97（92→93、94→96、95→97），年龄下滑时一样照比例回落。
    新进度从 S01、旧进度从下一个没开踢的赛季起（S.gx），已经踢完的赛季不动 */
-function godXCap(uid) { return uid === 'X|L|梅西' ? 97 : 0; } /* 函数宣告会提前生效：开档时成长计算比这一行更早执行 */
+function godXCap(uid) { return uid === 'X|L|梅西' || uid === 'X|L|C罗' ? 97 : 0; } /* 梅希、C洛 */ /* 函数宣告会提前生效：开档时成长计算比这一行更早执行 */
 function gxAdj(uid, s, r) { const c = godXCap(uid); if (!c || !Number.isFinite(r) || r < 88 || typeof S === 'undefined' || !S || !S.gx || s < S.gx) return r; return Math.min(c, Math.round(r + (r - 88) * (c - 95) / 7 * (r >= 95 ? 1 : 1))); }
 function gxApply(p) { if (!p || !godXCap(p.uid)) return; const r0 = p.rating, r1 = gxAdj(p.uid, SEASON, r0), d = r1 - r0; if (d <= 0) return; p.rating = r1; p.god = 1; const A = p.attributes; if (A) Object.keys(A).forEach(k => { if (typeof A[k] === 'number') A[k] = Math.min(99, A[k] + d); }); }
 function frmOn(s) { return !!(typeof S !== 'undefined' && S && S.frm && s >= S.frm); }
