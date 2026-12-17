@@ -5771,6 +5771,32 @@ function xsimArch(A) { if (!A) return null; if (A.xr) return A.xr; if (!A.xrz) r
 function xsimRec(L, s, mk) { if (!S) return null; if (s < SEASON) { const r = (xsimArch((S.archive || []).find(x => x.s === s)) || {})[L.short]; if (r) return r; }
   const X = S.xr = S.xr || {}, Y = X[s] = X[s] || (mk ? {} : null); if (!Y) return null; if (!Y[L.short] && mk) Y[L.short] = { u: {}, x: {}, d: [], p: {}, n: 0 }; return Y[L.short] || null; }
 const xsimSeed = (L, s, k, h, a) => 1 + Math.floor(ghash('xm|' + s + '|' + saltOf(s) + '|' + (S && S.reset || '') + '|' + L.short + '|' + k + '|' + h + '|' + a) * 2147483000);
+/* 2026-12-17：外赛区引擎赛季的赛程顺序记进进度（R.o / 往季 A.xo）。
+   以前赛程靠浏览器内建排序洗牌，不同浏览器状态洗出来的顺序不一样，存下的比赛结果是按「第几轮第几场」存的，顺序一变就对到别的对阵（门将、后卫变成射手王）。
+   现在：已经有结果却没记顺序的旧赛季，用存下的首发、换人、进球是不是对得上来找回当时的顺序（只做一次，记下来）；新赛季开踢就把顺序记下。 */
+var XO_SAVE = 0;
+function xoCode(ord, teams) { const srt = teams.slice().sort(); return ord.map(t => srt.indexOf(t).toString(36)).join(''); }
+function xoDecode(c, teams) { if (typeof c !== 'string' || c.length !== teams.length) return null; const srt = teams.slice().sort(), o = [...c].map(ch => srt[parseInt(ch, 36)]); return new Set(o).size === teams.length && o.every(Boolean) ? o : null; }
+function xoParse(str) { const n36 = c => parseInt(c, 36), LEN = { g: 5, s: 4, y: 3, r: 3, m: 2 }, ev = []; for (let i = 10; i < str.length;) { const c = str[i], sd = c === c.toUpperCase() ? 1 : 0, ty = c.toLowerCase(), ln = LEN[ty]; if (!ln) break; const g = str.slice(i, i + ln); i += ln; const d1 = ch => ch === '-' ? null : n36(ch); if (ty === 'g') ev.push([sd, 0, d1(g[3]), d1(g[4])]); else if (ty === 's') ev.push([sd, 1, d1(g[2]), d1(g[3])]); else if (ty === 'm') ev.push([sd, 2, d1(g[1]), null]); else ev.push([sd, 2, d1(g[2]), null]); } return ev; }
+/* 一场结果放在某个对阵上有多合理：进球的人要在场上，而且前锋进球多、门将几乎不进；换上的人不能本来就在首发 */
+var XO_WS = [0.002, 0.04, 0.03, 0.03, 0.04, 0.09, 0.06, 0.09, 0.2, 0.25, 0.2];
+function xoLL(XIc, R, k, ev, h, a) { const X = [XIc(h, k), XIc(a, k)]; if (!X[0].length || !X[1].length) return [-50, 1]; const N = [(R.u[h] || []).length, (R.u[a] || []).length], sl = [new Map(X[0].map((p, i) => [p, i])), new Map(X[1].map((p, i) => [p, i]))], sub = [new Set(), new Set()]; let v = 0, nv = 0;
+  const on = (sd, p) => sl[sd].has(p) || sub[sd].has(p);
+  for (const [sd, ty, p, q] of ev) { if (ty === 1) { if (p == null || p >= N[sd] || sl[sd].has(p) || !on(sd, q)) { v -= 8; nv++; continue; } sub[sd].add(p); }
+    else if (ty === 0) { if (p == null) continue; if (!on(sd, p)) { v -= 8; nv++; continue; } v += Math.log(sl[sd].has(p) ? XO_WS[sl[sd].get(p)] : 0.08); if (q != null && !on(sd, q)) { v -= 8; nv++; } }
+    else if (p != null && !on(sd, p)) { v -= 8; nv++; } } return [v, nv]; }
+function xoOrd(L, s, XR, slot, teams, ord0, at, cut) { if (!XR || !S) return ord0; const A = s < SEASON ? (S.archive || []).find(x => x.s === s) : null, got = (XR.o && XR.o[slot]) || (A && A.xo && A.xo[L.short] && A.xo[L.short][slot]), d = got != null ? xoDecode(got, teams) : null; if (d) return d;
+  const put = o => { const c = xoCode(o, teams); if (A) { const X = A.xo = A.xo || {}; (X[L.short] = X[L.short] || {})[slot] = c; } else (XR.o = XR.o || {})[slot] = c; if (!XO_SAVE) XO_SAVE = setTimeout(() => { XO_SAVE = 0; try { save(); } catch (e) { } }, 3000); return o; };
+  const n = teams.length, R0 = Math.max(1, n - 1), cells = []; for (let i = 0; i < (cut || R0); i++) { const [k, j0] = at(i); const D = XR.d[k] || []; for (let j = 0; j < Math.floor(n / 2); j++) if (D[j0 + j]) cells.push([i, j, k, j0 + j]); }
+  if (!cells.length) return s >= SEASON ? put(ord0) : ord0; /* 还没踢：直接记下这次的顺序 */
+  const XC = new Map(), XIc = (c, k) => { const key = c + '|' + k; let x = XC.get(key); if (!x) { let s0 = ''; (XR.x[c] || []).forEach(([d2, z]) => { if (d2 <= k) s0 = z; }); x = [...s0].map(ch => parseInt(ch, 36)); XC.set(key, x); } return x; };
+  const EV = new Map(), M = new Map(), ll = (k, jj, h, a) => { const key = k + '|' + jj + '|' + h + '|' + a; let v = M.get(key); if (v == null) { let e = EV.get(k + '|' + jj); if (!e) EV.set(k + '|' + jj, e = xoParse(XR.d[k][jj])); v = xoLL(XIc, XR, k, e, h, a); M.set(key, v); } return v; };
+  const score = o => { const F = ENGINE.fixtures(o); let v = 0; for (const [i, j, k, jj] of cells) { const m = F[i] && F[i][j]; v += m ? ll(k, jj, m.h, m.a)[0] : -50; } return v; };
+  const climb = o => { let b = score(o), imp = true; while (imp) { imp = false; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const q = o.slice(); const t = q[i]; q[i] = q[j]; q[j] = t; const v = score(q); if (v > b + 1e-9) { b = v; o = q; imp = true; } } } return [o, b]; };
+  /* 新存的赛季顺序本来就对（每场都对得上，分数接近上限），不用找；旧赛季从这次的顺序和几个随机顺序各爬一次，取最好的 */
+  const F0 = ENGINE.fixtures(ord0), s0 = score(ord0), bad = cells.filter(([i, j, k, jj]) => { const m = F0[i] && F0[i][j]; return !m || ll(k, jj, m.h, m.a)[1] > 0; }).length; if (bad <= cells.length * 0.02) return put(ord0); /* 顺序对的话几乎每场都对得上（偶有一两场换人记录对不齐）；顺序错的话大半场次对不上 */
+  const r = seeded('xo|' + s + '|' + L.short + '|' + slot); let best = ord0, bs = s0, hit = 0; for (let t = 0; t < 6 && hit < 2; t++) { const [o, v] = climb(t ? teams.slice().rshuf(r) : ord0.slice()); if (v > bs + 1e-6) { bs = v; best = o; hit = 1; } else if (Math.abs(v - bs) < 1e-6) hit++; }
+  return put(best); }
 /* 解码一场 */
 function xsimDec(R, k, h, a, str) { if (!str || !R) return null; const n36 = c => parseInt(c, 36), U = [R.u[h] || [], R.u[a] || []], T = [h, a];
   const xiOf = c => { const L2 = R.x[c] || []; let x = ''; L2.forEach(([d, s0]) => { if (d <= k) x = s0; }); return [...x].map(n36); };
@@ -5867,10 +5893,10 @@ function extSeason0(L, s, sd) { const XE = !sd && xsimOn(s), XR = XE ? xsimRec(L
     [[x, lh, 0], [y, la, 1]].forEach(([n, Lx, sd]) => { for (let i = 0; i < n; i++) { const sc = pick(Lx, gW); if (!sc) continue; const as = rnd() < 0.75 ? pick(Lx, aW, sc) : null; gl.push([sd, sc.uid, as ? as.uid : null]); } });
     const all = lh.map(q => [q, 0]).concat(la.map(q => [q, 1])), mr = ([q, sd]) => 6.3 + (q.r - 80) * 0.05 + gl.filter(g => g[1] === q.uid).length * 0.7 + gl.filter(g => g[2] === q.uid).length * 0.4 + ((sd ? y - x : x - y) > 0 ? 0.2 : (sd ? y - x : x - y) < 0 ? -0.2 : 0) + (ghash('xr|' + q.uid + '|' + s + '|' + h + a) - 0.5) * 0.6;
     let best = null, bv = -9; all.forEach(e => { const v = mr(e); if (v > bv) { bv = v; best = e[0]; } }); return { h, a, x, y, lh: lh.map(q => q.uid), la: la.map(q => q.uid), gl, motm: best && best.uid }; };
-  let FX = ENGINE.fixtures(T.slice().rshuf(rnd)); if (po) FX = FX.slice(0, T.length - 1);
+  let O0 = T.slice().rshuf(rnd); if (XE) O0 = xoOrd(L, s, XR, 0, T, O0, i => [i, 0], po ? T.length - 1 : 0); let FX = ENGINE.fixtures(O0); if (po) FX = FX.slice(0, T.length - 1);
   const days = FX.map((R, k) => R.map(({ h, a }, j) => xget(k, j, h, a) || play(h, a))); let table = pyrTable(T, days.map(D => D.map(m => [m.h, m.a, m.x, m.y]))), split = null;
   if (XE) rnd = seeded('xsp|' + key); /* 引擎赛季：分组和季后赛点球用另一条随机数，不受「还没踢的场次」影响 */
-  if (spl && T.length > spl + 1) { const at = days.length, top = table.slice(0, spl).map(r => r[0]), bot = table.slice(spl).map(r => r[0]), FT = ENGINE.fixtures(top.slice().rshuf(rnd)), FB = ENGINE.fixtures(bot.slice().rshuf(rnd));
+  if (spl && T.length > spl + 1) { const at = days.length, top = table.slice(0, spl).map(r => r[0]), bot = table.slice(spl).map(r => r[0]), OT0 = top.slice().rshuf(rnd), OB0 = bot.slice().rshuf(rnd), OT = XE ? xoOrd(L, s, XR, 1, top, OT0, i => [at + i, 0], 0) : OT0, FT = ENGINE.fixtures(OT), OB = XE ? xoOrd(L, s, XR, 2, bot, OB0, i => [at + i, (FT[i] || []).length], 0) : OB0, FB = ENGINE.fixtures(OB);
     for (let i = 0; i < Math.max(FT.length, FB.length); i++) { const k = days.length; days.push((FT[i] || []).concat(FB[i] || []).map(({ h, a }, j) => xget(k, j, h, a) || play(h, a))); }
     split = { at, top, bot }; table = splitTbl({ split }, pyrTable(T, days.map(D => D.map(m => [m.h, m.a, m.x, m.y]))), days.length); }
   const o = { L, s, days, table, po: null, split }; FXN = days.length;
