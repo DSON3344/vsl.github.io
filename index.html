@@ -152,6 +152,15 @@ button.chip.lnk:hover{background:var(--accent-dim)}
 .bk-box,.bk-champ,.bk-note{position:absolute;transform:translateY(-50%)}
 .bk-box{left:calc(var(--x) * 1%);top:calc(var(--y) * 1%);width:calc(var(--w) * 1%)}
 .bk-v{display:none}
+.kt-wrap{overflow-x:auto;margin:4px -4px 0;padding:4px}
+.kt{position:relative}
+.kt>svg{position:absolute;left:0;top:0;pointer-events:none}
+.kt line{stroke:var(--line-2);stroke-width:1.5}
+.kt-box{position:absolute;transform:translateY(-50%);background:var(--bg-2,rgba(255,255,255,.03));border:1px solid var(--line);border-radius:10px;padding:4px 0}
+.kt-box[data-im]{cursor:pointer}.kt-box[data-im]:hover{border-color:var(--line-2)}
+.kt-h{position:absolute;top:0;height:22px;line-height:22px;font-size:11px;letter-spacing:.04em;color:var(--fg-2);text-align:center;background:var(--line);border-radius:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kt .bk-champ{display:block}
+.kt-tag{font-size:9px;color:var(--fg-3);font-weight:400;margin-left:3px}
 .bk.dek{min-width:760px;height:380px}
 @media (max-width:700px){.bk.dek{min-width:0;height:auto;display:grid;gap:22px;padding-top:16px}.bk.dek .bk-lines{display:none}.bk.dek .bk-box,.bk.dek .bk-champ{position:relative;left:auto;top:auto;width:auto;transform:none}.bk.dek .bk-champ{order:9;display:block;margin-top:14px}.bk.dek .bk-lab{position:absolute;bottom:100%;margin:0 0 4px}}
 @media (max-width:700px){.bk{min-width:0;height:760px}.bk-lines{display:none}.bk-v{display:block}.bk-box{left:calc(var(--y) * 1%);top:calc(var(--x) * .9% + 3%);width:46%;transform:translateX(-50%)}.bk-champ,.bk-note{display:none}.bk-lab{position:static;margin:0 0 2px}}
@@ -617,7 +626,7 @@ body.busy-sim .ovhero .btns .btn{pointer-events:none;opacity:.5}
 </style>
 <link rel="preload" as="script" href="lib.d234c2b814.js">
 <link rel="preload" as="script" href="lib.d35697324c.js">
-<link rel="preload" as="script" href="app.4999244a2f.js">
+<link rel="preload" as="script" href="app.0fcfe04be4.js">
 </head>
 <body>
 
@@ -657,7 +666,7 @@ body.busy-sim .ovhero .btns .btn{pointer-events:none;opacity:.5}
 
 <script src="lib.d234c2b814.js" defer></script>
 <script src="lib.d35697324c.js" defer></script>
-<script id="vesMain" type="text/ves" data-src="app.4999244a2f.js"></script>
+<script id="vesMain" type="text/ves" data-src="app.0fcfe04be4.js"></script>
 <script>
 /* 先读 IndexedDB 里的往季存档，再执行主程序（主程序开场就要同步读存档） */
 (function () { let done = false, early = false;
