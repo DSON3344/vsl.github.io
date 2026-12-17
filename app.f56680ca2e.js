@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '300b8df756';
+const VES_BUILD = '81255ba515';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -1635,7 +1635,9 @@ function awPrior(s) { const B = {}, W = {}, kk = p => p.pid != null ? 'p' + p.pi
    拿过奖的人照样有历史扣分（让评委想换人），但扣分只能让奖在「够格的竞争者」之间换手：
    够格 = 本季表现分（不算历史扣分）离最高分不远，而且有大赛冠军或联赛 MVP / 金靴；其他人的最终分数一律压在够格者之下。
    连续拿得越多，「不远」的范围越宽（连 1 届 13 分、连 2 届 18 分……），所以统治级球员连庄越来越难，但接手的一定是同时代够格的球星；真的没有人够格，他照拿。 */
-const AW_CRED = p => (p._maj || 0) > 0 || (p._hon || []).some(x => x === '威超 MVP' || x === '威超金靴' || (/联赛 MVP$|金靴$/.test(x) && !/^(世联赛|威联赛杯)/.test(x)));
+/* 2026-12-17 依 DSON（S.aw5 起）：联赛冠军、联赛 MVP / 金靴 / 助攻王照联赛强度梯队计分 —— T0 星煌、威超；T0.5 鹰超、犀甲；T1 壹甲、得甲、阀甲；T2 列国；T3 西亚、东海（以前星煌到阀甲都跟威超冠军同分） */
+var XL_AW5 = { 星煌: 6.5, 鹰超: 5.5, 犀甲: 5.5, 壹甲: 4.5, 得甲: 4.5, 阀甲: 4.5, 列国: 3, 西亚: 2, 东海职联: 2 };
+var AW_CRED = p => (p._maj || 0) > 0 || (p._hon || []).some(x => x === '威超 MVP' || x === '威超金靴' || (/联赛 MVP$|金靴$/.test(x) && !/^(世联赛|威联赛杯)/.test(x)));
 function awStreak(s, k, top) { if (!top) return 8; const key = p => p ? (p.pid != null ? 'p' + p.pid : 'u' + (p.uid || p.name)) : null, me = key(top); let n = 0; for (let y = s - 1; y >= 1 && n < 8; y--) { let A = null; try { A = awardsOf(y); } catch (e) { } const w = A && (k === 'b' ? A.ballon && A.ballon[0] : A.world); if (!w || key(w) !== me) break; n++; } return 8 + 5 * n; }
 function awClamp(L, m, f, set, win) { if (!L.length) return; const top = Math.max(...L.map(m)), C = new Set(L.filter(p => AW_CRED(p) && m(p) >= top - win)); if (!C.size) { L.forEach(p => set(p, m(p) - f(p))); return; } let best = -1e9; C.forEach(p => { best = Math.max(best, m(p) - f(p)); }); L.forEach(p => { const v = m(p) - f(p); set(p, C.has(p) ? v : Math.min(v, best - 0.5)); }); }
 const awHurdle = n => n > 0 ? 2.5 * n + n * n : 0;
@@ -6203,7 +6205,7 @@ function awardsOf(s) {
   const second = HS[s].table[1] && HS[s].table[1].team;
   const honOfP = (p, extChamp) => { const L = [], t = p.team; let sc = 0;
     const HK = 1.6; /* 冠军按含金量（赛事级别）计分 */
-    if (extChamp) { const sh = (extLgAtM(t, s) || {}).short || LEAGUE_SHORT_OF(t); sc += xlPts(sh) * HK; L.push(sh + '冠军'); } else if (t === champ) { sc += TIER_PTS['A+'] * HK; L.push('威超冠军'); } else if (t === second) { sc += 4; L.push('威超亚军'); }
+    if (extChamp) { const sh = (extLgAtM(t, s) || {}).short || LEAGUE_SHORT_OF(t); sc += (aw5On(s) ? XL_AW5[sh] || 2 : xlPts(sh)) * HK; L.push(sh + '冠军'); } else if (t === champ) { sc += TIER_PTS['A+'] * HK; L.push('威超冠军'); } else if (t === second) { sc += 4; L.push('威超亚军'); }
     Object.entries(C).forEach(([k, r]) => { if (!r) return; if (r.winner === t) { if (k === '威冠联赛') return; sc += cupPts(k) * HK; L.push(k + '冠军'); } else if (r.runner === t && (k === '世联赛' || k === '全联冠')) { sc += 4; L.push(k + '亚军'); }
       if (r.mvp === p.name && r.winner === t) { sc += bal2On(s) ? (k === '世联赛' ? 14 : k === '全联冠' ? 10 : 4) : k === '世联赛' || k === '全联冠' ? 6 : 2; L.push(k + ' MVP'); } /* S.bal2 起：世联赛 / 全联冠 MVP 分数大幅提高 */
       });
@@ -6244,7 +6246,7 @@ function awardsOf(s) {
   const bestDef = HS[s].table.slice().sort((a, b) => a.ga - b.ga)[0], bestDefT = bestDef && bestDef.team;
   const defB = p => (p.line === 'DF' || p.line === 'GK') && p.team === bestDefT ? 3 : 0;
   const pick = (l, f) => l.slice().sort((a, b) => f(b) - f(a));
-  const extLeagueChamp = {}, extAw = {}; EXT_LEAGUES.forEach(L => { const F = extFinal(L, s); if (L.short !== '列国') extLeagueChamp[F.o.champ] = 1; [['boot', '金靴', 4], ['assist', '助攻王', 2.5], ['mvp', '联赛 MVP', 5]].forEach(([k, lab, v]) => { const q = F.aw[k]; if (q) { const e = extAw[q.uid] = extAw[q.uid] || { L: [], sc: 0 }; e.L.push(L.short + lab); e.sc += v * (LEAGUE_COEF[L.short] || 0.85); } }); });
+  const extLeagueChamp = {}, extAw = {}; EXT_LEAGUES.forEach(L => { const F = extFinal(L, s); if (L.short !== '列国') extLeagueChamp[F.o.champ] = 1; [['boot', '金靴', 4], ['assist', '助攻王', 2.5], ['mvp', '联赛 MVP', 5]].forEach(([k, lab, v]) => { const q = F.aw[k]; if (q) { const e = extAw[q.uid] = extAw[q.uid] || { L: [], sc: 0 }; e.L.push(L.short + lab); e.sc += v * (aw5On(s) ? (XL_AW5[L.short] || 2) / 6.5 : LEAGUE_COEF[L.short] || 0.85); } }); });
   // 威超 MVP 只看威超联赛：个人联赛数据 + 球队联赛名次 + 联赛单项榜首，不计杯赛和洲际赛
   const rk = Object.fromEntries(HS[s].table.map((r, i) => [r.team, i + 1])), nT = HS[s].table.length;
   const lead = k => { const mx = Math.max(0, ...rows.map(p => p[k])); return mx > 0 ? mx : -1; }, gMax = lead('g'), aMax = lead('a'), mMax = lead('motm');
