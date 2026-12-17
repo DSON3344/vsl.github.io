@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '294b87cd4d';
+const VES_BUILD = '2d0142bb82';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -12917,9 +12917,11 @@ async function webFetch(headers) {
 // 别的设备换了赛季、回溯或重来：整页重新载入最稳（赛季历史、球员名单都要重算）
 function structuralChange(st) { return !S || st.season !== S.season || !!st.xr2 !== !!S.xr2 || (st.archive || []).length !== (S.archive || []).length || (st.reset || 0) !== (S.reset || 0) || JSON.stringify((st.archive || []).map(a => a.s)) !== JSON.stringify((S.archive || []).map(a => a.s)); }
 function reloadSoon(msg) { if (msg) toast(msg); const t0 = Date.now(); try { idbQFlush(); } catch (e) { } const go2 = () => { if ((IDB_PEND > 0 || IDBQ.size) && Date.now() - t0 < 10000) return setTimeout(go2, 150); location.reload(); }; setTimeout(go2, 600); } /* 等存档真的写进 IndexedDB 才重新整理 */
+function rosterSig(x) { if (!x) return ''; try { return JSON.stringify(['market', 'acadDec', 'pre1', 'released', 'relFee', 'edits', 'sqFix', 'oedit', 'xfer', 'bids', 'reset'].map(k => x[k] === undefined ? null : x[k])); } catch (e) { return String(Math.random()); } }
 function adopt(st, msg) {
   if (AUTO) return; /* 正在快速推演：不让云端的旧进度把它打断 */
   if (structuralChange(st)) { S = st; if (localSave()) { reloadSoon(msg || '已同步其他设备的进度，正在重新整理…'); return; } }
+  if (rosterSig(st) !== rosterSig(S)) GROWN = 0; /* 2026-12-17：同一季的进度换进来（云端同步、载入存档），转会 / 青训 / 编辑不同就重算名单（以前沿用旧名单，要重新整理网页才对） */
   S = st; applyState(); localSave();
   if (!live) { M = null; render(); }
   if (msg) toast(msg);
