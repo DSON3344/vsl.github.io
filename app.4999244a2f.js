@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '2d0142bb82';
+const VES_BUILD = 'b994a859ff';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -6758,14 +6758,17 @@ function openPyrPlayer(uid) { const m = /^Y\|(.+)\|(\d+)\|(-?\d+)$/.exec(uid); i
 /* 星煌双败淘汰赛的对阵图（S.xh2 起）：胜者组、败者组、总决赛三栏；每组对阵列出两回合比分和总比分 */
 function deBracketHTML(o, n, md, tb, nm) { const D = o.de, done = md >= o.days.length, s6 = done ? D.s6 : tb.slice(0, 6).map(r => r[0]), seed = t => { const i = s6.indexOf(t); return i >= 0 ? i + 1 : ''; };
   const fin = t => t.sl[t.sl.length - 1] < n, vis = k => done && DE_PRE[k].every(q => fin(D.T[q]));
-  const card = k => { const t = D.T[k], show = vis(k); let a = null, b = null; if (show) { a = t.hi; b = t.lo; } else if (k === 'ub0') { a = s6[0]; b = s6[2]; } else if (k === 'ub1') { a = s6[1]; b = s6[3]; } else if (k === 'lq0') b = s6[5]; else if (k === 'lq1') b = s6[4];
+  const row = (t, tm, side, show, legs, end) => { const sc = show && tm ? `${t.sl.length > 1 && legs.some(Boolean) ? `<span class="dim" style="font-weight:400;font-size:10px;margin-right:5px">${legs.map(L => L ? L[side] : '–').join('·')}</span>` : ''}${end || t.sl.length === 1 && legs[0] ? (t.sl.length > 1 ? t.ag[side] : legs[0][side]) + (end && t.pen ? `<sup>${t.pen[side]}</sup>` : '') : ''}` : '';
+    return `<div class="bk-row${end && t.w !== tm ? ' lose' : ''}${end && t.w === tm ? ' win' : ''}">${tm ? `<span class="bk-seed mono">${seed(tm)}</span><span class="bk-nm">${nm(tm)}</span>` : '<span class="bk-q">?</span><span class="bk-nm dim">待定</span>'}<b class="mono bk-sc">${sc}</b></div>`; };
+  const box = (k, x, y, lab) => { const t = D.T[k], show = vis(k); let a = null, b = null; if (show) { a = t.hi; b = t.lo; } else if (k === 'ub0') { a = s6[0]; b = s6[2]; } else if (k === 'ub1') { a = s6[1]; b = s6[3]; } else if (k === 'lq0') b = s6[5]; else if (k === 'lq1') b = s6[4];
     const legs = show ? t.m.map((m, i) => t.sl[i] < n ? (t.sl.length === 1 || i === 1 ? [m.x, m.y] : [m.y, m.x]) : null) : [], end = show && fin(t);
-    const sc = side => legs.map(L => `<span class="mono" style="min-width:16px;text-align:center">${L ? L[side] : '–'}</span>`).join('') + (end && t.sl.length > 1 ? `<b class="mono" style="min-width:22px;text-align:right">${t.ag[side]}</b>` : '') + (end && t.pen ? `<sup class="mono dim">${t.pen[side]}</sup>` : '');
-    const row = (tm, side) => `<div style="display:flex;align-items:center;gap:6px;padding:3px 0;${end && t.w !== tm ? 'opacity:.55' : end ? 'font-weight:600' : ''}"><span class="mono dim" style="width:14px;font-size:11px">${tm ? seed(tm) : ''}</span><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${tm ? nm(tm) : '<span class="dim">待定</span>'}</span>${tm && show ? sc(side) : ''}</div>`;
-    return `<div style="border:1px solid var(--line-2);border-radius:8px;padding:6px 8px;font-size:12.5px"><div class="dim" style="font-size:11px;margin-bottom:2px">${DE_LAB[k]}${t.sl.length > 1 ? ' · 两回合' : ' · 中立场'}</div>${row(a, 0)}${row(b, 1)}</div>`; };
-  const col = (lab, ks, extra) => `<div style="display:grid;gap:8px;align-content:start"><div class="eyebrow">${lab}</div>${ks.map(card).join('')}${extra || ''}</div>`;
-  const champ = done && fin(D.T.gf) ? `<div class="chip gold" style="justify-self:start">${nm(D.T.gf.w)} 夺冠</div>` : '';
-  return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px">${col('胜者组', ['ub0', 'ub1', 'uf'])}${col('败者组', ['lq0', 'lq1', 'ls', 'lf'])}${col('总决赛', ['gf'], champ)}</div>`; }
+    const tip = show && legs.some(Boolean) ? t.m.map((m, i) => legs[i] ? `${t.sl.length > 1 ? (i ? '次回合' : '首回合') : '中立场'} ${m.h} ${m.x}–${m.y} ${m.a}` : '').filter(Boolean).join('；') + (end && t.pen ? `；点球 ${t.pen[0]}–${t.pen[1]}` : '') : '';
+    return `<div class="bk-box" style="--x:${x};--y:${y};--w:20"${tip ? ` title="${esc(tip)}"` : ''}>${lab ? `<div class="bk-lab">${lab}${t.sl.length > 1 ? ' · 两回合' : ' · 中立场'}</div>` : ''}${row(t, a, 0, show, legs, end)}${row(t, b, 1, show, legs, end)}</div>`; };
+  const L = (x1, y1, x2, y2) => `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>`, X = [0, 26.6, 53.2, 79.8];
+  const svg = `<svg class="bk-lines" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${L(20, 13, 23.3, 13) + L(20, 37, 23.3, 37) + L(23.3, 13, 23.3, 37) + L(23.3, 25, 53.2, 25) + L(20, 63, 23.3, 63) + L(20, 87, 23.3, 87) + L(23.3, 63, 23.3, 87) + L(23.3, 75, 26.6, 75) + L(46.6, 75, 53.2, 75) + L(73.2, 25, 76.5, 25) + L(73.2, 75, 76.5, 75) + L(76.5, 25, 76.5, 75) + L(76.5, 50, 79.8, 50)}</svg>`;
+  const champ = done && fin(D.T.gf) ? D.T.gf.w : null;
+  return `<div class="bk-wrap"><div class="bk dek">${svg}${box('ub0', X[0], 13, '胜者组准决赛')}${box('ub1', X[0], 37)}${box('uf', X[2], 25, '胜者组决赛')}${box('lq0', X[0], 63, '败者组首轮')}${box('lq1', X[0], 87)}${box('ls', X[1], 75, '败者组准决赛')}${box('lf', X[2], 75, '败者组决赛')}${box('gf', X[3], 50, '总决赛')}
+    <div class="bk-champ" style="left:${X[3]}%;top:20%;width:20%"><div class="bk-lab">冠军</div><div class="bk-cup${champ ? ' on' : ''}">${champ ? `${ic('trophy', 16)}<span class="bk-nm">${nm(champ)}</span>` : '<span class="bk-q" style="width:34px;height:34px;font-size:18px">?</span>'}</div></div></div></div>`; }
 function bracketHTML(o) { const W = [o.qf || [], o.sf || [], o.f ? [o.f] : []], tm = m => m && (Array.isArray(m) ? { a: m[0], b: m[1], x: m[2], y: m[3], w: m[4], pen: m[5] } : m);
   const qf = [0, 1, 2, 3].map(i => tm(W[0][i])), win = m => m && m.w, sf = [0, 1].map(i => tm(W[1][i]) || ((win(qf[i * 2]) || win(qf[i * 2 + 1])) ? { a: win(qf[i * 2]), b: win(qf[i * 2 + 1]) } : null)), f = tm(W[2][0]) || ((win(sf[0]) || win(sf[1])) ? { a: win(sf[0]), b: win(sf[1]) } : null), champ = o.champ || (f && f.w);
   const row = (m, side) => { const t = m && m[side], sc = m && m.x != null ? (side === 'a' ? m.x : m.y) : null, pk = m && m.pen ? (side === 'a' ? m.pen[0] : m.pen[1]) : null, lose = m && m.w && t && m.w !== t;

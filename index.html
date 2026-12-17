@@ -152,6 +152,8 @@ button.chip.lnk:hover{background:var(--accent-dim)}
 .bk-box,.bk-champ,.bk-note{position:absolute;transform:translateY(-50%)}
 .bk-box{left:calc(var(--x) * 1%);top:calc(var(--y) * 1%);width:calc(var(--w) * 1%)}
 .bk-v{display:none}
+.bk.dek{min-width:760px;height:380px}
+@media (max-width:700px){.bk.dek{min-width:0;height:auto;display:grid;gap:22px;padding-top:16px}.bk.dek .bk-lines{display:none}.bk.dek .bk-box,.bk.dek .bk-champ{position:relative;left:auto;top:auto;width:auto;transform:none}.bk.dek .bk-champ{order:9;display:block;margin-top:14px}.bk.dek .bk-lab{position:absolute;bottom:100%;margin:0 0 4px}}
 @media (max-width:700px){.bk{min-width:0;height:760px}.bk-lines{display:none}.bk-v{display:block}.bk-box{left:calc(var(--y) * 1%);top:calc(var(--x) * .9% + 3%);width:46%;transform:translateX(-50%)}.bk-champ,.bk-note{display:none}.bk-lab{position:static;margin:0 0 2px}}
 .bk-box{background:var(--bg-2,rgba(255,255,255,.03));border:1px solid var(--line);border-radius:10px;padding:4px 0}
 .bk-lab{position:absolute;bottom:100%;left:0;right:0;margin-bottom:4px;font-size:10px;letter-spacing:.08em;color:var(--fg-3);text-align:center;white-space:nowrap}
@@ -615,7 +617,7 @@ body.busy-sim .ovhero .btns .btn{pointer-events:none;opacity:.5}
 </style>
 <link rel="preload" as="script" href="lib.d234c2b814.js">
 <link rel="preload" as="script" href="lib.d35697324c.js">
-<link rel="preload" as="script" href="app.01298eb075.js">
+<link rel="preload" as="script" href="app.4999244a2f.js">
 </head>
 <body>
 
@@ -655,7 +657,7 @@ body.busy-sim .ovhero .btns .btn{pointer-events:none;opacity:.5}
 
 <script src="lib.d234c2b814.js" defer></script>
 <script src="lib.d35697324c.js" defer></script>
-<script id="vesMain" type="text/ves" data-src="app.01298eb075.js"></script>
+<script id="vesMain" type="text/ves" data-src="app.4999244a2f.js"></script>
 <script>
 /* 先读 IndexedDB 里的往季存档，再执行主程序（主程序开场就要同步读存档） */
 (function () { let done = false, early = false;
