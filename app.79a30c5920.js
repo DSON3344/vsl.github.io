@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = 'df7a40063f';
+const VES_BUILD = '300b8df756';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -1631,6 +1631,13 @@ const aw4On = s => !!(typeof S !== 'undefined' && S && S.aw4 && s >= S.aw4); /* 
 /* 生涯里拿过几次金球、几次世界足球先生（只算这季之前） */
 function awPrior(s) { const B = {}, W = {}, kk = p => p.pid != null ? 'p' + p.pid : 'u' + (p.uid || p.name); for (let y = 1; y < s; y++) { let A = null; try { A = awardsOf(y); } catch (e) { } if (!A) continue; const b = A.ballon && A.ballon[0]; if (b) B[kk(b)] = (B[kk(b)] || 0) + 1; if (A.world) W[kk(A.world)] = (W[kk(A.world)] || 0) + 1; } return { B, W, kk }; }
 /* 门槛：n = 同一个奖的次数 + 另一个奖次数的一半；n=1 扣 3.5、n=2 扣 9、n=3 扣 16.5、n=4 扣 26 */
+/* 2026-12-17 依 DSON（S.aw5 起）：「同时代几位球星轮流拿奖，但奖不会落到不服众的人手上」。
+   拿过奖的人照样有历史扣分（让评委想换人），但扣分只能让奖在「够格的竞争者」之间换手：
+   够格 = 本季表现分（不算历史扣分）离最高分不远，而且有大赛冠军或联赛 MVP / 金靴；其他人的最终分数一律压在够格者之下。
+   连续拿得越多，「不远」的范围越宽（连 1 届 13 分、连 2 届 18 分……），所以统治级球员连庄越来越难，但接手的一定是同时代够格的球星；真的没有人够格，他照拿。 */
+const AW_CRED = p => (p._maj || 0) > 0 || (p._hon || []).some(x => x === '威超 MVP' || x === '威超金靴' || (/联赛 MVP$|金靴$/.test(x) && !/^(世联赛|威联赛杯)/.test(x)));
+function awStreak(s, k, top) { if (!top) return 8; const key = p => p ? (p.pid != null ? 'p' + p.pid : 'u' + (p.uid || p.name)) : null, me = key(top); let n = 0; for (let y = s - 1; y >= 1 && n < 8; y--) { let A = null; try { A = awardsOf(y); } catch (e) { } const w = A && (k === 'b' ? A.ballon && A.ballon[0] : A.world); if (!w || key(w) !== me) break; n++; } return 8 + 5 * n; }
+function awClamp(L, m, f, set, win) { if (!L.length) return; const top = Math.max(...L.map(m)), C = new Set(L.filter(p => AW_CRED(p) && m(p) >= top - win)); if (!C.size) { L.forEach(p => set(p, m(p) - f(p))); return; } let best = -1e9; C.forEach(p => { best = Math.max(best, m(p) - f(p)); }); L.forEach(p => { const v = m(p) - f(p); set(p, C.has(p) ? v : Math.min(v, best - 0.5)); }); }
 const awHurdle = n => n > 0 ? 2.5 * n + n * n : 0;
 const bal2On = s => !!(typeof S !== 'undefined' && S && S.bal2 && s >= S.bal2); /* 2026-12-11 体检后的平衡调整（奖项分流、外赛区中游补强、允许偶尔的王朝） */
 const aw3On = s => !!(typeof S !== 'undefined' && S && S.aw3 && s >= S.aw3);
@@ -6252,10 +6259,12 @@ function awardsOf(s) {
   const mkB = p => { if (!TD[p.team]) { const e = ext.find(x => x.uid === p.uid); if (e) return e; } const h = honOfP(p, false), I = indiv(p), db = defB(p); return { ...p, _sc: bsc(p) + posAdj(p, PK_B) + db + h.sc + I.sc, _hon: I.L.concat(db ? ['威超失球最少'] : [], h.L), _honSc: h.sc, _maj: h.maj }; }; /* 四大皆空（没有任何大赛冠军）再扣一次 */
   let ballon = rows.map(mkB).concat(ext).sort((a, b) => b._sc - a._sc);
   if (rvOn(s)) { /* 剧本之后威超球员也要争得到金球奖：星煌（场次少、数据容易虚高）的分数打九折，其他外赛区打 96 折，威超球员有主场联赛的知名度加成 */ ballon.forEach(p => { const lg = TD[p.team] ? null : (extLgAtM(p.team, s) || {}).short; if (TD[p.team]) p._sc += bal2On(s) ? 0 : aw3On(s) ? 1.5 : 8; else p._sc = 60 + (p._sc - 60) * (lg === '星煌' ? 0.9 : aw3On(s) ? 1 : 0.96); }); ballon.sort((a, b) => b._sc - a._sc); }
+  if (aw5On(s)) ballon.forEach(p => p._m = p._sc); /* 历史扣分前的「本季表现分」 */
   if (rvOn(s)) { /* 连续拿金球奖越多，评委越想换人：每多连一届扣分，连三届以上再多扣 */ const kk = p => p.pid != null ? 'p' + p.pid : 'u' + (p.uid || p.name); let chain = null, n = 0; for (let y = s - 1; y >= Math.max(1, s - 6); y--) { let B = null; try { B = awardsOf(y); } catch (e) { } const w = B && B.ballon && B.ballon[0]; if (!w) break; const k = kk(w); if (chain == null) chain = k; if (k !== chain) break; n++; }
     if (chain && n) { ballon.forEach(p => { if (kk(p) === chain) p._sc -= 3 * n + (n >= 2 ? 3 : 0) + (n >= 3 ? 6 : 0); }); ballon.sort((a, b) => b._sc - a._sc); }
     if (aw4On(s)) { /* S.aw4 起：看整个生涯拿过几次，拿过越多门槛越高（取代下面近 4 季的规则） */ const P = awPrior(s); ballon.forEach(p => { const k = P.kk(p); p._sc -= awHurdle((P.B[k] || 0) + (P.W[k] || 0) * 0.5); }); ballon.sort((a, b) => b._sc - a._sc); }
     else if (bal2On(s)) { /* S.bal2 起：近 4 季拿过的金球不连续也算（中间隔一季再拿也扣），避免一人长期霸榜 */ const W4 = {}; for (let y = s - 1; y >= Math.max(1, s - 4); y--) { let B = null; try { B = awardsOf(y); } catch (e) { } const w = B && B.ballon && B.ballon[0]; if (w) W4[kk(w)] = (W4[kk(w)] || 0) + 1; } ballon.forEach(p => { const c = W4[kk(p)] || 0; if (c >= 2) p._sc -= (c - 1) * 3; }); ballon.sort((a, b) => b._sc - a._sc); } try { window.__BSC = ballon.slice(0, 6).map(p => [p.name, p.team, Math.round(p._sc * 10) / 10]); } catch (e) { } }
+  if (aw5On(s)) { awClamp(ballon, p => p._m, p => p._m - p._sc, (p, v) => { p._sc = v; }, awStreak(s, 'b', ballon.slice().sort((a, b) => b._m - a._m)[0])); ballon.sort((a, b) => b._sc - a._sc); }
   // 提名名单每队最多 3 人（世界足球先生 3 人、MVP 和铁卫奖 2 人），避免整队包揽；队内第二、三人的团队荣誉加成打折
   { const seen = {}; ballon.forEach(p => { const k = seen[p.team] = (seen[p.team] || 0) + 1; if (k > 1) p._sc -= (p._honSc || 0) * (k === 2 ? 0.25 : 0.4); }); ballon.sort((a, b) => b._sc - a._sc); }
   { const fp = loreAward('ballon', s), i = fp != null ? ballon.findIndex(p => p.pid === fp) : -1; if (i > 0) ballon.unshift(ballon.splice(i, 1)[0]); }
@@ -6281,6 +6290,7 @@ function awardsOf(s) {
   const worldPool0 = rows.map(mkW).concat(extRowsFor(s).map(XR).filter(p => p.apps >= 20).map(mkW)), bw = ballonVotes[0], same = p => bw && (p.pid != null ? p.pid === bw.pid : p.uid === bw.uid && p.name === bw.name);
   const P4 = aw4On(s) ? awPrior(s) : null; /* S.aw4 起：世界足球先生也一样，拿过越多次门槛越高 */
   const worldPool = bal2On(s) ? worldPool0.map(p => { let nt = 0; try { nt = honOfP(p, !TD[p.team] && !!extLeagueChamp[p.team]).nat || 0; } catch (e) { } return { ...p, _w: p._w - p.g * (aw5On(s) ? 0.1 : 0.2) - p.a * 0.05 + (p.avg || 0) * 2 - (same(p) ? (aw5On(s) ? 5 : P4 ? 20 : 12) : 0) + nt * 0.5 - (P4 ? awHurdle((P4.W[P4.kk(p)] || 0) + (P4.B[P4.kk(p)] || 0) * 0.5) : 0) }; }) : worldPool0; /* S.bal2 起：世界足球先生更看场均表现、少看进球，金球得主再扣一点，两个奖不再几乎同一人 */
+  if (aw5On(s) && bal2On(s)) { worldPool.forEach(p => { const f = (same(p) ? 5 : 0) + (P4 ? awHurdle((P4.W[P4.kk(p)] || 0) + (P4.B[P4.kk(p)] || 0) * 0.5) : 0); p._m = p._w + f; p._f = f; }); awClamp(worldPool, p => p._m, p => p._f, (p, v) => { p._w = v; }, awStreak(s, 'w', worldPool.slice().sort((a, b) => b._m - a._m)[0])); }
   const worldVotes = needMaj(capTeam(pick(worldPool, wsc), 12, 3), wsc, 3), world = worldVotes[0] || null;
   [ballonVotes, mvpVotes, defVotes, worldVotes].forEach(L => L.forEach(p => { if (!p._all) p._all = allComps(s, p); if (!p._hon) p._hon = honOfP(p, !TD[p.team] && !!extLeagueChamp[p.team]).L; }));
   const boot = pick((HPS[s] || []), p => p.g * 1000 - p.apps)[0];
