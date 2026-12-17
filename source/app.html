@@ -859,7 +859,7 @@ const DEF_NATDIR = () => { const RG = { 东亚: ['韩国', '日本', '中国'], 
 function newSeason() {
   const teams = HIST.s1.slice();
   const fx = ENGINE.fixtures(teams.slice().sort(() => Math.random() - .5)).map(r => r.map(m => ({ ...m, c: null, r: null })));
-  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, xr2: 1, fr2: 1, xrf: 1, xq: 1, aw3: 1, xa: 1, xb: 1, bal2: 1, aw4: 1, god: 1, fin3: 1, frm: 1, gx: 1, gsq: 1, sub2: 1, sub3: 1, xsim: 1, xcup: 1, xnat: 1, xfil: 1, gnk: 1, t2rot: 1, xeng: 1, s00: 1, eliteFrom: 1, cattrFrom: 1, lgx: 1, finx: 1, yth: 1, grd: 1, cfx: 1, bal: 1, lgp2: 1, gy: 1, asia: 1, rv: 1, cf2: 1, kg: -99, ps2: 1, kd: 1, inj2: 1, bz2: 1, tie: 1, kc2: 1, pr2: 1, xs2: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
+  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, xr2: 1, fr2: 1, xrf: 1, xq: 1, aw3: 1, xa: 1, xb: 1, bal2: 1, aw4: 1, god: 1, fin3: 1, frm: 1, gx: 1, gsq: 1, sub2: 1, sub3: 1, xsim: 1, xcup: 1, xnat: 1, xfil: 1, aw5: 1, gnk: 1, t2rot: 1, xeng: 1, s00: 1, eliteFrom: 1, cattrFrom: 1, lgx: 1, finx: 1, yth: 1, grd: 1, cfx: 1, bal: 1, lgp2: 1, gy: 1, asia: 1, rv: 1, cf2: 1, kg: -99, ps2: 1, kd: 1, inj2: 1, bz2: 1, tie: 1, kc2: 1, pr2: 1, xs2: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
 }
 const DIRTY = new Set();
 // 本机存档：先按原样存；空间不够时改存压缩版（约原大小的 1/5），读档时自动解压
@@ -2266,6 +2266,7 @@ const r2Base = (c, s) => { const X = EXT_CLUB[c]; let b = X && X.str || 72; if (
    海外豪门保护：每个窗口每支海外球队最多卖 1 人给威超；豪门队内能力前 5 的人多半不卖。
    海外联赛照现实看国籍（只管新进的人，已在队上的不强制卖）：犀甲非欧盟 ≤3、阀甲非欧盟 ≤4、壹甲每窗新签非欧盟 ≤2、得甲至少 12 名德国籍、鹰超至少 8 名本土（英格兰 / 威尔士） */
 /* 奖项重新调整（2026-12-10 依 DSON，S.aw3 起的赛季）：金球奖不再给威超球员主场加成、个人数据比重提高；世界足球先生更看个人数据；金童奖全世界选、要有足够出场、门将要特别突出、不跟金手套重叠 */
+const aw5On = s => !!(typeof S !== 'undefined' && S && S.aw5 && s >= S.aw5); /* 2026-12-17 依 DSON：世界足球先生对同季金球得主原本扣 20 分、进球又打折，表现明显最好的人也拿不到，奖落到 6 球的中场、24 球的前锋手上；改成扣 5 分、进球只少算一半，只有分数接近时才会换人 */
 const aw4On = s => !!(typeof S !== 'undefined' && S && S.aw4 && s >= S.aw4); /* 2026-12-12 金球、世界足球先生：拿过越多次，再拿的门槛越高 */
 /* 生涯里拿过几次金球、几次世界足球先生（只算这季之前） */
 function awPrior(s) { const B = {}, W = {}, kk = p => p.pid != null ? 'p' + p.pid : 'u' + (p.uid || p.name); for (let y = 1; y < s; y++) { let A = null; try { A = awardsOf(y); } catch (e) { } if (!A) continue; const b = A.ballon && A.ballon[0]; if (b) B[kk(b)] = (B[kk(b)] || 0) + 1; if (A.world) W[kk(A.world)] = (W[kk(A.world)] || 0) + 1; } return { B, W, kk }; }
@@ -2903,6 +2904,7 @@ function applyGrowth() {
   try { if (S && S.bal == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.bal = pr > 0 ? S.season + 1 : S.season; } } catch (e) { }
   try { if (S && S.cfx == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.cfx = pr > 0 ? S.season + 1 : S.season; } } catch (e) { }
   try { if (S && S.xcup == null) S.xcup = S.season + 1; } catch (e) { }
+  try { if (S && S.aw5 == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.aw5 = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 2026-12-17 世界足球先生：同季金球得主只小扣分 */
   try { if (S && S.xfil == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.xfil = pr > 0 ? S.season + 1 : S.season; } } catch (e) { }
   try { if (S && S.xnat == null) S.xnat = S.intlPre && S.intlPre.s === S.season ? S.season + 1 : S.season; } catch (e) { } /* 国家队引擎：本季国家队大赛还没踢（季末才踢）就从本季开始 */ /* 杯赛引擎：旧进度从下一季开始（开季第 0 周的社区杯 / 超级杯一开季就已经揭晓，所以本季就算还没踢也不改） */
   try { if (S && S.gnk == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.gnk = pr > 0 ? S.season + 1 : S.season; } } catch (e) { }
@@ -6918,7 +6920,7 @@ function awardsOf(s) {
   const mkW = p => { if (!TD[p.team]) { const h = honOfP(p, !!extLeagueChamp[p.team]), x = extAw[p.uid]; return { ...p, _w: xAdj(bsc(p) + posAdj(p, PK_W) + p.g * (aw3On(s) ? 0.45 : 0.25) + p.a * (aw3On(s) ? 0.25 : 0.15), p.team) + h.sc * (aw3On(s) ? 0.25 : 0.5) + (x ? x.sc : 0) - (h.maj ? 0 : aw3On(s) ? 1.5 : 4), _hon: h.L.concat(x ? x.L : []), _maj: h.maj }; } const h = honOfP(p, false), I = indiv(p); return { ...p, _w: bsc(p) + posAdj(p, PK_W) + p.g * (aw3On(s) ? 0.45 : 0.25) + p.a * (aw3On(s) ? 0.25 : 0.15) + h.sc * (aw3On(s) ? 0.25 : 0.5) + I.sc - (h.maj ? 0 : aw3On(s) ? 1.5 : 4), _hon: I.L.concat(h.L), _maj: h.maj }; };
   const worldPool0 = rows.map(mkW).concat(extRowsFor(s).map(XR).filter(p => p.apps >= 20).map(mkW)), bw = ballonVotes[0], same = p => bw && (p.pid != null ? p.pid === bw.pid : p.uid === bw.uid && p.name === bw.name);
   const P4 = aw4On(s) ? awPrior(s) : null; /* S.aw4 起：世界足球先生也一样，拿过越多次门槛越高 */
-  const worldPool = bal2On(s) ? worldPool0.map(p => { let nt = 0; try { nt = honOfP(p, !TD[p.team] && !!extLeagueChamp[p.team]).nat || 0; } catch (e) { } return { ...p, _w: p._w - p.g * 0.2 - p.a * 0.05 + (p.avg || 0) * 2 - (same(p) ? (P4 ? 20 : 12) : 0) + nt * 0.5 - (P4 ? awHurdle((P4.W[P4.kk(p)] || 0) + (P4.B[P4.kk(p)] || 0) * 0.5) : 0) }; }) : worldPool0; /* S.bal2 起：世界足球先生更看场均表现、少看进球，金球得主再扣一点，两个奖不再几乎同一人 */
+  const worldPool = bal2On(s) ? worldPool0.map(p => { let nt = 0; try { nt = honOfP(p, !TD[p.team] && !!extLeagueChamp[p.team]).nat || 0; } catch (e) { } return { ...p, _w: p._w - p.g * (aw5On(s) ? 0.1 : 0.2) - p.a * 0.05 + (p.avg || 0) * 2 - (same(p) ? (aw5On(s) ? 5 : P4 ? 20 : 12) : 0) + nt * 0.5 - (P4 ? awHurdle((P4.W[P4.kk(p)] || 0) + (P4.B[P4.kk(p)] || 0) * 0.5) : 0) }; }) : worldPool0; /* S.bal2 起：世界足球先生更看场均表现、少看进球，金球得主再扣一点，两个奖不再几乎同一人 */
   const worldVotes = needMaj(capTeam(pick(worldPool, wsc), 12, 3), wsc, 3), world = worldVotes[0] || null;
   [ballonVotes, mvpVotes, defVotes, worldVotes].forEach(L => L.forEach(p => { if (!p._all) p._all = allComps(s, p); if (!p._hon) p._hon = honOfP(p, !TD[p.team] && !!extLeagueChamp[p.team]).L; }));
   const boot = pick((HPS[s] || []), p => p.g * 1000 - p.apps)[0];
