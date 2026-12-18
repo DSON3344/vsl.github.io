@@ -115,6 +115,7 @@ const ENGINE = (() => {
     must.forEach(n => { if (xi.some(x => x.name === n)) return; const p = base.bench.find(b => b.name === n) || (PLAYER_DATABASE[team] || []).find(b => b.name === n); if (!p) return;
       const ln = LINE(p.pos), cand = xi.map((x, i) => ({ x, i })).filter(o => !must.has(o.x.name) && (ln === 'GK' ? o.x.line === 'GK' : o.x.line !== 'GK')).sort((a, b) => (a.x.line === ln ? 0 : 1) - (b.x.line === ln ? 0 : 1) || a.x.rating - b.x.rating)[0]; if (!cand) return;
       const x = cand.x; xi[cand.i] = { slot: x.slot, name: p.name, rating: Math.max(60, p.rating - fitCost(x.slot, p)), p, x: x.x, y: x.y, line: x.line, start: 1, sub4: x.name }; });
+    if (ctx.boost) xi.forEach(x => { x.rating = Math.min(99, Math.round(x.rating + ctx.boost)); }); /* 王朝期：上场球员的比赛实力加成 */
     if (ctx.energy) xi.forEach(x => { const E = ctx.energy[x.name]; if (E == null) return; x.en = Math.round(E); const d = fatPen(E); if (d) { x.rating = Math.max(50, Math.round(x.rating - d)); x.fat = +d.toFixed(1); } });
     const onXI = new Set(xi.map(x => x.name));
     const bench = base.bench.filter(p => !onXI.has(p.name) && !out[p.name]).concat(base.xi.filter(x => !onXI.has(x.name) && !out[x.name]).map(x => x.p)).sort((a, b) => b.rating - a.rating);
