@@ -8391,7 +8391,8 @@ function xiDragInit() {
 }
 function reslot(t, form) {
   const F = form && FORMS[form];
-  const slots = F ? F.slots : TD[t].roster.map(r => r.pos);
+  let slots = F ? F.slots : (TD[t].roster || []).map(r => r.pos);
+  if (slots.length < 11) { const F0 = FORMS[xiFormNow(t)] || FORMS[FORM_OF0[t]] || FORMS['4-3-3']; if (F0) { slots = F0.slots; if (!F) TD[t].coords = F0.coords; } } /* 2026-12-18：这季名单里一个历史球员都不剩的球队，首发是空的、没有阵型位置可排，之前就一直排不出首发（模拟时 sideStats 读不到球员而出错）；改用球队的阵型重排 */
   const r = bestXI(t, slots); if (!r || r.length < 11) return;
   applyXIO(t, form || xiFormNow(t), r);
   TD[t].roster = r; if (F) TD[t].coords = F.coords;

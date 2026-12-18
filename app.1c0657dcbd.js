@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = 'e5233a15b8';
+const VES_BUILD = '3d30f77919';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -7740,7 +7740,8 @@ function xiDragInit() {
 }
 function reslot(t, form) {
   const F = form && FORMS[form];
-  const slots = F ? F.slots : TD[t].roster.map(r => r.pos);
+  let slots = F ? F.slots : (TD[t].roster || []).map(r => r.pos);
+  if (slots.length < 11) { const F0 = FORMS[xiFormNow(t)] || FORMS[FORM_OF0[t]] || FORMS['4-3-3']; if (F0) { slots = F0.slots; if (!F) TD[t].coords = F0.coords; } } /* 2026-12-18：这季名单里一个历史球员都不剩的球队，首发是空的、没有阵型位置可排，之前就一直排不出首发（模拟时 sideStats 读不到球员而出错）；改用球队的阵型重排 */
   const r = bestXI(t, slots); if (!r || r.length < 11) return;
   applyXIO(t, form || xiFormNow(t), r);
   TD[t].roster = r; if (F) TD[t].coords = F.coords;

@@ -284,6 +284,7 @@ const ENGINE = (() => {
   const PASS_W = { GK: 0.45, CB: 1.25, FB: 1.0, DM: 1.35, CM: 1.35, WM: 0.95, AM: 1.05, W: 0.75, ST: 0.55 };
   const PASS_ACC = { GK: 0.68, CB: 0.89, FB: 0.80, DM: 0.88, CM: 0.87, WM: 0.79, AM: 0.80, W: 0.76, ST: 0.71 };
   function sideStats(X, o) {
+    if (!X.length) return []; /* 2026-12-18：没有球员的一方（名单异常）不要整场出错 */
     const rows = X.map(x => ({ slot: x.slot, line: x.line, role: roleOf(x.slot), ovr: x.r, min: x.min == null ? 90 : x.min, start: x.start == null ? 1 : x.start, sh: 0, ot: 0, tk: 0, int: 0, kp: 0, sv: 0, g: 0, a: 0, yc: 0, rc: 0, ps: 0, pc: 0, pg: 0, pm: 0, da: 0, ds: 0 }));
     const att = (x, k) => (x.attr && x.attr[k]) || x.r;
     const mf = k => Math.max(0.05, rows[k].min / 90);
