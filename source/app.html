@@ -870,7 +870,7 @@ const DEF_NATDIR = () => { const RG = { 东亚: ['韩国', '日本', '中国'], 
 function newSeason() {
   const teams = HIST.s1.slice();
   const fx = ENGINE.fixtures(teams.slice().sort(() => Math.random() - .5)).map(r => r.map(m => ({ ...m, c: null, r: null })));
-  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, xr2: 1, fr2: 1, xrf: 1, xq: 1, aw3: 1, xa: 1, xb: 1, bal2: 1, aw4: 1, god: 1, fin3: 1, frm: 1, gx: 1, gsq: 1, sub2: 1, sub3: 1, xsim: 1, xcup: 1, xnat: 1, xfil: 1, aw5: 1, xh2: 1, xdy: 1, gnk: 1, t2rot: 1, xeng: 1, s00: 1, eliteFrom: 1, cattrFrom: 1, lgx: 1, finx: 1, yth: 1, grd: 1, cfx: 1, bal: 1, lgp2: 1, gy: 1, asia: 1, rv: 1, cf2: 1, kg: -99, ps2: 1, kd: 1, inj2: 1, bz2: 1, tie: 1, kc2: 1, pr2: 1, xs2: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
+  return { season: 1, teams, promoted: [], fx, demo: false, archive: [], salt: { 0: newSalt(), 1: newSalt() }, ownFrom: 1, nm2: 1, nm4: 1, xr2: 1, fr2: 1, xrf: 1, xq: 1, aw3: 1, xa: 1, xb: 1, bal2: 1, aw4: 1, god: 1, fin3: 1, frm: 1, gx: 1, gsq: 1, sub2: 1, sub3: 1, xsim: 1, xcup: 1, xnat: 1, xfil: 1, aw5: 1, xh2: 1, xdy: 1, xco: 1, gnk: 1, t2rot: 1, xeng: 1, s00: 1, eliteFrom: 1, cattrFrom: 1, lgx: 1, finx: 1, yth: 1, grd: 1, cfx: 1, bal: 1, lgp2: 1, gy: 1, asia: 1, rv: 1, cf2: 1, kg: -99, ps2: 1, kd: 1, inj2: 1, bz2: 1, tie: 1, kc2: 1, pr2: 1, xs2: 1, ...JSON.parse(JSON.stringify(DEF_SET)), natDir: { ...DEF_NATDIR(), ...((DEF_SET && DEF_SET.natDir) || {}) } };
 }
 const DIRTY = new Set();
 // 本机存档：先按原样存；空间不够时改存压缩版（约原大小的 1/5），读档时自动解压
@@ -2924,6 +2924,7 @@ function applyGrowth() {
   try { if (S && S.bal == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.bal = pr > 0 ? S.season + 1 : S.season; } } catch (e) { }
   try { if (S && S.cfx == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.cfx = pr > 0 ? S.season + 1 : S.season; } } catch (e) { }
   try { if (S && S.xcup == null) S.xcup = S.season + 1; } catch (e) { }
+  try { if (S && S.xco == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.xco = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 2026-12-19 主帅系统翻新 */
   try { if (S && S.xdy == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.xdy = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 2026-12-18 王朝 */
   try { if (S && S.xh2 == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.xh2 = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 2026-12-17 星煌联赛改双败淘汰赛 */
   try { if (S && S.aw5 == null) { let pr = 0; try { pr = (S.fx || []).filter(R => R.some(m => m.r)).length; } catch (e) { } S.aw5 = pr > 0 ? S.season + 1 : S.season; } } catch (e) { } /* 2026-12-17 世界足球先生：同季金球得主只小扣分 */
@@ -8282,7 +8283,18 @@ const STORY_INJ_R = 12; const storyB = p => { if (!p || p.name !== '雷欧' || p
 /* 排阵一律以主位置优先（主帅改造过的球员，主位置就是改造后的新位置）：主位置 +15、登记的副位置 +4、其他同一条线 −6、跨线 −18。
    宁可整体实力弱一点，也不让球员在不擅长的位置上踢；只有某个位置实在没有合适的人，才会让别人客串 */
 const slotFit = (sl, p) => { if (ENGINE.fitCost(sl, p.pos) === 0) return 15; if (ENGINE.fitCost(sl, p) === 0) return 4; return ENGINE.LINE(String(sl).replace(/-.*/, '')) !== ENGINE.LINE(p.pos || '') ? -18 : -6; };
-const slotVal = (sl, p) => p.rating + (p.yb || 0) + storyB(p) - slotPen(sl, p) * 1.25 + slotFit(sl, p); /* yb：给高潜力年轻人的上场机会加分 */
+const slotVal = (sl, p) => xcoOn(SEASON) ? p.rating + (p.yb || 0) + storyB(p) - slotPen(sl, p) + slotFit2(sl, p) : p.rating + (p.yb || 0) + storyB(p) - slotPen(sl, p) * 1.25 + slotFit(sl, p); /* yb：给高潜力年轻人的上场机会加分 */
+/* 2026-12-19 依 DSON（S.xco 起）：选首发看「这个人放在这个位置的实际比赛能力」（能力 − 非本位扣分），本位只是小幅加分；
+   以前本位 +15、同线别的位置 −6，结果 68 分的边锋踢主力、82 分的中锋坐板凳 */
+const slotFit2 = (sl, p) => { if (ENGINE.fitCost(sl, p.pos) === 0) return 1.5; if (ENGINE.fitCost(sl, p) === 0) return 0.5; return ENGINE.LINE(String(sl).replace(/-.*/, '')) !== ENGINE.LINE(p.pos || '') ? -2 : -0.5; };
+const xcoOn = s => !!(typeof S !== 'undefined' && S && S.xco && s >= S.xco);
+/* 阵型适合现有人员的程度：这个阵型排出的最强 11 人，实际比赛能力加总 */
+var FFIT_C = new Map(), FFIT_K = null;
+function formFit(t, f) { const F = FORMS[f]; if (!F) return -1e9; const k = t + '|' + f; if (FFIT_K !== TAC_KEY) { FFIT_C.clear(); FFIT_K = TAC_KEY; } if (FFIT_C.has(k)) return FFIT_C.get(k); let v = -1e9; try { const r = bestXI(t, F.slots); if (r && r.length >= 11) v = r.reduce((a, x) => a + x.rating, 0); } catch (e) { } FFIT_C.set(k, v); return v; }
+/* 主帅选主打阵型：在自己熟悉的几套里挑最适合现有人员的；几套都明显不合适（比全部阵型里最合适的少 8 分以上，约每人 0.7 分），就改用更合适的阵型 */
+function coachAdaptThr(t, id) { return 8; } /* 阶段 4 依主帅特性调整（战术大师更容易变、固执的少变） */
+function coachPickForm(t, X, thr) { const fam = [...new Set((X.forms || [X.form]).filter(f => FORMS[f]))]; if (!fam.length) return X.form; let best = fam[0], bv = -1e9; fam.forEach((f, i) => { const v = formFit(t, f) + (f === X.form ? 1.5 : 0) - i * 0.3; if (v > bv) { bv = v; best = f; } });
+  let ob = best, ov = bv; BASE_FORMS.forEach(f => { const v = formFit(t, f); if (v > ov) { ov = v; ob = f; } }); return ov - bv > (thr == null ? 8 : thr) ? ob : best; }
 function bestXI(t, slots) {
   const RL = ((S && S.roles) || {})[t] || {}, key = p => p.uid || p.name;
   const sq = (PDB[t] || []).filter(p => RL[key(p)] !== 'bench'); if (!sq.length) return null; // 你安排的轮换球员不进首发
@@ -8456,7 +8468,8 @@ function tacFor0(t, id, seen) { /* seen：顺着前任一路往回推时已经�
 function matchForm(t, opp) {
   const c = coachOf(t); if (!c || !TD[t] || !TD[opp]) return TD[t] ? TD[t].formNow : null; const X = tacFor(t, c.id); if (!X || !X.forms) return TD[t].formNow;
   const d = ENGINE.strength(opp).xiAvg - ENGINE.strength(t).xiAvg;
-  let f = X.form; if (d >= 3) f = X.forms[1] || X.form; else if (d <= -3) f = X.forms[2] || X.form;
+  let f = xcoOn(SEASON) && TD[t].form && FORMS[TD[t].form] ? TD[t].form : X.form; const main = f; if (d >= 3) f = X.forms[1] || f; else if (d <= -3) f = X.forms[2] || f;
+  if (xcoOn(SEASON) && f !== main && formFit(t, f) < formFit(t, main) - 6) f = main; /* S.xco 起：对强 / 对弱的备用阵型跟现有人员太不合（少 6 分以上）就不换 */
   { const O = (S.xio || {})[t]; if (f !== X.form && O && O[X.form] && !O[f]) f = X.form; } // 你手动排过主打阵型、没排过这套：继续用你排的主打阵型
   if (f && f !== TD[t].formNow && FORMS[f]) { reslot(t, f); TD[t].formNow = f; ENGINE.clearCache(); }
   return f;
@@ -8476,7 +8489,8 @@ function ensureTactics() {
     const c = H2.cur[t], C = c && tacFor(t, c.id);
     if (C) { TD[t].style = C.style; TD[t].form = C.form; }
     /* 一律按主帅（或你设定）的主打阵型重排：以前阵型名一样就沿用资料里的旧站位，结果名义上 4-3-3、实际还是 4-2-3-1 */
-    if (C && FORMS[C.form]) { reslot(t, C.form); TD[t].formNow = C.form; }
+    if (C && xcoOn(SEASON) && !C.set && !TRIDENT.has(t) && !((S.xio || {})[t] && (S.xio || {})[t][C.form])) { const f = coachPickForm(t, C, coachAdaptThr(t, c.id)); if (f && FORMS[f] && f !== C.form) { TD[t].form = f; C.pick = f; } }
+    if (C && FORMS[TD[t].form || C.form]) { const f = TD[t].form || C.form; reslot(t, f); TD[t].formNow = f; }
     else reslot(t, null);
   });
   ENGINE.clearCache(); MOD_VER++;
