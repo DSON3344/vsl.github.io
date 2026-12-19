@@ -178,6 +178,7 @@ const ENGINE = (() => {
     const homeAdv = opt.neutral ? 1 : (derby ? HOME_H - 0.06 : HOME_H) * (1 + (homeBoost ? homeBoost(home) || 0 : 0)), awayPen = opt.neutral ? 1 : HOME_A; /* 2026-11-11 主场优势加强一些（原 1.12 / 0.94） */ /* 主场氛围特别强的球队（猛龙、狂蜂）主场加成更高 */
     const k = 0.078 / 0.86; // 能力分 78 以上压缩了 0.86，系数同步放大，强弱差距的效果不变
     const sh = styleFx((TEAMS_DATA[home] || {}).style, (TEAMS_DATA[away] || {}).style), sa = styleFx((TEAMS_DATA[away] || {}).style, (TEAMS_DATA[home] || {}).style);
+    if (opt.ctx) { const ch2 = opt.ctx.h, ca2 = opt.ctx.a; if (ch2) { sh.a += ch2.ta || 0; sh.d += ch2.td || 0; } if (ca2) { sa.a += ca2.ta || 0; sa.d += ca2.td || 0; } } /* 主帅打法相克 / 特性（网页传入） */
     /* 强弱差距越大，增幅越收敛：大比分少一些，下半区球队也抢得到分（比现实夸张，但比原来保守） */
     const cd = d => d / (1 + Math.abs(d) / GAP_SOFT);
     let lh = 1.2 * Math.exp(k * cd(H.atk - A.def)) * Math.exp(0.0465 * cd(H.ctl - A.ctl)) * homeAdv * ch.m / Math.sqrt(ca.m) * (1 + sh.a) * (1 - sa.d);
