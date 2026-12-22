@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '85115a91d0';
+const VES_BUILD = '2bf981c6e9';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -6519,6 +6519,16 @@ function awardsOfPid(pid, uid) {
   SEASONS.concat(isPending(SEASON) ? [SEASON] : []).forEach(s => { const A = awardsOf(s); if (!A) return; if (is(A.ballon[0])) out.push(['金球奖', s]); if (is(A.ballon[1])) out.push(['金球奖亚军', s]); if (is(A.ballon[2])) out.push(['金球奖季军', s]); ['world', 'mvp', 'def', 'young'].forEach(k => { if (is(A[k])) out.push([AWARD_NAMES[k], s]); }); ['boot', 'assist', 'glove'].forEach(k => { if (coOf(A, k).some(is)) out.push([AWARD_NAMES[k], s]); }); if (A.xi.some(is)) out.push(['年度最佳阵容', s]); if (A.goal && A.goal[0] && A.goal[0].pid === pid) out.push(['最佳进球', s]); const G = gbOf(s); if (G) { if (gbCo(G.boot, 'g', s).some(is)) out.push(['全联盟金靴', s]); if (gbCo(G.assist, 'a', s).some(is)) out.push(['全联盟助攻王', s]); } });
   return out;
 }
+/* 球员算不算拿到那座冠军（2026-12-22 依 DSON）：以前只要当季在冠军队有联赛出场，球队的冠军全部算给他。
+   联赛冠军：联赛至少出场 5 场（跟英超一样）。杯赛冠军：该项杯赛至少出场 1 场，或当季联赛至少出场 20 场（主力因轮换没上场也算）。亚军同一套。
+   外赛区球员的杯赛只存了有进球 / 助攻的人，没有完整出场，照旧算。查得到出场的才判断，资料对不上名字的一律照旧算，不会误删。 */
+const HON_LG = 5, HON_CUP = 1, HON_MAIN = 20;
+const lgHonOk = n => typeof n !== 'number' || n >= HON_LG;
+var HON_NM = new WeakMap(), HON_ROW = new WeakMap();
+function cupHonOk(s, k, team, name, lgApps) { if (!TD[team] || !(typeof lgApps === 'number') || lgApps >= HON_MAIN) return true; try { const r = (cupsOf(s) || {})[k]; if (!r || !r.ps || !r.ps.length) return true; let N = HON_NM.get(r.ps); if (!N) { N = new Map(); r.ps.forEach(x => { if (TD[x[1]] && x.length > 5) N.set(x[1] + '|' + x[0], x[4] || 0); }); HON_NM.set(r.ps, N); }
+    const n = N.get(team + '|' + name); if (n != null) return n >= HON_CUP; const A = (S.archive || []).find(x => x.s === s); return !!(A && A.ps && !A.ps.some(x => x[1] === team && x[0] === name)); /* 后来改过名字的：对不上就照旧算 */ } catch (e) { return true; } }
+/* 某季在某队的联赛出场（球队名宿用） */
+function honApps(s, t, pid, name) { const H = HPS[s]; if (!H) return null; let M = HON_ROW.get(H); if (!M) { M = new Map(); H.forEach(p => { M.set(p.team + '|p' + p.pid, p.apps); M.set(p.team + '|n' + p.name, p.apps); }); HON_ROW.set(H, M); } const v = pid != null ? M.get(t + '|p' + pid) : M.get(t + '|n' + name); return v == null ? null : v; }
 // 球员资料里的「荣誉」：个人奖项（含杯赛 MVP、金球奖最高排名）+ 团队荣誉（效力球队拿到的冠军）
 function playerHonours(pid, uid) {
   const K = pid != null ? 'p' + pid : 'u' + uid, is = p => p && akey(p) === K;
@@ -6528,9 +6538,9 @@ function playerHonours(pid, uid) {
   const rows = pid != null ? personSeasons(pid).filter(([s]) => seasons.includes(s)) : [];
   rows.forEach(([s, r]) => {
     const H = HS[s], C = cupsOf(s) || {};
-    if (H && H.table && H.table[0].team === r.team) team.push(['威超冠军', s, r.team]);
+    if (!lgHonOk(r.apps)) { /* 出场不到 5 场：联赛冠军 / 亚军不算 */ } else if (H && H.table && H.table[0].team === r.team) team.push(['威超冠军', s, r.team]);
     else if (H && H.table && H.table[1] && H.table[1].team === r.team) team.push(['威超亚军', s, r.team]);
-    CUP_KS.forEach(k => { const c = C[k]; if (!c) return; if (c.winner === r.team) { team.push([k + '冠军', s, r.team]); if (c.mvp === r.name) ind.push([k + ' MVP', s]); } else if (c.runner === r.team && (k === '世联赛' || k === '全联冠')) team.push([k + '亚军', s, r.team]); });
+    CUP_KS.forEach(k => { const c = C[k]; if (!c || ((c.winner === r.team || c.runner === r.team) && !cupHonOk(s, k, r.team, r.name, r.apps))) return; if (c.winner === r.team) { team.push([k + '冠军', s, r.team]); if (c.mvp === r.name) ind.push([k + ' MVP', s]); } else if (c.runner === r.team && (k === '世联赛' || k === '全联冠')) team.push([k + '亚军', s, r.team]); });
   });
   /* 海外联赛、下级联赛的个人奖项（金靴、助攻王、联赛 MVP），按季末存档认人 */
   const UIDS = new Set([uid, pid != null ? PID_UID[pid] : null].filter(Boolean)); try { if (pid != null) vesAbroad().forEach(v => { if (v.pid === pid) UIDS.add(v.uid); }); } catch (e) { } /* 去过外赛区的人在外赛区用另一个 ID */
@@ -6538,8 +6548,8 @@ function playerHonours(pid, uid) {
     if (A.extl) Object.entries(A.extl).forEach(([sh, e]) => { if (!e || !e.aw) return; coOf(e.aw, 'boot').forEach(q => chk(q, sh + '金靴')); coOf(e.aw, 'assist').forEach(q => chk(q, sh + '助攻王')); chk(e.aw.mvp, sh + ' MVP'); });
     if (A.pyrl) Object.entries(A.pyrl).forEach(([k, e]) => { if (!e) return; coOf(e, 'boot').forEach(q => chk(q, k + '联赛金靴')); coOf(e, 'assist').forEach(q => chk(q, k + '联赛助攻王')); }); });
   /* 外赛区效力期间：联赛冠军 + 国内杯赛冠军（按季末存档） */
-  try { const st = []; if (pid != null) { const have = new Set(rows.map(([q]) => q)); otherSeasons(pid, have).forEach(([q, r]) => { if (r && EXT_CLUB[r.team]) st.push([q, r.team]); }); } else if (uid) { const xp = EXTP.find(p => p.uid === uid); if (xp) seasons.forEach(q => { const r = extRow(xp, q); if (r && r.apps && EXT_CLUB[r.team]) st.push([q, r.team]); }); }
-    st.forEach(([q, t]) => { if (!(q < SEASON || isPending(q))) return; const g = extLgAtM(t, q); if (!g || g.tier !== 1) return; const L = EXT_LEAGUES.find(x => x.name === g.name), A = extArchOf(q), x = A && L && extlOf(A, L.short); if (!x) return; if (x.champ === t) team.push([L.name + '冠军', q, t]); const dc = extDcRes(L, q, false); if (dc) Object.entries(dc).forEach(([k, v]) => { if (v && v[0] === t) team.push([k + '冠军', q, t]); }); });
+  try { const st = []; if (pid != null) { const have = new Set(rows.map(([q]) => q)); otherSeasons(pid, have).forEach(([q, r]) => { if (r && EXT_CLUB[r.team]) st.push([q, r.team, r.apps]); }); } else if (uid) { const xp = EXTP.find(p => p.uid === uid); if (xp) seasons.forEach(q => { const r = extRow(xp, q); if (r && r.apps && EXT_CLUB[r.team]) st.push([q, r.team, r.apps]); }); }
+    st.forEach(([q, t, ap]) => { if (!(q < SEASON || isPending(q))) return; const g = extLgAtM(t, q); if (!g || g.tier !== 1) return; const L = EXT_LEAGUES.find(x => x.name === g.name), A = extArchOf(q), x = A && L && extlOf(A, L.short); if (!x) return; if (x.champ === t && lgHonOk(ap)) team.push([L.name + '冠军', q, t]); const dc = extDcRes(L, q, false); if (dc) Object.entries(dc).forEach(([k, v]) => { if (v && v[0] === t) team.push([k + '冠军', q, t]); }); });
     /* 外赛区效力期间的洲际 / 世界级杯赛（世联赛、全联冠、世俱杯……）冠军和杯赛 MVP（2026-11-27） */
     const nm = pid != null ? (PL[pid] || [])[0] : (EXTP.find(p => p.uid === uid) || {}).name; st.forEach(([q, t]) => { if (!(q < SEASON || isPending(q))) return; const C = cupsOf(q) || {}; CUP_KS.forEach(k => { const c = C[k]; if (!c) return; if (c.winner === t) { team.push([k + '冠军', q, t]); if (nm && c.mvp === nm) ind.push([k + ' MVP', q]); } else if (c.runner === t && (k === '世联赛' || k === '全联冠')) team.push([k + '亚军', q, t]); }); }); } catch (e) { }
   let nat = { ind: [], hon: [], nat: null }; try { const I = intlCareer(pid, uid); nat = { ind: I.ind, hon: I.hon, nat: I.nat }; } catch (e) { } /* 国家队大赛：单独一栏 */
@@ -6577,7 +6587,7 @@ function awardChips(pid, uid) {
   const nT = team.filter(x => /冠军$/.test(x[0])).length, nN = nHon.filter(x => /冠军$/.test(x[0])).length;
   return `<div><div class="eyebrow" style="margin-bottom:8px">${pid != null || (uid && /^[HKA]\|/.test(uid)) ? '个人与团队荣誉' : '个人与团队荣誉'} · 个人 ${ind.length} 项 · 团队冠军 ${nT} 座${nN ? ` · 国家队冠军 ${nN} 座` : ''}</div>
     <div class="note" style="margin:0 0 4px">个人荣誉</div><div class="btns" style="gap:6px">${ballon}${indL || (ballon ? '' : '<span class="dim" style="font-size:12px">暂无个人奖项</span>')}</div>
-    <div class="note" style="margin:8px 0 4px">团队荣誉（效力球队当季夺得）</div><div class="btns" style="gap:6px">${teamL || '<span class="dim" style="font-size:12px">暂无团队荣誉</span>'}</div>
+    <div class="note" style="margin:8px 0 4px">团队荣誉（联赛至少出场 5 场；杯赛至少上场 1 场，或当季联赛出场 20 场以上）</div><div class="btns" style="gap:6px">${teamL || '<span class="dim" style="font-size:12px">暂无团队荣誉</span>'}</div>
     <div class="note" style="margin:8px 0 4px">国家队荣誉${NH.nat ? `（${esc(NH.nat)}）` : ''}</div><div class="btns" style="gap:6px">${natL || '<span class="dim" style="font-size:12px">暂无国家队荣誉</span>'}</div></div>`;
 }
 // 奖项提名：每人的优势（数据 + 团队荣誉 + 杯赛 MVP），得主显示获奖原因和得票率
@@ -9156,10 +9166,10 @@ function clubLegends(t) {
   const champS = s => (HS[s] && HS[s].table && HS[s].table[0].team) || null;
   const curSet = new Set((PDB[t] || []).map(p => p.name));
   const R = L.map(o => {
-    const titles = o.ws.filter(w => WCH[w] === t).length + o.ss.filter(s => s < SEASON || isPending(s)).filter(s => champS(s) === t).length;
+    const titles = o.ws.filter(w => WCH[w] === t).length + o.ss.filter(s => s < SEASON || isPending(s)).filter(s => champS(s) === t && lgHonOk(honApps(s, t, o.pid, o.name) ?? undefined)).length;
     const pk = legendPeak(o);
     /* 杯赛冠军（DSON 2026-11）：效力期间球队拿的杯赛冠军，按赛事级别折算，联赛冠军（A+ 级）= 45 分 → S 级 69、A 级 28、A- 级 17、B 级 8、B- 级 4 */
-    let cupN = 0, cupSc = 0; o.ss.filter(s => s < SEASON || isPending(s)).forEach(s => { let C = null; try { C = cupsOf(s); } catch (e) { } Object.entries(C || {}).forEach(([k, r]) => { if (r && r.winner === t && CUP_TIER[k]) { cupN++; cupSc += (TIER_PTS[CUP_TIER[k]] || 0) / TIER_PTS['A+'] * 45; } }); });
+    let cupN = 0, cupSc = 0; o.ss.filter(s => s < SEASON || isPending(s)).forEach(s => { let C = null; try { C = cupsOf(s); } catch (e) { } Object.entries(C || {}).forEach(([k, r]) => { if (r && r.winner === t && CUP_TIER[k] && cupHonOk(s, k, t, o.name, honApps(s, t, o.pid, o.name) ?? undefined)) { cupN++; cupSc += (TIER_PTS[CUP_TIER[k]] || 0) / TIER_PTS['A+'] * 45; } }); });
     const yrs = o.ws.length + o.ss.length;
     const line = o.line || (o.pos ? ENGINE.LINE(o.pos) : (o.pid != null && PL[o.pid] ? ENGINE.LINE(PL[o.pid][1]) : 'MF'));
     const att = line === 'GK' ? o.apps * 0.5 : line === 'DF' ? o.g * 2 + o.a * 1.5 : o.g + o.a * 0.9;
@@ -12862,12 +12872,12 @@ function cmpData(ref) {
   const CA = careerAny(pid != null ? { uid: PID_UID[pid], pid } : p), tot = CA.row;
   const wid = WL && pid != null ? WL.byPid[pid] : null, WH = wid != null ? wlCareer(wid) : null, wc = k => WH ? WH.hon.filter(x => x[0] === k).length : 0;
   const champOf = s => (HS[s] && HS[s].table && HS[s].table[0].team) || null;
-  let lg = 0, cups = 0; rows.forEach(([s, r]) => { if (champOf(s) === r.team) lg++; const C = cupsOf(s) || {}; ['世联赛', '全联冠', '全联杯'].forEach(k => { if (C[k] && C[k].winner === r.team) cups++; }); });
+  let lg = 0, cups = 0; rows.forEach(([s, r]) => { if (champOf(s) === r.team && lgHonOk(r.apps)) lg++; const C = cupsOf(s) || {}; ['世联赛', '全联冠', '全联杯'].forEach(k => { if (C[k] && C[k].winner === r.team && cupHonOk(s, k, r.team, r.name, r.apps)) cups++; }); });
   lg += wc('威联赛冠军'); cups += wc('世联赛冠军') + wc('全联杯冠军');
   /* 外赛区的赛季（2026-12-01）：外赛区联赛冠军、洲际杯赛冠军、外赛区联赛 MVP / 金靴也算 */
   let xMvp = 0, xBoot = 0; { const U = new Set([p && p.uid, pid != null ? PID_UID[pid] : null].concat(pid != null ? Object.entries(UIDPID).filter(([, q]) => q === pid).map(([u]) => u) : []).filter(Boolean)), seen = new Set(rows.map(r => r[0])), XS = [];
-    try { if (pid != null) otherSeasons(pid, seen).forEach(([q, r]) => { if (r && r.team) XS.push([q, r.team]); }); else if (p) for (let q = 1; q < SEASON; q++) { const r = extRealRow(p, q); if (r && r.team) XS.push([q, r.team]); } } catch (e) { }
-    XS.forEach(([q, t]) => { const A = (S.archive || []).find(x => x.s === q); if (!A) return; Object.values(A.extl || {}).forEach(e => { if (!e) return; if (e.champ === t) lg++; const aw = e.aw || {}; if (aw.mvp && U.has(aw.mvp.uid)) xMvp++; if (coOf(aw, 'boot').some(q => U.has(q.uid))) xBoot++; }); const C = cupsOf(q) || {}; ['世联赛', '全联冠', '全联杯', '全协联'].forEach(k => { if (C[k] && C[k].winner === t) cups++; }); }); }
+    try { if (pid != null) otherSeasons(pid, seen).forEach(([q, r]) => { if (r && r.team) XS.push([q, r.team, r.apps]); }); else if (p) for (let q = 1; q < SEASON; q++) { const r = extRealRow(p, q); if (r && r.team) XS.push([q, r.team, r.apps]); } } catch (e) { }
+    XS.forEach(([q, t, ap]) => { const A = (S.archive || []).find(x => x.s === q); if (!A) return; Object.values(A.extl || {}).forEach(e => { if (!e) return; if (e.champ === t && lgHonOk(ap)) lg++; const aw = e.aw || {}; if (aw.mvp && U.has(aw.mvp.uid)) xMvp++; if (coOf(aw, 'boot').some(q => U.has(q.uid))) xBoot++; }); const C = cupsOf(q) || {}; ['世联赛', '全联冠', '全联杯', '全协联'].forEach(k => { if (C[k] && C[k].winner === t) cups++; }); }); }
   const aw = pid != null || (p && p.uid) ? awardsOfPid(pid, p && p.uid) : [], cnt = k => aw.filter(x => x[0] === k).length;
   const ph = !team && pid != null ? phaseOf(pid) : null, now = ph && ph.k !== 'future' && !RETIRED_PID.has(pid) && ph.k !== 'retired' ? curClubOfPid(pid) : null, tag = !ph ? '' : ph.k === 'future' ? '尚未加入威超' : RETIRED_PID.has(pid) || ph.k === 'retired' ? '已退役' : now ? (TD[now] ? '' : '效力外赛区') : '目前不在队'; /* 「目前不在队」之前没查现在的球队：其实还在威超或去了外赛区的也被这样标 */
   if (!team && now) team = now;
