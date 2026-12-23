@@ -236,7 +236,7 @@ function archSave(retry) { try { archSave0(); } catch (e) { if (retry > 30) thro
 /* 往季存档改存在浏览器的 IndexedDB（2026-11）：localStorage 只有约 5MB，大约 S28 就会存不下；IndexedDB 空间大得多。
    网页打开前先把 IndexedDB 里的存档读进 __VES_IDB，这里同步取用；写入先进内存，再在背景写进 IndexedDB，写好才删掉 localStorage 里的旧副本 */
 const IDB_M = (typeof window !== 'undefined' && window.__VES_IDB instanceof Map) ? window.__VES_IDB : null;
-const VES_BUILD = '43c564be74';
+const VES_BUILD = '5790afceec';
 /* 开站用的计算快取：只存在 IndexedDB，键里带版本号和存档时间，程序或进度一变就自动作废重算 */
 const PC_PRE = 'vesC|';
 function pcGet(name, key) { if (!IDB_M) return null; try { const v = IDB_M.get(PC_PRE + name); if (typeof v !== 'string') return null; const i = v.indexOf('\n'); if (i < 0 || v.slice(0, i) !== key) return null; return JSON.parse(v.slice(i + 1)); } catch (e) { return null; } }
@@ -327,7 +327,13 @@ let SAVE_PEND = false;
 let SAVE_T = 0;
 function save() { try { if (AUTO) { SAVE_PEND = true; return; } if (BATCH || PILOT) { SAVE_PEND = true; if (!SAVE_T) SAVE_T = setTimeout(() => { SAVE_T = 0; if (SAVE_PEND && !AUTO) save0(); }, 0); return; } } catch (e) { } save0(); } /* 全自动整理名单、转会小助手批量处理时：做完再存一次（之前每个动作都存一次约 3MB 的进度） */
 function save0() { SAVE_PEND = false; if (S) { try { if (!S.init || (S.initV || 0) < 2) { S.init = initSnap(); S.initV = 2; } /* 2026-11-10：把你重置后调整好的设定一次性存为初始设定 */ else if (SEASON === 1 && !playedRounds()) S.init = initSnap(); /* S01 开赛前做的调整都自动算进初始设定 */ } catch (e) { } } S.updated = Date.now(); localSave(); cloudQueue(); }
-function load() { try { let raw = localStorage.getItem(LKEY); if (raw && raw.startsWith('LZ:')) raw = LZString.decompressFromUTF16(raw.slice(3)); let s = raw ? JSON.parse(raw) : null; const ir = IDB_M && IDB_M.get(LKEY); if (ir) { try { const si = JSON.parse(ir); if (!s || (si && (si.updated || 0) > (s.updated || 0))) s = si; } catch (e) { } } /* 本机两份（localStorage / IndexedDB）取比较新的 */ if (s && s.__arch) { const A = []; for (const n of s.__arch) { const z = aGet(LKEY + '|a' + n); if (!z) throw new Error('arch ' + n); const x = JSON.parse(z.startsWith('J:') ? z.slice(2) : LZString.decompressFromUTF16(z)); A.push(x); ARCH_W.set(x, archTagL(x)); } s.archive = A; delete s.__arch; } if (s && s.fx && s.teams) return s; } catch (e) { console.error(e); } return null; }
+/* 读本机进度。localStorage 的主进度是马上写的，往季存档在 IndexedDB 里晚一点才写完；刚好在季末存档那一瞬间关掉网页，新的主进度会找不到那一季的存档。
+   这时退回 IndexedDB 里那一份（跟往季存档同一批写入，一定配得上），最多少掉最后一次保存，不会整份读不出来（2026-12-23） */
+function load() { const C = []; try { let raw = localStorage.getItem(LKEY); if (raw && raw.startsWith('LZ:')) raw = LZString.decompressFromUTF16(raw.slice(3)); const s = raw ? JSON.parse(raw) : null; if (s) C.push(s); } catch (e) { console.warn(e); }
+  try { const ir = IDB_M && IDB_M.get(LKEY); const si = ir ? JSON.parse(ir) : null; if (si) C.push(si); } catch (e) { console.warn(e); }
+  C.sort((a, b) => (b.updated || 0) - (a.updated || 0)); /* 两份取比较新的，读不全就用另一份 */
+  for (const s of C) { try { if (s.__arch) { const A = []; for (const n of s.__arch) { const z = aGet(LKEY + '|a' + n); if (!z) throw new Error('arch ' + n); const x = JSON.parse(z.startsWith('J:') ? z.slice(2) : LZString.decompressFromUTF16(z)); A.push(x); ARCH_W.set(x, archTagL(x)); } s.archive = A; delete s.__arch; } if (s.fx && s.teams) return s; } catch (e) { console.warn('本机进度不完整，改用另一份', e); } }
+  return null; }
 // 比赛结果压缩存储。ev: [分钟, 类型, 主/客, 球员, 助攻者/被换下者, 附加值（点球=1 / 伤停轮数 / 被扑=1 / 直红=1）]
 // pl: [射门, 射正, 抢断, 扑救, 评分×10, 分钟, 关键传球, 拦截, 传球, 成功传球, 点球进球, 罚丢点球, 是否首发, 尝试过人, 成功过人]；lu: 出场名单 [球员, 位置]
 const compact = res => ({
@@ -386,13 +392,13 @@ function simFx(m, i) { if (m.r) return; if (m.pr) { m.r = m.pr; delete m.pr; del
 function postRound(i) { try { if (S && xEngOn(SEASON) && !(S.xlStr && S.xlStr[SEASON])) xlStrFreeze(SEASON); } catch (e) { console.error(e); } /* 本季下级联赛的实力：第一轮踢完就固定 */ try { u21Sync(); } catch (e) { console.error(e); } try { monthAwardsTick(i); } catch (e) { console.error(e); } try { youthAutoUp(i + 1); } catch (e) { console.error(e); } try { medCheck(i); } catch (e) { console.error(e); } try { if (S.bids || (S.market && Object.keys(S.market).length)) bidTick(); } catch (e) { console.error(e); } try { winterHook(); } catch (e) { console.error(e); } try { if (S.mktCfg && S.mktCfg.pilot && !PILOT) { PILOT = 1; try { pilotTick(); } finally { PILOT = 0; } } } catch (e) { console.error(e); } try { if (S.convert && Object.keys(S.convert).length) { applyConversions(); applyPosFoot(); ENGINE.clearCache(); } } catch (e) {} }
 /* 没开全自动时也要维持一线队人数：每季开踢前、冬窗后第一场前各整理一次（不到 28 人从青训提拔，超过 32 人清理冗员） */
 function sqKeep(i) { if (!S || (S.auto && S.auto.on) || CLOUD.status === 'view' || (WEB.on && !WEB.key)) return; if (i == null || i < 0) return; const ph = i >= WIN_A ? 'win' : 'start'; if (ph === 'win' && !(typeof winActive === 'function' && winActive()) && i !== WIN_A) return; const k = ph + SEASON; if (S.sqK0 === k) return; S.sqK0 = k; try { autoSquad(ph); } catch (e) { console.error(e); } }
-function playRound(i) { try { setTimeout(xsimKick, 50); } catch (e) { } try { if (xcupOn(SEASON)) { const mm = xcMinMiss(); if (mm == null || mm <= (i | 0) + 1) xcFill(SEASON, (i | 0) + 1); } } catch (e) { console.error(e); } /* 这一轮那周的杯赛：背景还没算完的当场补上 */ if (i === 0 && S && S.s00 === 1) { try { s00Open(); } catch (e) { console.error(e); } } if (i === 0) { try { if (preseasonGen()) { GROWN = 0; applyGrowth(); rebuildTransfers(); } } catch (e) { console.error(e); } try { youthReview(); } catch (e) { console.error(e); } } sqKeep(i); if (i === 0) { try { youthAutoUp(0); } catch (e) { console.error(e); } } try { tierCal(false, i); } catch (e) { console.error(e); } try { cupFreeze(); } catch (e) { } ensureTactics(); DIRTY.add(i); MOD_VER++; S.fx[i].forEach(m => simFx(m, i)); postRound(i); }
+function playRound(i) { try { setTimeout(xsimKick, 50); } catch (e) { } try { if (xcupOn(SEASON)) { const mm = xcMinMiss(); if (mm == null || mm <= (i | 0) + 1) xcFill(SEASON, (i | 0) + 1); } } catch (e) { console.error(e); } /* 这一轮那周的杯赛：背景还没算完的当场补上 */ if (i === 0 && S && S.s00 === 1) { try { s00Open(); } catch (e) { console.error(e); } } if (i === 0) { try { if (preseasonGen()) { GROWN = 0; applyGrowth(); rebuildTransfers(); } } catch (e) { console.error(e); } try { youthReview(); } catch (e) { console.error(e); } } sqKeep(i); if (i === 0) { try { youthAutoUp(0); capEnsure(); } catch (e) { console.error(e); } } try { tierCal(false, i); } catch (e) { console.error(e); } try { gkEnsure(i); } catch (e) { console.error(e); } try { cupFreeze(); } catch (e) { } ensureTactics(); DIRTY.add(i); MOD_VER++; S.fx[i].forEach(m => simFx(m, i)); postRound(i); }
 /* 全自动模式：一轮的比赛不再同时出结果，而是按开球时间一场接一场踢。到点时先把整轮的赛果算好放在 m.pr（不计入积分榜），
    每场按自己的开球时间直播，终场后才写进 m.r。赛果用固定种子算，同一份进度在哪台设备上算都一样。 */
 const LIVE_DU = 5.5 * 60e3; /* 直播一场约 5.5 分钟：画面速度跟回放的默认速度差不多 */
 function koSlots(i, Rr) { const n = Rr.length, h = k => ghash('kos|' + SEASON + '|' + saltOf(SEASON) + '|' + i + '|' + k), nk = n >= 8 ? (h('n') < 0.5 ? 3 : 4) : Math.max(1, Math.min(n, 2)), out = new Array(n).fill(-1);
   Rr.forEach((m, j) => { out[j] = Math.min(nk - 1, Math.floor(j * nk / n)); }); return out; } /* 按赛程上的排序分时段：排在前面的先开踢，同一时段的几场同时进行 */
-function autoPend(i, T) { try { tierCal(false, i); } catch (e) { console.error(e); } try { cupFreeze(); } catch (e) { } const Rr = S.fx[i], C = AUTO_C(), n = Rr.length || 1, sd0 = Math.floor(ghash('ko|' + SEASON + '|' + saltOf(SEASON) + '|' + i) * 2147480000) + 1;
+function autoPend(i, T) { try { tierCal(false, i); } catch (e) { console.error(e); } try { gkEnsure(i); } catch (e) { console.error(e); } try { cupFreeze(); } catch (e) { } const Rr = S.fx[i], C = AUTO_C(), n = Rr.length || 1, sd0 = Math.floor(ghash('ko|' + SEASON + '|' + saltOf(SEASON) + '|' + i) * 2147480000) + 1;
   /* 开球时段：每轮分 3–4 个时段，同一时段的几场同时开踢（像真实联赛的周末赛程）；德比单独占一个时段当焦点战 */
   const off = cupOff(), KS = koSlots(i, Rr), nk = Math.max(...KS) + 1, slot = (C.R - off) * 0.9 / nk, du = Math.max(5e3, Math.min(slot * 0.9, LIVE_DU)); /* 每轮先踢杯赛（这一轮开始时），杯赛踢完才开始联赛：同一队不会同时踢两场 */
   ensureTactics(); Rr.forEach((m, j) => { if (m.r || m.pr) return; ENGINE.withSeed(sd0 + j * 7919, () => { m.c = ENGINE.randomConditions(); try { m.fm = [matchForm(m.h, m.a), matchForm(m.a, m.h)]; } catch (e) {} m.pr = compact(ENGINE.simulate(m.h, m.a, { ...m.c, ctx: ctxPair(m, i) })); }); m.ko = Math.round(T + off + KS[j] * slot); m.du = Math.round(du); });
@@ -746,7 +752,7 @@ function capRegion(t, s) { if (s == null || typeof TD === 'undefined' || !TD[t])
   if (tid(t).asia) return { set: EAST_ASIA, lab: '东亚', inv: '东亚资本老板' }; if (t === '龙王宫殿') return { set: NA_NATS, lab: '北美', inv: LW_INV }; return null; }
 const STYLE_NATS = { nord: ['丹麦', '瑞典', '挪威', '荷兰', '比利时', '克罗地亚', '塞尔维亚', '波兰'], en: ['英格兰', '英格兰', '苏格兰', '美国'], es: ['西班牙', '西班牙', '阿根廷', '乌拉圭', '哥伦比亚'], de: ['德国', '德国', '奥地利', '瑞士'], it: ['意大利', '意大利', '意大利', '克罗地亚'], fr: ['法国', '法国', '比利时', '塞内加尔', '科特迪瓦'], kr: ['韩国', '韩国', '日本'], cn: ['中国', '中国', '中国', '中国', '巴西'], sa: ['沙特阿拉伯', '沙特阿拉伯', '沙特阿拉伯', '沙特阿拉伯', '沙特阿拉伯', '巴西', '葡萄牙', '阿根廷'], qa: ['卡塔尔', '卡塔尔', '卡塔尔', '卡塔尔', '巴西', '西班牙'], ae: ['阿联酋', '阿联酋', '阿联酋', '阿联酋', '巴西', '阿根廷'], ir: ['伊朗', '伊朗', '伊朗', '伊朗', '伊朗', '伊拉克'], iq: ['伊拉克', '伊拉克', '伊拉克', '伊拉克', '约旦'], jo: ['约旦', '约旦', '约旦', '约旦', '伊拉克'] };
 // 名字只用一个词（不加名·姓）；两段式用完后用三段式，再不够就允许和别队重名（同队不重名）
-var DUP_FIX = {"凯斯斯坦": "凯斯坦", "巴巴莱": "巴莱", "韦伯伯格": "韦伯格", "奥尔尔贝克": "奥尔贝克", "沃尔尔": "沃尔", "德尔加加": "德尔加", "拉尔尔斯塔德": "拉尔斯塔德", "奥尔特特斯": "奥尔特斯", "加利利": "加利", "米尔尔": "米尔", "巴巴乌": "巴乌", "安德德斯塔德": "安德斯塔德", "马丁内内斯": "马丁内兹", "巴巴耶": "巴耶", "霍尔尔": "霍尔", "巴巴尔": "巴尔", "巴巴巴": "巴克斯"}; /* 历史资料里改掉叠字的名字：旧存档的球员修改记录里还是旧名，载入时换成新名 */
+var DUP_FIX = {"凯斯斯坦": "凯斯坦", "巴巴莱": "巴莱", "韦伯伯格": "韦伯格", "奥尔尔贝克": "奥尔贝克", "沃尔尔": "沃尔", "德尔加加": "德尔加", "拉尔尔斯塔德": "拉尔斯塔德", "奥尔特特斯": "奥尔特斯", "加利利": "加利", "米尔尔": "米尔", "安德德斯塔德": "安德斯塔德", "马丁内内斯": "马丁内兹", "巴巴耶": "巴耶", "霍尔尔": "霍尔", "巴巴尔": "巴尔", "巴巴巴": "巴克斯"}; /* 历史资料里改掉叠字的名字：旧存档的球员修改记录里还是旧名，载入时换成新名 */
 /* 名字里不要叠字（奥尔尔贝克、巴巴巴这类）：拼出来后把相邻重复的字合并 */
 function ddName(n) { n = String(n); let dup = false; for (let i = 1; i < n.length; i++) if (n.charCodeAt(i) === n.charCodeAt(i - 1)) { dup = true; break; } if (!dup) return n; /* 快速检查：没有叠字直接返回 */ const m = n.replace(/(.)\1+/g, '$1'); return m.replace(/·/g, '').length >= 2 ? m : m + '诺'; }
 const hasDup = n => /(.)\1/.test(String(n).replace(/·/g, ''));
@@ -910,7 +916,7 @@ function kidWhere0(k, s) { if (!k) return { at: 'none', team: null }; /* 不是�
   }
   if (st.at === 'loan' && s > st.until) { lb += st.until - st.s + 1; st = { at: 'first', team: st.parent }; }
   else if (st.at === 'loan') lb += s - st.s;
-  { const C = kidCut(k); if (C && s >= C.s && !kidEvents(k.id).some(e => e.s <= C.s && e.act !== 'extend')) { st = { at: 'gone', team: null, rel: 1, cut: C }; } } /* 成材率：少年梯队逐级评估、U18 结束后的去留 */
+  { const C = kidCut(k); if (C && s >= C.s && !kidEvents(k.id).some(e => (e.s <= C.s || S.tov === 1) && e.act !== 'extend')) { st = { at: 'gone', team: null, rel: 1, cut: C }; } } /* 成材率：少年梯队逐级评估、U18 结束后的去留 */
   if (st.at === 'acad' && kAge(k, s) > 20 && k.scr && s <= SCR_END) { } /* 剧本球员：照剧本出道 */
   else if (st.at === 'acad' && kAge(k, s) > 20) st = keepUid('K|' + k.id) ? { at: 'first', team: k.team } : { at: 'gone', team: null }; /* 锁定留队的：21 岁还没提拔就直接升上一线队，不放走 */
   st.lb = Math.min(3, lb); return st;
@@ -2025,7 +2031,7 @@ function applyPLNames() {
   try { Object.entries(EXT_RN).forEach(([uid, r]) => { const pid = UIDPID[uid]; if (pid != null && pid >= HIST_NS && HIST.players[pid] && HIST.players[pid][0] === r.from) HIST.players[pid][0] = r.to; });
     /* 已经离开（退役/不在名单上）的外赛区球员：名字跟威超历史球员撞了也改掉 */
     for (let i = HIST_NS; i < HIST.players.length; i++) { const P = HIST.players[i], u = PID_UID[i]; if (P && u) P[0] = xNm(u, P[0], P[2]); } } catch (e) { }
-  Object.entries(edAll()).forEach(([uid, e]) => { const pid = UIDPID[uid] ?? (uid.startsWith('H|') ? +uid.slice(2) : null); if (pid != null && HIST.players[pid]) { const P = HIST.players[pid]; if (e.orig == null) e.orig = P[0]; P[0] = (!e.name || e.name === e.orig) ? (DUP_FIX[e.orig] || e.name || e.orig) : e.name;
+  Object.entries(edAll()).forEach(([uid, e]) => { const pid = UIDPID[uid] ?? (uid.startsWith('H|') ? +uid.slice(2) : null); if (pid != null && HIST.players[pid] && !scrEdMoved(uid, e)) { /* 资料已经让给剧本球员的人不改名（以前会把铁卫奖、金手套写成剧本球员的名字） */ const P = HIST.players[pid]; if (e.orig == null) e.orig = P[0]; P[0] = (!e.name || e.name === e.orig) ? (DUP_FIX[e.orig] || e.name || e.orig) : e.name;
     if (e.origPos == null) e.origPos = P[1]; if (e.origNat == null) e.origNat = P[2]; P[1] = (e.ret && e.pos) || e.origPos; P[2] = (e.ret && e.nat) || e.origNat; } });
   /* 剧本存档：剧本球员占用的编号以剧本名字为准。旧资料里同编号的另一个人（例如龙王宫殿原本的「杰米」后来被改名）留下的改名，不能把剧本球员的数据记到别人名下 */
   try { if (nm4()) { const E = edAll(); SCRIPT.P.forEach(p => { if (p.pid == null || !HIST.players[p.pid]) return; const e = E['K|X|' + p.n], nm = e && e.name && e.name !== e.orig && !(SCR_ED_N || (SCR_ED_N = new Set(SCRIPT.P.map(q => q.n)))).has(e.name) ? e.name : p.n; HIST.players[p.pid][0] = nm; const kp = (SCRIPT.kpos || {})[p.n]; if (kp && !(e && e.ret && e.pos)) HIST.players[p.pid][1] = kp.split('/')[0]; }); } } catch (e) { }
@@ -3320,7 +3326,7 @@ function maybeEndSeason(force) {
   for (let i = 0; i < 38; i++) DIRTY.add(i);
   if (M) { M.fx = null; M.stored = false; } ovRound = null; cupSeason = null; tblSeason = 'live'; SM.season = 'live'; trSeason = SEASON;
   try { if (!String(S.tcal || '').startsWith(String(SEASON)) && CLOUD.status !== 'view' && !(WEB.on && !WEB.key)) tierCal(false, 0); } catch (e) { console.error(e); } /* 2026-12-16：新赛季的强弱校准在换季当下就做（跟重新打开网页时同一个时间点），不然「连着玩」和「重开网页」校准时机不同，球员能力会差一两分 */
-  try { gkEnsure(); } catch (e) { console.error(e); }
+  try { scrDealFix(); gkEnsure(); capEnsure(); } catch (e) { console.error(e); }
   save();
   if (!QUIET_END) setTimeout(() => seasonEndDialog(A), 60);
   return true;
@@ -4977,7 +4983,10 @@ function pois(l, rnd) { const L = Math.exp(-l); let k = 0, p = 1; do { k++; p *=
    威丙、业余单循环，前 8 名打季后赛（单场淘汰），4 强升级。 */
 /* ---------- 下级球队升上威超：自动生成完整的一线队名单（S.gen：{ 队名: { s0: 升上来的赛季, str: 当时的实力值 } }） ----------
    名单走跟青训球员同一套机制（ACAD + 「s0 提拔进一线队」）：会成长、会老、会被买卖、30 岁后下滑、35 岁左右退役。之后它就跟原本的球队一样有阵容、青训、U21、转会 */
-function genKids(t) { const G = S.gen[t], rnd = seeded('gen|' + t + '|' + G.s0), out = []; let i = 0;
+/* 生成过一次就存进进度（G.k）：以前每次打开网页都重算，抽名字的次数一变，后面的国籍、年龄、位置会整串跟着变（2026-12-23） */
+function genKids(t) { const GEN_F = ['name', 'nat', 'pos', 'line', 'born', 'pot', 'height', 'weight', 'prof'], G = S.gen[t]; if (G.k && G.k.length) return G.k.map((r, i) => { const o = { id: 'G|' + t + '|' + i, gen: 1, genS: G.s0, team: t, bt: 0, ba: 0, loss: 0, bg: 0, bga: 0, status: 'first' }; GEN_F.forEach((f, j) => o[f] = f === 'prof' ? { ...r[j] } : r[j]); YOUTH_USED.add(o.name); return o; });
+  const L = genKids0(t); G.k = L.map(k => GEN_F.map(f => f === 'prof' ? { ...k.prof } : k[f])); return L; }
+function genKids0(t) { const G = S.gen[t], rnd = seeded('gen|' + t + '|' + G.s0), out = []; let i = 0;
   GEN_PLAN.forEach(([line, n, st]) => { for (let j = 0; j < n; j++, i++) { const age = st > j ? 23 + Math.floor(rnd() * 9) : 18 + Math.floor(rnd() * 15), tgt = st > j ? G.str + 1 + rnd() * 3 : G.str - 3 - rnd() * 8;
     const pot = Math.round(Math.min(92, tgt + Math.max(0, 22 - age) * 2.6 + (age <= 21 ? rnd() * 4 : 0))), pos = ACAD_POS[line][Math.floor(rnd() * ACAD_POS[line].length)], { name, nat } = youthName(t, rnd); YOUTH_USED.add(name);
     const prof = {}; Object.keys(ATTR_TPL[line]).forEach(a => prof[a] = Math.round((rnd() - 0.5) * 14));
@@ -6311,10 +6320,12 @@ function slimNom(p) { const o = {}; NOM_KEEP.forEach(k => { if (p[k] !== undefin
    差距明显的照样让他拿，不会落到成绩不服众的人手上。内定的奖项不动；金靴、助攻王、金手套看数据，也不动 */
 function awRun(s, p, get) { let n = 0; for (let y = s - 1; y >= 1; y--) { let A = null; try { A = awardsOf(y); } catch (e) { } const w = A && get(A); if (!w || w.name !== p.name) break; n++; } return n; } /* 用姓名认人（姓名不重复）：自动生成的球员重开网页后编号会变 */
 function awRotate(s, R, B0, W0) { const FX = (fixOf(s) || {}).aw || {};
+  /* MVP、铁卫奖的得票率会把一点点分差放得很大（差 5 分就变成 88% 对 12%），所以看换算回来的分差：连拿两届差 3 分以内、三届 4.5 分、四届以上 6 分（满分大约 90） */
+  const due2 = (L, get, T) => { if (!L || L.length < 2 || !(L[0].pct > 0) || !(L[1].pct > 0)) return false; const n = awRun(s, L[0], get), gap = T * Math.log(L[0].pct / L[1].pct); return n >= 2 && gap <= (n >= 4 ? 6 : n === 3 ? 4.5 : 3) && awRun(s, L[1], get) < 2; };
   const due = (L, get) => { if (!L || L.length < 2 || !(L[0].pct > 0)) return false; const n = awRun(s, L[0], get), q = L[1].pct / L[0].pct; return (n >= 3 ? q >= 0.55 : n === 2 ? q >= 0.75 : false) && awRun(s, L[1], get) < 2; };
   const swap = L => { const M = L.slice(), a = M[0], b = M[1]; M[0] = { ...b, pct: a.pct, _rot: 1 }; M[1] = { ...a, pct: b.pct }; return M; };
-  if (!FX.mvp && due(R.mvpVotes, A => A.mvp)) { R.mvpVotes = swap(R.mvpVotes); R.mvp = R.mvpVotes[0]; }
-  if (!FX.def && due(R.defVotes, A => A.def)) { R.defVotes = swap(R.defVotes); R.def = R.defVotes[0]; }
+  if (!FX.mvp && due2(R.mvpVotes, A => A.mvp, 3)) { R.mvpVotes = swap(R.mvpVotes); R.mvp = R.mvpVotes[0]; }
+  if (!FX.def && due2(R.defVotes, A => A.def, 2.5)) { R.defVotes = swap(R.defVotes); R.def = R.defVotes[0]; }
   /* 金球奖、世界足球先生有逐国投票明细：把第二名的评分抬到第一再重投一次，明细才对得上 */
   const lift = (L, k, second) => { const M = L.map(p => ({ ...p })), i = M.findIndex(p => akey(p) === akey(second)); if (i <= 0) return null; const [w] = M.splice(i, 1); w[k] = Math.max(...M.map(p => p[k] || 0)) + 0.5; return [w].concat(M); };
   let b = null, w = null; if (!FX.ballon && due(R.ballonVotes, A => A.ballon && A.ballon[0])) b = lift(B0, '_sc', R.ballonVotes[1]); if (!FX.world && due(R.worldVotes, A => A.world)) w = lift(W0, '_w', R.worldVotes[1]);
@@ -6659,9 +6670,9 @@ const AWARD_RULES = [
   ['世界足球先生', '威超球员和外赛区球员放在一起比。候选：各联赛出场 ≥ 20 场的球员（外赛区按联赛实力打折）。计分：全赛季个人数据和场均评分（联赛 + 杯赛 / 洲际赛）为主，加上个人荣誉（MVP、金靴、助攻王）和团队荣誉；团队荣誉同样按冠军含金量计分，但分量是金球奖的六成。比金球奖更看个人表现和进球助攻，位置换算补得比金球奖少，所以仍以攻击手为主。候选名单 12 人，每队最多 3 人。投票（同现实规则）：各国国家队主教练、各国国家队队长、各国 1 位记者、球迷四组，各占 25%；每人选 3 人，依次给 5、3、1 分，队长不能投自己。每组按得分换算成占比，四组平均就是得票率。'],
   ['各杯赛 MVP（世联赛、全联冠、世俱杯、全联杯、全协联、亚联冠、威联赛杯、社区杯、超级杯）', '只看该项赛事本身。候选：冠军队和亚军队在这项赛事里出场的球员（亚军队打八折）。计分：这项赛事的进球 ×2、助攻 ×1.3、全场最佳次数、场均评分（高于 7 分加、低于扣，按出场数放大）、门将/后卫的零封。冠亚军里有外赛区球队时，外赛区球员只有进球和助攻的数据，这时双方都只比进球和助攻，保持公平。'],
   ['铁卫奖', '威超最佳后卫，只看联赛：零封、抢断、拦截、场均评分，进球助攻少量加分，冠军队小幅加分。'],
-  ['连续得奖', '金球奖、世界足球先生、威超 MVP、铁卫奖：已经连拿两届的人，第二名得票率到他的 75% 就由第二名拿；连拿三届以上，到 55% 就换人。差距明显时照样由他拿。金靴、助攻王、金手套只看数据，不受影响。'],
+  ['连续得奖', '金球奖、世界足球先生：已经连拿两届的人，第二名得票率到他的 75% 就由第二名拿；连拿三届以上，到 55% 就换人。威超 MVP、铁卫奖看评选分数：连拿两届时差 3 分以内、三届 4.5 分以内、四届以上 6 分以内就换人（满分大约 90）。差距明显时照样由他拿。金靴、助攻王、金手套只看数据，不受影响。'],
   ['金靴 / 助攻王 / 金手套', '威超联赛进球最多 / 助攻最多 / 零封最多的球员（同数时出场少者优先；金手套同零封看评分）。'],
-  ['金童奖', '21 岁或以下、代表一线队在威超联赛首发至少 20 场的球员中，联赛表现最好的一位。'],
+  ['金童奖', '21 岁或以下、代表一线队在顶级联赛出场至少 25 场的球员中，表现最好的一位；威超和外赛区一起选（外赛区按联赛实力打折）。门将要特别突出才会入选；已经拿了当季金球奖的人不重复拿，一人一生只能拿一次。'],
   ['年度最佳阵容', '威超和外赛区各顶级联赛的球员一起选（外赛区至少踢满联赛一半场次，威超 20 场），阵型：1 门将、2 中卫、左右边后卫各 1、3 中场、3 前锋。入选分 = 当季能力 + 表现分：表现分看他在自己联赛同位置球员里有多突出（场均评分、进球、助攻、全场最佳、零封），最多约 +8、最少 −4。能力是全联盟同一把尺，所以要够强又踢得好。'],
 ];
 const awardRulesHTML = () => `<details style="margin-top:4px"><summary class="note" style="cursor:pointer">各奖项的评选标准</summary><div class="rank-list" style="margin-top:8px">${AWARD_RULES.map(([k, v]) => `<div class="rk" style="grid-template-columns:150px minmax(0,1fr);align-items:start"><b style="font-size:13px">${k}</b><span class="muted" style="font-size:12.5px;line-height:1.6">${v}</span></div>`).join('')}</div></details>`;
@@ -8857,10 +8868,27 @@ const fireN = (t, k, s, ri) => ((S && S.sfire && S.sfire[t]) || []).filter(x => 
 /* ---------- 青训球员实力已经够首发：不等窗口，马上提拔到一线队 ----------
    16 岁以上、能力达到一线队第 11 好的球员（首发水平），每轮检查一次；你已经替他安排了租借或转会的不动；原本排在之后才提拔的（包括旧资料球员按原出道赛季的安排）提前到现在。一线队满 32 人也照样提拔，多出来的人季末会清。 */
 /* 一线队不到 2 名门将：马上从自家青训提拔最强的一位（2026-12-23，每季开始、每轮检查一次，只数人头，不花时间） */
-function gkEnsure() { if (!S || !S.fx || !tovOn(SEASON) || (nm4() && SEASON <= SCR_END)) return 0; let n = 0;
-  Object.keys(TD).forEach(t => { let c = (PDB[t] || []).filter(p => ENGINE.LINE(p.pos) === 'GK').length; if (c >= 2 || !(PDB[t] || []).length) return;
-    const K = (ACAD[t] || []).filter(k => ENGINE.LINE(k.pos) === 'GK' && !k.lock && !k.scr && kidWhere(k, SEASON).at === 'acad' && !kidRetired(k, SEASON) && kidEvents(k.id).every(e => e.s < SEASON || e.act === 'promote')).map(k => ({ k, a: kAge(k, SEASON), r: kidRating(k, SEASON) })).sort((x, y) => (y.a >= 15) - (x.a >= 15) || y.r - x.r);
-    while (c < 2 && K.length) { const { k, a, r } = K.shift(); (S.acadDec = S.acadDec || {})[k.id] = (S.acadDec[k.id] || []).concat([{ s: SEASON, act: 'promote', to: null, fee: 0, auto: 1 }]); (S.yup = S.yup || []).push({ s: SEASON, ri: Math.max(0, playedRounds()), t, name: k.name, pos: k.pos, age: a, r, bar: 0, gk: 1 }); c++; n++; } });
+/* 剧本时期的旧资料球员照剧本走：夏窗记录写着成交、开季后人不在买方的，改成未成交（2026-12-23，不留假成交） */
+function scrDealFix() { if (!S || !nm4() || SEASON < 2 || SEASON > SCR_END || !tovOn(SEASON)) return 0; const MK = (S.market || {})[SEASON - 1]; if (!MK) return 0; const at = {}; Object.entries(PDB).forEach(([t, L]) => L.forEach(p => { if (p.uid) at[p.uid] = t; }));
+  const docOut = o => { const k = ACAD_ID[String(o.uid).slice(2)]; try { return !!(k && kidWhere(k, SEASON).doc); } catch (e) { return false; } }; /* S16、S17 剧本名单上没有的青训球员：买进来也不会留在队里 */
+  const bad = (MK.offers || []).filter(o => o.st === 'a' && !o.sched && !o.loan && !o.late && (/^K\|/.test(String(o.uid || '')) ? docOut(o) : !/^X\|/.test(String(o.uid || ''))) && (TD[o.to] ? at[o.uid] !== o.to : TD[at[o.uid]])); if (!bad.length) return 0;
+  bad.forEach(o => { o.st = 'r'; (o.log = o.log || []).push('剧本时期：旧资料球员照剧本，不能转会'); });
+  ['ov', 'done'].forEach(f => { if (MK[f]) MK[f] = MK[f].filter(d => !bad.some(o => (d.pid != null ? d.pid === o.pid : d.name === o.name) && d.from === o.from && (d.to || o.to) === o.to)); });
+  try { rebuildTransfers(); } catch (e) { } FIN_C = null; return bad.length; }
+/* 新赛季开始时一线队超过 32 人：21 岁以下、不在首发的青训球员先下放 U21（剧本时期历史名单加剧本球员常常超员） */
+function capEnsure() { if (!S || !tovOn(SEASON)) return 0; let n = 0;
+  Object.keys(TD).forEach(t => { const L = PDB[t] || []; let ex = L.length - SQUAD_MAX;
+    if (L.length && L.length < 22) { /* 不到 22 人：从自家青训补上来 */ (ACAD[t] || []).filter(k => !k.lock && !k.scr && kidWhere(k, SEASON).at === 'acad' && !kidRetired(k, SEASON) && kAge(k, SEASON) >= 16 && ENGINE.LINE(k.pos) !== 'GK' && kidEvents(k.id).every(e => e.s < SEASON || e.act === 'promote')).map(k => ({ k, r: kidRating(k, SEASON) })).sort((a, b) => b.r - a.r).slice(0, 22 - L.length).forEach(({ k }) => { (S.acadDec = S.acadDec || {})[k.id] = (S.acadDec[k.id] || []).concat([{ s: SEASON, act: 'promote', to: null, fee: 0, auto: 1 }]); n++; }); return; }
+    if (ex <= 0) return; let xi = new Set(); try { xi = new Set(ENGINE.lineup(t).xi.map(x => x.name)); } catch (e) { }
+    L.filter(p => p.uid && (p.age || 99) <= 21 && !xi.has(p.name) && !p.loanFrom && !scrLockedUid(p.uid) && !(nm4() && SEASON <= SCR_END && String(p.uid).startsWith('K|X|')) && !keepUid(p.uid) && !freshIn(p, t) && !gkLast(t, p)).sort((a, b) => a.rating - b.rating).slice(0, ex).forEach(p => { (S.demoted = S.demoted || {})[roleKey(p)] = { t, s: SEASON, name: p.name, auto: 1 }; n++; }); });
+  if (n) { GROWN = 0; applyGrowth(); try { ENGINE.clearCache(); } catch (e) { } TAC_KEY = null; } return n; }
+function gkEnsure(ri) { if (!S || !S.fx || !tovOn(SEASON)) return 0; let n = 0; const TAKEN = new Set(); /* 剧本时期也适用；给了轮次时，也看两名门将会不会同时伤停 */
+  Object.keys(TD).forEach(t => { const G = (PDB[t] || []).filter(p => ENGINE.LINE(p.pos) === 'GK'); let c = G.length; if (!(PDB[t] || []).length || c > 3) return; if (c >= 2 && ri > 0 && S.teams.includes(t)) { let o = {}; try { o = teamCtx(t, ri).out; } catch (e) { } if (G.every(p => o[p.name])) c = 1; } if (c >= 2) return;
+    const pool = x => (ACAD[x] || []).filter(k => ENGINE.LINE(k.pos) === 'GK' && kAge(k, SEASON) >= 15 && !TAKEN.has(k.id) && !k.lock && !k.scr && kidWhere(k, SEASON).at === 'acad' && !kidRetired(k, SEASON) && kidEvents(k.id).every(e => e.s < SEASON || e.act === 'promote')).map(k => ({ k, a: kAge(k, SEASON), r: kidRating(k, SEASON) })).sort((x, y) => y.r - x.r); const K = pool(t);
+    while (c < 2 && K.length) { const { k, a, r } = K.shift(); TAKEN.add(k.id); (S.acadDec = S.acadDec || {})[k.id] = (S.acadDec[k.id] || []).concat([{ s: SEASON, act: 'promote', to: null, fee: 0, auto: 1 }]); (S.yup = S.yup || []).push({ s: SEASON, ri: Math.max(0, playedRounds()), t, name: k.name, pos: k.pos, age: a, r, bar: 0, gk: 1 }); c++; n++; }
+    /* 自家没有 15 岁以上的青训门将：从门将最多的其他球队青训签一位 17 岁以上的 */
+    while (c < 2) { const O = Object.keys(TD).filter(x => x !== t && !isRival(x, t)).map(x => [x, pool(x).filter(y => y.a >= 17)]).filter(x => x[1].length).sort((x, y) => y[1].length - x[1].length || y[1][0].r - x[1][0].r)[0]; if (!O) break; const { k } = O[1][Math.min(1, O[1].length - 1)]; TAKEN.add(k.id);
+      (S.acadDec = S.acadDec || {})[k.id] = (S.acadDec[k.id] || []).filter(e => e.s < SEASON).concat([{ s: SEASON, act: 'sell', to: t, fee: 1 }]); c++; n++; } });
   if (n) { GROWN = 0; applyGrowth(); try { ENGINE.clearCache(); } catch (e) { } TAC_KEY = null; } return n; }
 function youthAutoUp(ri) { if (!S || !S.fx) return; try { gkEnsure(); } catch (e) { console.error(e); } let n = 0; const win = mktActive() && !mktLate(), eff = win ? SEASON + 1 : SEASON;
   Object.keys(TD).forEach(t => { const top = (PDB[t] || []).map(q => q.rating).sort((a, b) => b - a); if (top.length < 11) return; const bar = top[10];
@@ -11052,7 +11080,7 @@ function turnover(MK, s) { const ns = s + 1; if (!tovOn(s) || MK.tov || s < SCR_
     const C = (ACAD[t] || []).filter(k => !k.scr && !k.lock && kAge(k, ns) >= 18 && kidWhere(k, ns).at === 'acad' && !kidRetired(k, ns)).map(k => { const r = kidRating(k, ns), pt = kidPot(k, ns); return { k, r, pt, v: r + Math.max(0, pt - r) * 0.45 + (kAge(k, ns) >= 20 ? 1.5 : 0) }; }).filter(x => x.r >= ref - 16 && x.pt >= ref - 4).sort((a, b) => b.v - a.v);
     C.slice(0, want).forEach(({ k, r }) => { (S.acadDec = S.acadDec || {})[k.id] = (S.acadDec[k.id] || []).concat([{ s: ns, act: 'promote', to: null, fee: 0, auto: 1 }]); size++; LOG.up.push([k.name, t, kAge(k, ns), r]); }); }); }
 function mktAutoTrim() { const MK = mktGet(); MK.rel = MK.rel || {}; overCap().forEach(([t, n]) => { const busy = new Set(MK.offers.filter(o => o.st === 'a' || o.st === 'p').map(o => o.uid)); const ns = MS() + 1; /* 人数超过上限：连下季要升上来的青训小将一起比，能力最低的先走（以前只从现有名单里砍，剧本结束那季青训小将一次全升上来，把一线队老将几乎全解约了） */
-    const kids = []; try { kidIdsAll().forEach(id => { const k = ACAD_ID[id]; if (!k || k.scr || keepUid('K|' + id)) return; const a = kidWhere(k, MS()), b = kidWhere(k, ns); if (!(b && (b.at === 'first' || b.at === 'loan') && b.team === t)) return; if (a && a.at === 'first' && a.team === t) return; if ((PDB[t] || []).some(p => p.acad === id)) return; kids.push({ acad: id, uid: 'K|' + id, name: k.name, rating: kidRating(k, ns), age: kAge(k, ns), kid: 1 }); }); } catch (e) { console.error(e); }
+    const kids = []; try { kidIdsAll().forEach(id => { const k = ACAD_ID[id]; if (!k || k.scr || keepUid('K|' + id)) return; if (tovOn(ns) && (busy.has('K|' + id) || kidEvents(id).some(e => e.s === ns && e.act === 'sell'))) return; /* 这个夏天刚买来的人不解约（以前花大钱买来又马上放走） */ const a = kidWhere(k, MS()), b = kidWhere(k, ns); if (!(b && (b.at === 'first' || b.at === 'loan') && b.team === t)) return; if (a && a.at === 'first' && a.team === t) return; if ((PDB[t] || []).some(p => p.acad === id)) return; kids.push({ acad: id, uid: 'K|' + id, name: k.name, rating: kidRating(k, ns), age: kAge(k, ns), kid: 1 }); }); } catch (e) { console.error(e); }
     const L = (PDB[t] || []).filter(p => !busy.has(p.uid) && !MK.rel[p.uid] && !keepUid(p.uid)).concat(kids).filter(p => !tovOn(ns) || p.kid || !gkLast(t, p)).sort((a, b) => trimVal(a, ns) - trimVal(b, ns) || (b.age || 0) - (a.age || 0)); for (let k = 0; k < n - SQUAD_MAX && k < L.length; k++) { if (L[k].kid) { relKid(L[k], ns); continue; } MK.rel[L[k].uid] = { from: t, name: L[k].name, auto: 1 }; relKid(L[k], ns); } }); }
 // 进入下一季时：还没处理的报价由卖方俱乐部按常规决定（报价不低于身价就接受最高的一份）
 function mktFinalize(s) {
@@ -12480,10 +12508,12 @@ const nextDue = () => { const C = AUTO_C(); if (!C.on || !C.an) return false; co
 /* 全自动：一线队名单整理。开季和冬窗各一次（夏窗时先挂牌 / 解约冗员）：
    不到 28 人 → 按能力、潜力、位置缺口和打法适配从青训提拔；超过 32 人 → 从非首发里挑不适配阵型、士气低（尤其不满上场时间）、实力弱的，
    有身价的挂牌出售（只有夏窗能挂牌），其余解约。首发、非卖品、年轻高潜力的不动，门将至少留 3 人。 */
+/* 这一季刚签来的人不清（以前有人花大钱买来，开季整理名单时马上解约） */
+const freshIn = (p, t) => tovOn(SEASON) && [SEASON - 1, SEASON, 'w' + SEASON].some(k => { const M = (S.market || {})[k]; return !!M && ((M.offers || []).some(o => o.st === 'a' && o.uid === p.uid && o.to === t) || (M.free || []).some(f => f.uid === p.uid && f.to === t)); });
 function sqCutList(t, n) {
   const L = PDB[t] || [], xi = new Set((TD[t].roster || []).map(r => r.name)), F = FORMS[xiFormNow(t)], slots = F ? F.slots : (TD[t].roster || []).map(r => r.pos);
   const top = L.map(q => q.rating).sort((a, b) => b - a), ref = top[Math.min(15, top.length - 1)] || 70, gk = L.filter(q => q.pos === 'GK').length;
-  const C = L.filter(p => !xi.has(p.name) && !nfsOf(t, p) && !scrLockedUid(p.uid) && !(p.pos === 'GK' && gk <= 3)).map(p => { let m = null; try { m = playerMorale(p, t); } catch (e) { }
+  const C = L.filter(p => !xi.has(p.name) && !freshIn(p, t) && !nfsOf(t, p) && !scrLockedUid(p.uid) && !(p.pos === 'GK' && gk <= 3)).map(p => { let m = null; try { m = playerMorale(p, t); } catch (e) { }
     const fit = Math.min(...slots.map(sl => ENGINE.fitCost(sl, p))), mv = m ? m.v : 60, pt = !!(m && m.R.some(([d, x]) => d < 0 && /首发|主力|机会|板凳/.test(x)));
     let pot = p.rating; try { pot = potentialOf(p); } catch (e) { }
     const sc = (60 - mv) * 0.06 + (pt ? 1.2 : 0) + (fit >= 10 ? 2.5 : fit >= 4 ? 1 : 0) + (ref - p.rating) * 0.22 + ((p.age || 25) >= 32 ? 0.8 : 0) - ((p.age || 25) <= 21 && pot >= p.rating + 6 ? 2.5 : 0);
@@ -12494,7 +12524,7 @@ function sqCutList(t, n) {
 /* 人数在上限以内也会被清的人：多余的门将（超过 3 个时清能力最低的替补门将），以及 22 岁以上、能力比队内第 16 好的球员低 10 以上、潜力也没比现在高的球员。首发、非卖品、剧本锁定的不动 */
 function sqDeadWeight(t) {
   const L = PDB[t] || [], xi = new Set((TD[t].roster || []).map(r => r.name)), top = L.map(q => q.rating).sort((a, b) => b - a), ref = top[Math.min(15, top.length - 1)] || 70;
-  const ok = p => !xi.has(p.name) && !nfsOf(t, p) && !scrLockedUid(p.uid), out = [], gks = L.filter(p => p.pos === 'GK').sort((a, b) => a.rating - b.rating);
+  const ok = p => !xi.has(p.name) && !freshIn(p, t) && !nfsOf(t, p) && !scrLockedUid(p.uid), out = [], gks = L.filter(p => p.pos === 'GK').sort((a, b) => a.rating - b.rating);
   if (gks.length > 3) gks.filter(p => { if (!ok(p)) return false; let pot = p.rating; try { pot = potentialOf(p); } catch (e) { } return !((p.age || 25) <= 22 && pot >= p.rating + 5); }).sort((x, y) => (x.rating - ((x.age || 25) >= 32 ? 4 : 0)) - (y.rating - ((y.age || 25) >= 32 ? 4 : 0))).slice(0, gks.length - 3).forEach(p => out.push({ p, why: `队里有 ${gks.length} 个门将，最多留 3 个` }));
   L.filter(p => ok(p) && p.pos !== 'GK' && (p.age || 25) >= 22 && p.rating <= ref - 10).sort((a, b) => a.rating - b.rating).forEach(p => { let pot = p.rating; try { pot = potentialOf(p); } catch (e) { } if (pot <= p.rating + 2) out.push({ p, why: `能力 ${p.rating}，比队内第 16 人低 ${ref - p.rating}，已没有成长空间` }); });
   return out;

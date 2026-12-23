@@ -80,13 +80,15 @@ const ENGINE = (() => {
   function pickXI(team, ctx) {
     const base = lineup(team);
     if (!ctx) return { xi: base.xi.map(x => ({ ...x, start: 1 })), bench: base.bench.slice(), out: [], rested: [] };
-    const must = new Set(ctx.must || []), out = { ...(ctx.out || {}) }; must.forEach(n => delete out[n]); (ctx.pref || []).forEach(n => { if (!out[n]) must.add(n); }); /* pref：能上就首发（伤停照算） */ const streak = ctx.streak || {}; /* must：一定要首发的人（内定金靴 / 助攻王） */
+    const must = new Set(ctx.must || []), out = { ...(ctx.out || {}) }; must.forEach(n => { if (out[n] && (out[n].why === 'rest' || out[n].why === 'bench')) delete out[n]; }); /* 真的受伤、停赛的人不能硬上（2026-12-23） */ must.forEach(n => { if (out[n]) must.delete(n); }); (ctx.pref || []).forEach(n => { if (!out[n]) must.add(n); }); /* pref：能上就首发（伤停照算） */ const streak = ctx.streak || {}; /* must：一定要首发的人（内定金靴 / 助攻王） */
     const pool = base.bench.filter(p => !out[p.name]);
     const usedB = new Set();
     const best = base.xi.reduce((m, x) => Math.max(m, x.rating), 0);
     const RV = !!ctx.rv, AG = ctx.ages || {}, core = RV ? new Set(base.xi.filter(x => x.line !== 'GK').sort((a, b) => b.rating - a.rating).slice(0, 3).map(x => x.name)) : null; /* rv：老将多休息、年轻人多上场，核心三人照常 */
     const repl = (slot, minR, fqHave) => {
       let bp = null, bv = -1e9;
+      /* 替补守门员只从门将里挑：先挑不占外援名额的，没有就让外援门将上（场上最多 5 名外援，多他一个仍合规）。以前外援名额满了会变成前锋守门 */
+      if (LINE(slot) === 'GK') { const G = pool.filter(p => !usedB.has(p) && LINE(p.pos) === 'GK').sort((a, b) => b.rating - a.rating); bp = (fqHave != null && fqHave >= 4 ? G.find(p => !p.fq) : null) || G[0] || null; if (bp) { if (minR != null && bp.rating - fitCost(slot, bp) < minR) return null; usedB.add(bp); return bp; } }
       pool.forEach(p => { if (usedB.has(p)) return; if (p.fq && fqHave != null && fqHave >= 4) return; const id = ctx.idle && ctx.idle[p.name]; const ag = RV ? AG[p.name] : null; const v = p.rating + (p.yb || 0) * 1.5 - subCost(slot, p) + (id >= 3 ? Math.min(RV ? 5 : 3.5, (id - 2) * (RV ? 0.9 : 0.7)) : 0) + (ag != null ? (ag <= 21 ? 2 : ag <= 23 ? 1 : ag >= 33 ? -1.5 : 0) : 0); if (v > bv) { bv = v; bp = p; } }); /* idle：很久没首发的轮换球员优先补上，保证基本上场时间 */
       if (!bp || (minR != null && bp.rating - fitCost(slot, bp) < minR)) return null;
       usedB.add(bp); return bp;
@@ -347,16 +349,18 @@ const ENGINE = (() => {
       let yw = 1.5; /* 换人时也照顾年轻人：比分领先越多，越愿意换上年轻球员练兵 */
       const takeSub = (slot, offP) => {
         let bp = null, bv = -1e9; const fqOn = roster.filter(r => r.off === 95 && r.p && r.p.fq).length - (offP && offP.fq ? 1 : 0); /* 外援名额：场上同时最多 5 名外援 */
-        bench.forEach(p => { if (p.fq && fqOn >= 5) return; const v = p.rating + (p.yb || 0) * yw - subCost(slot, p); if (v > bv) { bv = v; bp = p; } });
+        const gkIn = LINE(slot) === 'GK' && bench.some(p => LINE(p.pos) === 'GK'); /* 门将受伤：只换门将上 */
+        bench.forEach(p => { if (gkIn ? LINE(p.pos) !== 'GK' : p.fq && fqOn >= 5) return; const v = p.rating + (p.yb || 0) * yw - subCost(slot, p); if (v > bv) { bv = v; bp = p; } });
         if (!bp) return null;
         bench.splice(bench.indexOf(bp), 1); return bp;
       };
       const subs = [];
       let left = rnd() < 0.1 ? 2 : rnd() < 0.45 ? 3 : rnd() < 0.7 ? 4 : 5;
       // 伤病（小概率）：连续首发越多越容易受伤
+      const keepFit = new Set((opt.ctx && opt.ctx[side] && opt.ctx[side].must) || []); /* 内定得奖的球员联赛里不受伤、不吃红牌（以前是受了伤照样首发） */
       roster.slice().forEach(x => {
         const E = energy ? energy[x.name] : null, im = injHook ? injHook(T[side]) : null, ip = im && im[2] ? im[2](x) : null, pr = (E != null ? 0.0105 * (E >= 70 ? 0.85 : 1 + (70 - E) * 0.045) : 0.0105 + Math.max(0, (streak[x.name] || 0) - 5) * 0.0015) * (im ? im[0] : 1) * (ip ? ip[0] : 1); /* ip：球员个人体质（玻璃人） */ /* 体能教练、队医、训练基地 */
-        if (rnd() < pr && left > 0) {
+        if (rnd() < pr && left > 0 && !keepFit.has(x.name)) {
           const m = 3 + Math.floor(rnd() * 85), d = Math.max(1, Math.round((ip ? injuryRounds2(ip[1]) : injuryRounds()) * (im ? im[1] : 1)));
           const inP = takeSub(x.slot, x.p);
           events.push({ m, type: 'inj', side, team: T[side], player: x.name, dur: d, txt: INJ_TXT(x.name, d) });
@@ -392,8 +396,9 @@ const ENGINE = (() => {
       if (rnd() < (dby ? 0.06 : 0.035) * rc * RED_K) ms.push(-(10 + Math.floor(rnd() * 80)));
       ms.sort((x, y) => Math.abs(x) - Math.abs(y));
       const used = {};
+      const mustS = new Set((opt.ctx && opt.ctx[side] && opt.ctx[side].must) || []);
       ms.forEach(mm => {
-        const m = Math.abs(mm), on = onAt(side, m); if (!on.length) return;
+        const m = Math.abs(mm); let on = onAt(side, m); if (mustS.size) on = on.filter(x => !mustS.has(x.name) || (mm > 0 && !used[x.name])); if (!on.length) return;
         let p = carder(on, dby); if (mm > 0 && used[p.name] === 1 && rnd() < Y2_AVOID) { const q = carder(on, dby); if (!used[q.name]) p = q; } /* 吃过黄牌的球员会收着踢：第二张黄牌少一些 */
         if (mm < 0) { events.push({ m, type: 'red', side, team: t, player: p.name, straight: 1, txt: `${p.name} 背后铲抢，直接红牌！` }); p.sent = m; p.off = Math.min(p.off, m); return; }
         used[p.name] = (used[p.name] || 0) + 1;
@@ -402,11 +407,13 @@ const ENGINE = (() => {
       });
     });
     // 被罚下的球员如果原本计划被换下，那次换人取消
-    ['h', 'a'].forEach(side => squad[side].forEach(x => {
-      if (!x.sent) return;
-      const ev = events.find(e => e.type === 'sub' && e.side === side && e.out === x.name && e.m > x.sent);
-      if (ev) { events.splice(events.indexOf(ev), 1); const sb = squad[side].find(y => y.name === ev.player && !y.start); if (sb) squad[side].splice(squad[side].indexOf(sb), 1); }
-    }));
+    ['h', 'a'].forEach(side => {
+      /* 换人取消：原本要上场的替补连同他的牌、之后换下他的人一起取消（以前没上场的人会留下黄牌记录） */
+      const cancel = ev => { const i = events.indexOf(ev); if (i >= 0) events.splice(i, 1); const sb = squad[side].find(y => y.name === ev.player && !y.start); if (!sb) return; squad[side].splice(squad[side].indexOf(sb), 1);
+        for (let k = events.length - 1; k >= 0; k--) { const e = events[k]; if (e.side === side && e.player === ev.player && (e.type === 'yellow' || e.type === 'red')) events.splice(k, 1); }
+        const nx = events.find(e => e.type === 'sub' && e.side === side && e.out === ev.player); if (nx) cancel(nx); };
+      squad[side].slice().forEach(x => { if (!x.sent || !squad[side].includes(x)) return; const ev = events.find(e => e.type === 'sub' && e.side === side && e.out === x.name && e.m > x.sent); if (ev) cancel(ev); });
+    });
     const onPitch = (side, m) => squad[side].filter(x => x.on <= m && x.off > m);
     // 进球（含点球）
     const addGoals = (side, n) => {
